@@ -59,19 +59,26 @@ async function load(){
   const q='equipment_events?select=id,equipment_id,status,start_time,end_time&start_time=lt.'+encodeURIComponent(new Date(asOf).toISOString())+'&or=(end_time.gt.'+encodeURIComponent(new Date(lo).toISOString())+',end_time.is.null)&order=start_time.asc,id.asc';
   const eventRows=await readAll(q);
   const byId=new Map(equipmentRows.map(e=>[String(e.id),{equipment:e,productive:0,planned:0,breakdown:0,ready:0,normative:0,operating:0,supply:0,external:0,unclassified:0,events:[]}]));
-  let overlapCount=0,openCount=0;
+  let overlapCount=0,overlapMs=0,gapMs=0,openCount=0;
   for(const e of eventRows){
    const key=String(e.equipment_id),r=byId.get(key);if(!r)continue;
    const start=Date.parse(e.start_time),end=e.end_time?Date.parse(e.end_time):asOf;
    if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)continue;
-   const ms=overlap(start,end,lo,asOf);if(!ms)continue;
+   const a=Math.max(start,lo),b=Math.min(end,asOf);if(b<=a)continue;
    if(!e.end_time)openCount++;
-   const c=category(e.status);r.events.push({start:Math.max(start,lo),end:Math.min(end,asOf),status:e.status,category:c});
-   if(c===0)r.productive+=ms;else if(c===1)r.ready+=ms;else if(c===2)r.normative+=ms;else if(c===3)r.operating+=ms;else if(c===4)r.planned+=ms;else if(c===5)r.breakdown+=ms;else if(c===6)r.supply+=ms;else if(c===7)r.external+=ms;else r.unclassified+=ms;
+   r.events.push({start:a,end:b,status:e.status,category:category(e.status)});
   }
+  // Sweep timelines: overlapping records are excluded from KPI totals.
   for(const r of byId.values()){
-   r.events.sort((a,b)=>a.start-b.start);
-   for(let i=1;i<r.events.length;i++)if(r.events[i].start<r.events[i-1].end)overlapCount++;
+   const points=[...new Set(r.events.flatMap(e=>[e.start,e.end]))].sort((a,b)=>a-b);
+   for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],ms=b-a;if(ms<=0)continue;
+    const active=r.events.filter(e=>e.start<b&&e.end>a);
+    if(active.length===0){gapMs+=ms;continue;}
+    if(active.length>1){overlapCount++;overlapMs+=ms;continue;}
+    const c=active[0].category;
+    if(c===0)r.productive+=ms;else if(c===1)r.ready+=ms;else if(c===2)r.normative+=ms;else if(c===3)r.operating+=ms;else if(c===4)r.planned+=ms;else if(c===5)r.breakdown+=ms;else if(c===6)r.supply+=ms;else if(c===7)r.external+=ms;else r.unclassified+=ms;
+   }
   }
   const rows=[...byId.values()].map(r=>{
    const plannedMs=Math.max(0,asOf-lo),down=r.planned+r.breakdown,available=Math.max(0,plannedMs-down);
@@ -79,18 +86,18 @@ async function load(){
   });
   const sum=k=>rows.reduce((a,r)=>a+r[k],0),plannedMs=Math.max(0,asOf-lo)*rows.length,prod=sum('productive'),pm=sum('planned'),bd=sum('breakdown'),avail=Math.max(0,plannedMs-pm-bd);
   const metrics=[
-   ['Техникийн бэлэн байдал',pct(avail,plannedMs),'planned window − planned maintenance − breakdown'],
-   ['Бэлэн цагийн ашиглалт',pct(prod,avail),'productive ÷ available'],
-   ['Нийт цагийн ашиглалт',pct(prod,plannedMs),'productive ÷ shift window'],
-   ['Бүтээлтэй цаг',dur(prod),'Б Бүтээлтэй төлөв'],
-   ['Төлөвлөгөөт засвар',dur(pm),'status category: Төлөвлөгөөт засвар'],
-   ['Эвдрэл, засвар',dur(bd),'status category: Эвдрэл гэмтэл']
+   ['Техникийн бэлэн байдал',pct(avail,plannedMs),'(ээлжийн цаг − төлөвлөгөөт засвар − эвдрэл/засвар) ÷ ээлжийн цаг'],
+   ['Бэлэн цагийн ашиглалт',pct(prod,avail),'давхардалгүй бүтээлтэй цаг ÷ бэлэн цаг'],
+   ['Нийт цагийн ашиглалт',pct(prod,plannedMs),'давхардалгүй бүтээлтэй цаг ÷ ээлжийн цаг'],
+   ['Бүтээлтэй цаг',dur(prod),'Зөвхөн давхардалгүй бүтээлтэй төлөв'],
+   ['Төлөвлөгөөт засвар',dur(pm),'DATA Event-ийн бодит төлөвийн бүртгэл'],
+   ['Эвдрэл, засвар',dur(bd),'DATA Event-ийн бодит төлөвийн бүртгэл']
   ];
   $('puKpis').innerHTML=metrics.map(([label,value,sub])=>'<div class="stat"><small>'+esc(label)+'</small><b>'+ (typeof value==='number'?fmt(value)+'%':esc(value))+'</b><small>'+esc(sub)+'</small></div>').join('');
   const categories=[['Бүтээлтэй',prod],['Бэлэн нөөцөнд',sum('ready')],['Норматив',sum('normative')],['Ашиглалтаас шалтгаалсан',sum('operating')],['Төлөвлөгөөт засвар',pm],['Эвдрэл / засвар',bd],['Сэлбэг хангамж',sum('supply')],['Гадны нөлөөлөл',sum('external')],['Ангилагдаагүй',sum('unclassified')]];
   $('puBreakdown').innerHTML='<h3>Ээлжийн цагийн задаргаа</h3><div class="pu-bars">'+categories.map(([n,v])=>'<div class="pu-bar"><span>'+esc(n)+'</span><div><i style="width:'+Math.min(100,pct(v,plannedMs))+'%"></i></div><b>'+dur(v)+'</b></div>').join('')+'</div>';
   $('puTable').innerHTML='<h3>Техник тус бүр</h3><div class="pu-scroll"><table><thead><tr><th>Техник</th><th>Бэлэн байдал</th><th>Бэлэн цагийн ашиглалт</th><th>Нийт ашиглалт</th><th>Бүтээлтэй</th><th>Төлөвлөгөөт засвар</th><th>Эвдрэл/засвар</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><b>'+esc(r.equipment.name)+'</b><small>'+esc(r.equipment.equipment_type||'')+'</small></td><td>'+fmt(r.availability)+'%</td><td>'+fmt(r.uoa)+'%</td><td>'+fmt(r.asset)+'%</td><td>'+dur(r.productive)+'</td><td>'+dur(r.planned)+'</td><td>'+dur(r.breakdown)+'</td></tr>').join('')+'</tbody></table></div>';
-  status.innerHTML='<b>'+esc(day)+' · '+(shift==='өдөр'?'Өдрийн ээлж':'Шөнийн ээлж')+'</b> · '+rows.length+' техник · '+eventRows.length+' бүртгэл уншлаа. '+(asOf<hi?'Ээлжийн явцын тооцоо ('+new Date(asOf).toLocaleTimeString('mn-MN',{hour:'2-digit',minute:'2-digit'})+' хүртэл).':'Ээлж дууссан.')+(openCount?' Нээлттэй төлөв: '+openCount+'.':'')+(overlapCount?' <span class="err">Давхардсан интервал: '+overlapCount+' — KPI-г баталгаажуулах шаардлагатай.</span>':'');
+  status.innerHTML='<b>'+esc(day)+' · '+(shift==='өдөр'?'Өдрийн ээлж':'Шөнийн ээлж')+'</b> · '+rows.length+' техник · '+eventRows.length+' бүртгэл уншлаа. '+(asOf<hi?'Ээлжийн явцын тооцоо ('+new Date(asOf).toLocaleTimeString('mn-MN',{hour:'2-digit',minute:'2-digit'})+' хүртэл).':'Ээлж дууссан.')+(openCount?' Нээлттэй төлөв: '+openCount+'.':'')+(overlapCount?' <span class="err">Давхардсан интервал: '+overlapCount+' хэсэг ('+dur(overlapMs)+') — KPI-ээс хассан.</span>':'')+(gapMs?' Бүртгэлгүй завсар: '+dur(gapMs)+'.':'');
  }catch(e){status.innerHTML='<span class="err">Тайлан уншиж чадсангүй: '+esc(e.message)+'</span>';}
  finally{if(button)button.disabled=false;}
 }
