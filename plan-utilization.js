@@ -26,7 +26,6 @@ function init(){
  getSection();
 }
 function open(){
- if(typeof isReadOnlyViewer==='function'&&isReadOnlyViewer()){alert('Энэ хэсэгт харах эрх шаардлагатай.');return;}
  ['dash','allTimeline','eq','hour','production','shiftReview','handover','report'].forEach(id=>{const el=$(id);if(el)el.style.display='none';});
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.planUtilization==='1'));
  const details=$('extraMenuD2');if(details){details.open=false;details.classList.add('selected');}
@@ -97,5 +96,6 @@ async function load(){
 }
 const style=document.createElement('style');style.textContent='#planUtilization{max-width:1800px;margin:0 auto;padding:12px 18px 30px}#planUtilization .plan-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}#planUtilization .plan-head h2{margin:0 0 4px}#planUtilization .plan-filters{display:flex;align-items:end;gap:8px;flex-wrap:wrap}#planUtilization .plan-filters label{min-width:145px}#planUtilization .stats{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0}#planUtilization .stat b{font-size:22px}#planUtilization .pu-bars{display:grid;gap:9px}#planUtilization .pu-bar{display:grid;grid-template-columns:minmax(150px,1fr) minmax(100px,2fr) 90px;align-items:center;gap:10px}#planUtilization .pu-bar>div{height:10px;border-radius:10px;background:#3b414a;overflow:hidden}#planUtilization .pu-bar i{display:block;height:100%;background:#ff842e;border-radius:10px}#planUtilization .pu-bar b{text-align:right;font-variant-numeric:tabular-nums}#planUtilization .pu-scroll{overflow:auto}#planUtilization table{width:100%;min-width:850px;border-collapse:collapse}#planUtilization th,#planUtilization td{border-bottom:1px solid var(--ui-line);text-align:right;white-space:nowrap}#planUtilization th:first-child,#planUtilization td:first-child{text-align:left}#planUtilization td small{display:block;color:var(--ui-muted)}#planUtilization .err{padding:8px;border-radius:6px;color:#ffd0d4}@media(max-width:760px){#planUtilization{padding:10px 12px 28px}#planUtilization .stats{grid-template-columns:repeat(2,minmax(0,1fr))}#planUtilization .pu-bar{grid-template-columns:1fr 75px;gap:5px}#planUtilization .pu-bar>div{grid-column:1/-1;grid-row:2}#planUtilization .pu-bar b{grid-column:2;grid-row:1}}';document.head.append(style);
 document.addEventListener('DOMContentLoaded',init);if(document.readyState!=='loading')init();
+document.addEventListener('click',event=>{if(event.target.closest?.('nav button[data-page]')){setTimeout(()=>{const s=$(ID);if(s)s.style.display='none';const d=$('extraMenuD2');if(d)d.classList.remove('selected');},0);}});
 window.PlanUtilization={open,load};
 })();
