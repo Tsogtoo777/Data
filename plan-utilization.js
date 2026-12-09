@@ -70,7 +70,7 @@ async function load(){
   }
   // Sweep timelines: overlapping records are excluded from KPI totals.
   for(const r of byId.values()){
-   const points=[...new Set(r.events.flatMap(e=>[e.start,e.end]))].sort((a,b)=>a-b);
+   const points=[...new Set([lo,asOf,...r.events.flatMap(e=>[e.start,e.end])])].sort((a,b)=>a-b);
    for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i],ms=b-a;if(ms<=0)continue;
     const active=r.events.filter(e=>e.start<b&&e.end>a);
