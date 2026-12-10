@@ -142,6 +142,68 @@ select option{background:#101010;color:var(--mak-orange)}
 .production-entry-card .form-grid label{display:flex;flex-direction:column;gap:4px;min-width:0}
 .production-entry-card .form-grid input,
 .production-entry-card .form-grid select{width:100%;height:34px;box-sizing:border-box}
+
+/* Production grid readability: larger typography, stronger contrast, darker rows */
+.production-excel-grid{font-size:13px!important;min-width:1600px!important}
+.production-excel-head,.production-entry-row{
+  grid-template-columns:30px 170px 120px 140px 115px 125px 68px 105px minmax(540px,1fr) 110px 34px!important;
+}
+.production-excel-head{background:#285e66!important;color:#fff!important;min-height:46px!important;font-size:12px!important}
+.production-excel-head>span{
+  color:#fff!important;background:#285e66!important;border-color:#527b83!important;
+  font-size:12px!important;font-weight:800!important;padding:7px 4px!important;
+}
+.production-entry-row:nth-child(odd){background:#292638!important}
+.production-entry-row:nth-child(even){background:#343044!important}
+.production-entry-row>.production-fixed-cell{
+  min-height:48px!important;padding:5px!important;
+  background:transparent!important;border-color:#514b65!important;color:#fff!important;
+}
+.production-entry-row>.production-fixed-cell select,
+.production-entry-row>.production-fixed-cell input{
+  height:36px!important;min-height:36px!important;
+  padding:5px 7px!important;font-size:12px!important;line-height:1.2!important;
+  color:#fff!important;background:#171522!important;border:1px solid #77718d!important;
+  border-radius:7px!important;font-weight:700!important;
+}
+.production-entry-row>.production-fixed-cell:nth-child(2) select{
+  font-size:12px!important;font-weight:800!important;
+  color:#fff!important;background:#171522!important;
+}
+.production-entry-row>.production-fixed-cell select option{
+  background:#211e30!important;color:#fff!important;
+}
+.production-operator-value,.production-dump-operator{
+  color:#fff!important;font-size:12px!important;font-weight:700!important;line-height:1.3!important;
+}
+.production-entry-row>.production-hour-cells .production-hour-cell{
+  background:#292638!important;border-color:#514b65!important;color:#fff!important;
+  padding:4px 2px!important;
+}
+.production-entry-row>.production-hour-cells .production-hour-cell:nth-child(6),
+.production-entry-row>.production-hour-cells .production-hour-cell:nth-child(12){
+  background:#5a3b32!important;
+}
+.production-hour-head>span{
+  background:#285e66!important;color:#fff!important;border-color:#527b83!important;
+  font-size:11px!important;font-weight:800!important;min-height:38px!important;
+}
+.production-hour-cell small{font-size:10px!important;color:#c7c2d6!important}
+.production-hour-cell input{
+  height:32px!important;min-height:32px!important;padding:4px!important;
+  font-size:13px!important;font-weight:800!important;color:#fff!important;
+  background:#171522!important;border:1px solid #77718d!important;border-radius:7px!important;
+}
+.production-entry-row .production-hour-cell:nth-child(6),
+.production-entry-row .production-hour-cell:nth-child(12){background:#5a3b32!important}
+.production-entry-row .production-fixed-cell:nth-child(4){color:#fff!important}
+.production-entry-card,.production-grid-scroll{border-color:#49445c!important}
+@media(max-width:900px){
+ .production-excel-grid{min-width:1600px!important}
+ .production-excel-head,.production-entry-row{
+  grid-template-columns:30px 160px 110px 130px 110px 120px 64px 100px minmax(540px,1fr) 105px 32px!important;
+ }
+}
 </style>
 <style>
 /* Shared status colors: Equipment, selectors and Dashboard timeline */
