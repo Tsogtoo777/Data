@@ -3033,6 +3033,48 @@ table td{border-color:#343147}
  #quickToolbarQ6{padding:10px 12px!important}
 }
 @media(max-width:650px){.card{padding:12px!important}.stats{gap:8px}.stat{padding:11px!important}}
+
+/* Dashboard visual refinement — presentation only; no data/auth behavior changes. */
+#excavatorDashboard{max-width:100%;margin:10px 0 30px!important}
+#excavatorDashboard>h2{display:flex;align-items:center;gap:11px;margin:4px 0 18px!important;font-size:clamp(22px,2.1vw,29px)!important;line-height:1.2;letter-spacing:-.65px!important;color:#ff9c68!important}
+#excavatorDashboard>h2:before{content:"";width:4px;height:27px;border-radius:8px;background:linear-gradient(180deg,#ffb17b,#f07839);box-shadow:0 0 15px #ff8b4544}
+#excavatorDashboard .ex-controls{display:flex;align-items:end;gap:12px 14px;padding:16px 17px!important;margin:0 0 14px!important;border:1px solid #3c394e!important;border-radius:15px!important;background:linear-gradient(115deg,#242234 0%,#1b1a27 72%)!important;box-shadow:0 8px 24px #05040d26}
+#excavatorDashboard .ex-controls label{gap:7px!important;min-width:112px;color:#c5bfd5!important;font-size:11px!important;font-weight:700!important;letter-spacing:.15px}
+#excavatorDashboard .ex-controls input,#excavatorDashboard .ex-controls select{width:100%;min-height:40px!important;max-width:220px;padding:8px 11px!important;border:1px solid #4a455e!important;border-radius:9px!important;background:#151521!important;color:#f7f4fb!important}
+#excavatorDashboard .ex-controls input[type=file]{max-width:260px;font-size:11px}
+#excavatorDashboard .ex-controls button{min-height:40px!important;padding:9px 15px!important;border:1px solid #554b70!important;border-radius:9px!important;background:#302b40!important;color:#f5f1ff!important;font-size:12px;font-weight:700;transition:background .16s,border-color .16s,transform .16s}
+#excavatorDashboard .ex-controls button:hover:not(:disabled){transform:translateY(-1px);background:#3c3451!important;border-color:#8270ad!important}
+#excavatorDashboard .ex-controls button#exLive{background:linear-gradient(110deg,#6d5798,#8066aa)!important;border-color:#9b82c4!important;color:#fff!important;box-shadow:0 5px 16px #725b9c33}
+#excavatorDashboard .ex-meta{margin:7px 2px!important;color:#aaa6ba!important;font-size:11px!important;line-height:1.6!important}
+#excavatorDashboard .ex-notice{margin:12px 0!important;padding:11px 14px!important;border:1px solid #61442f!important;border-left:3px solid #ff985d!important;border-radius:0 10px 10px 0!important;background:linear-gradient(90deg,#302319,#241d1a)!important;color:#f4c49e!important;line-height:1.55}
+#excavatorDashboard .ex-overview{position:relative;overflow:hidden;margin:17px 0 14px!important;padding:17px 18px!important;border:1px solid #454057!important;border-radius:16px!important;background:linear-gradient(120deg,#272438 0%,#211f2e 58%,#1c1b27 100%)!important;box-shadow:0 10px 26px #05040d26}
+#excavatorDashboard .ex-overview:after{content:"";position:absolute;right:-65px;top:-105px;width:230px;height:190px;border-radius:50%;background:radial-gradient(circle,#9b7bd21a,transparent 70%);pointer-events:none}
+#excavatorDashboard .ex-overview-title{position:relative;z-index:1;margin-bottom:14px!important}
+#excavatorDashboard .ex-overview-title b{font-size:15px!important;letter-spacing:.1px}
+#excavatorDashboard .ex-overview-grid{position:relative;z-index:1;gap:11px!important}
+#excavatorDashboard .ex-overview-grid>div{min-height:77px;padding:12px 14px!important;border:1px solid #403b52!important;border-radius:12px!important;background:linear-gradient(145deg,#191824b8,#171621e8)!important;transition:border-color .18s,transform .18s}
+#excavatorDashboard .ex-overview-grid>div:hover{border-color:#65577e!important;transform:translateY(-2px)}
+#excavatorDashboard .ex-overview-grid span{font-size:11px!important;letter-spacing:.15px}
+#excavatorDashboard .ex-overview-grid strong{margin-top:8px!important;font-size:clamp(22px,2vw,28px)!important;letter-spacing:-.5px;color:#ffad78!important}
+#excavatorDashboard .ex-equipment{position:relative;overflow:hidden;margin:15px 0!important;padding:18px 19px!important;border:1px solid #403b50!important;border-radius:16px!important;background:linear-gradient(145deg,#211f2b 0%,#191821 76%)!important;box-shadow:0 10px 28px #05040d30!important}
+#excavatorDashboard .ex-equipment:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(180deg,#ffad78,#9a78c8);opacity:.9}
+#excavatorDashboard .ex-equipment h3{display:flex;align-items:center;gap:9px;margin:0 0 15px!important;font-size:19px!important;letter-spacing:-.25px!important;color:#ffad78!important}
+#excavatorDashboard .ex-metrics{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px!important}
+#excavatorDashboard .ex-metrics>div{min-width:0;min-height:70px;padding:11px 13px!important;border:1px solid #393548!important;border-left:2px solid #685781!important;border-radius:10px!important;background:linear-gradient(145deg,#252330,#1e1c27)!important;color:#bcb6ca!important;font-size:11px!important}
+#excavatorDashboard .ex-metrics strong{margin-top:7px!important;font-size:25px!important;line-height:1.15;color:#ffad78!important;font-variant-numeric:tabular-nums}
+#excavatorDashboard .ex-metrics strong small{font-size:11px!important;color:#c8bfd3!important}
+#excavatorDashboard .ex-chart{margin:16px 0 12px!important;padding:13px 12px 8px!important;border:1px solid #383447!important;border-radius:12px!important;background:#13121b80!important}
+#excavatorDashboard .ex-empty-chart{position:relative;min-height:116px!important;margin:14px 0 8px!important;padding:22px!important;border:1px dashed #57506b!important;border-radius:12px!important;background:linear-gradient(120deg,#25213388,#1d1b2888)!important}
+#excavatorDashboard .ex-empty-chart:before{content:"";width:34px;height:27px;margin-bottom:3px;border:1px solid #71628c;border-radius:7px;background:linear-gradient(135deg,transparent 48%,#9a80c5 49%,#9a80c5 53%,transparent 54%);opacity:.8}
+#excavatorDashboard .ex-empty-chart b{font-size:13px!important;color:#eee8f7!important}
+#excavatorDashboard .ex-empty-chart span{max-width:440px;color:#aaa3b9!important;line-height:1.6}
+#excavatorDashboard .ex-equipment details{margin-top:13px!important;padding:12px 14px!important;border:1px solid #3d394e!important;border-radius:11px!important;background:#171620!important}
+#excavatorDashboard .ex-equipment summary{color:#c9b9e8!important;cursor:pointer}
+#excavatorDashboard .ex-equipment table{font-size:12px!important}
+#excavatorDashboard .ex-equipment td,#excavatorDashboard .ex-equipment th{padding:9px 10px!important;border-bottom:1px solid #373345!important}
+@media(max-width:900px){#excavatorDashboard .ex-controls{align-items:stretch}#excavatorDashboard .ex-controls label{flex:1 1 145px}#excavatorDashboard .ex-controls input,#excavatorDashboard .ex-controls select{max-width:none}#excavatorDashboard .ex-controls button{flex:1 1 145px}}
+@media(max-width:760px){#excavatorDashboard .ex-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}#excavatorDashboard .ex-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}#excavatorDashboard .ex-equipment{padding:15px!important}}
+@media(max-width:420px){#excavatorDashboard .ex-overview-grid,#excavatorDashboard .ex-metrics{grid-template-columns:1fr 1fr!important}#excavatorDashboard .ex-overview{padding:13px!important}#excavatorDashboard .ex-controls button{flex-basis:100%}}
 </style>
 </body>
 </html>
