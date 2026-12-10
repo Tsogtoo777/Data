@@ -97,7 +97,7 @@ body .status-unclassified{background:#605C70!important;color:#fff!important} .mo
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261018">
 <meta name="theme-color" content="#ff711e">
 <style>
-body.etts-viewer nav [data-page="shiftReview"],body.etts-viewer nav [data-page="report"],body.etts-viewer nav [data-page="eq"],body.etts-viewer nav [data-page="production"],body.etts-viewer nav [data-page="handover"],
+body.etts-viewer nav [data-page="shiftReview"],body.etts-viewer nav [data-page="eq"],body.etts-viewer nav [data-page="production"],body.etts-viewer nav [data-page="handover"],
 body.etts-viewer [data-open-status],body.etts-viewer [data-clear-operator-id],body.etts-viewer [data-change-block],body.etts-viewer #saveProduction,body.etts-viewer #saveEvent {display:none!important}
 body.etts-viewer header::after {content:'ETTS · Зөвхөн харах';display:block;color:#A9D6EF;font-size:13px}
 </style><style>
@@ -760,7 +760,7 @@ async function meterExcelQ6(){
 
 
 function showPage(page) {
-  if (isReadOnlyViewer() && ['eq','production','handover','shiftReview','report'].includes(page)) page='dash';
+  if (isReadOnlyViewer() && ['eq','production','handover','shiftReview'].includes(page)) page='dash';
   ["dash","eq","hour","production","report","allTimeline","shiftReview","handover"].forEach(function(id) {
     document.getElementById(id).style.display = id === page ? "block" : "none";
   });
@@ -2873,6 +2873,39 @@ document.addEventListener('click',e=>{if(e.target.closest?.('nav button[data-pag
 })();
 </script>
 <style id="modernWorkspaceV7">
+
+/* V8 — richer visual hierarchy, restrained color accents, and report readability. */
+:root{--ui-accent:#8b7cf6;--ui-cyan:#43c6d9;--ui-green:#55c99a;--ui-amber:#f2b45d;--ui-red:#f07878}
+.card{position:relative;background:linear-gradient(145deg,#252334 0%,#201f2c 72%,#1d1c28 100%)!important}
+.card:has(>h2),.card:has(>h3){overflow:hidden}
+.card:has(>h2)::before,.card:has(>h3)::before{content:"";position:absolute;left:0;top:0;width:4px;height:42px;background:linear-gradient(180deg,var(--ui-accent),#43c6d9);border-radius:0 0 4px 0}
+.card h2,.card h3{padding-left:5px}
+.card p small,.card>small{color:#bcb8ce!important;line-height:1.65}
+.stats .stat:nth-child(4n+1){border-top:2px solid #8b7cf6!important}
+.stats .stat:nth-child(4n+2){border-top:2px solid #43c6d9!important}
+.stats .stat:nth-child(4n+3){border-top:2px solid #55c99a!important}
+.stats .stat:nth-child(4n){border-top:2px solid #f2b45d!important}
+button:not(.primary){background:#302e40;border-color:#48445d;color:#e7e4f3}
+button:not(.primary):hover:not(:disabled){background:#3a3650;border-color:#7168a0}
+#report .card{margin-bottom:16px}
+#report .card:first-child{background:linear-gradient(120deg,#302a47,#242334 65%,#202d3a)!important}
+#reportProductionHistory .log{display:grid;grid-template-columns:minmax(150px,1.2fr) repeat(3,minmax(90px,.7fr));gap:12px;padding:10px 12px;border-bottom:1px solid #3b384c}
+#drStopsPanel{background:linear-gradient(135deg,#242b3b,#242334 70%)!important;border-color:#4a4962!important}
+#drStopsPanel h3{color:#f5f3ff}
+#drStopsPanel .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#drStopsPanel label{color:#c8c5d8;font-weight:650}
+#drStopsPanel input[type=date],#drStopsPanel select,#drStopsPanel input[type=file]{width:100%;margin-top:6px;box-sizing:border-box}
+#drStopsPanel input[type=file]{padding:8px;background:#191824;border:1px dashed #655d83;border-radius:9px}
+#drStopsPanel button{margin:4px 8px 4px 0}
+#drStopsPanel #drAllExport{background:linear-gradient(100deg,#8b7cf6,#6e8de8)!important;color:#fff!important;border:0!important}
+#drStopsPanel #drStopsExport{background:#343246!important;color:#e7e4f3!important}
+#drStopsPanel #drStopsMsg{padding:10px 12px;border-radius:8px;background:#191824;color:#bfc7dc}
+@media(max-width:700px){
+ #reportProductionHistory .log{grid-template-columns:1fr 1fr;gap:7px}
+ #drStopsPanel .form-grid{grid-template-columns:1fr}
+ #drStopsPanel button{width:100%;margin:5px 0}
+}
+
 /* V7 — modern operations workspace inspired by the supplied dashboard reference. */
 :root{
  --ui-bg:#11111b;--ui-panel:#211f2d;--ui-raised:#2b2939;--ui-line:#39364b;
