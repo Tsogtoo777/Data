@@ -1694,10 +1694,8 @@ document.addEventListener('keydown',function(event){
   event.preventDefault();event.stopPropagation();if(!event.repeat)document.getElementById('saveEvent').click();
  }
 },true);
-document.addEventListener('click',event=>{if(event.target.closest('#globalUndoQ6'))globalUndoQ6();if(event.target.closest('#meterDownloadQ6'))meterExcelQ6();});
-{
- const slot=MeterCoreQ6.shiftNow();document.getElementById('meterDayQ6').value=slot.day;document.getElementById('meterShiftQ6').value=slot.shift;
-}
+document.addEventListener('click',event=>{if(event.target.closest('#globalUndoQ6'))globalUndoQ6();});
+
 const showCategoriesBeforeQ6=showStatusCategories;
 showStatusCategories=function(){showCategoriesBeforeQ6();markStatusChoiceQ6(0);};
 const showCategoryBeforeQ6=showStatusCategory;
