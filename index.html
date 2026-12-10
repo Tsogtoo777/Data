@@ -2891,25 +2891,20 @@ document.addEventListener('click',e=>{if(e.target.closest?.('nav button[data-pag
 </script>
 <script src="/plan-utilization.js?v=20261210-v7"></script>
 <script src="/offline-integration.js"></script>
-<script id="removeUnusedPanelsD4Script">
+<script id="removeUnusedPanelsD5Script">
 (function(){
- const targets=['Цаг ашиглалт Idle','ERP мотцаг тайлан','Мото цаг / Км — ээлжийн заалтын Excel'];
- const norm=s=>String(s||'').replace(/\\s+/g,' ').trim().toLowerCase();
- const match=s=>targets.some(t=>norm(s).startsWith(norm(t))||norm(s).includes(norm(t)));
- function hide(){
-  document.querySelectorAll('.card,section').forEach(el=>{
-   if(el.id==='weekly24Export'||el.id==='drStopsPanel')return;
-   const heading=el.querySelector('h1,h2,h3,h4,b,strong');
-   if(heading&&match(heading.textContent)){
-    const card=el.closest('.card')||el;
-    card.style.setProperty('display','none','important');
-   }
-  });
+ 'use strict';
+ // The Daily Report · 3 sheet panel is the only report UI retained.
+ // Keep the report host available for navigation, but clear every legacy
+ // report card/table whenever renderReport() repopulates it.
+ function keepOnlyDailyReport(){
+  const report=document.getElementById('report');
+  if(report&&report.childElementCount)report.replaceChildren();
   const weekly=document.getElementById('weekly24Export');
-  if(weekly)weekly.style.setProperty('display','none','important');
+  if(weekly)weekly.remove();
  }
- hide();
- new MutationObserver(hide).observe(document.body,{childList:true,subtree:true});
+ keepOnlyDailyReport();
+ new MutationObserver(keepOnlyDailyReport).observe(document.body,{childList:true,subtree:true});
 })();
 </script>
 <style id="modernWorkspaceV7">
