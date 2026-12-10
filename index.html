@@ -216,23 +216,47 @@ body #eq .current .status-chip{background:transparent!important;color:var(--ui-t
 <style id="hideUnusedD3">#erdNavButton,#erpDailySeparate{display:none!important}</style>
 <style id="removeUnusedPanelsD4">#weekly24Export{display:none!important}</style>
 </head>
-<style>
-#authGate{position:fixed;inset:0;z-index:99999;background:#090909;display:flex;align-items:center;justify-content:center;padding:18px;color:#f4f4f4}
-#authGate .auth-card{width:min(420px,100%);padding:26px;border:1px solid #78431e;border-radius:14px;background:#171717;box-sizing:border-box}
-#authGate h2{color:#ff742c;margin:0 0 8px}#authGate label{display:block;margin-top:14px;color:#ddd}
-#authGate input{width:100%;box-sizing:border-box;margin-top:6px;padding:12px;background:#0c0c0c;color:white;border:1px solid #555;border-radius:7px}
-#authGate button{width:100%;padding:12px;margin-top:18px;background:#ff742c;border:0;border-radius:7px;color:#111;font-weight:700;cursor:pointer}
-#authGate button:disabled{opacity:.6;cursor:wait}#authError{color:#ff9e8e;min-height:22px;margin-top:12px}
+<style id="authGatePremiumD1">
+#authGate{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto;color:#eef2f7;background:radial-gradient(ellipse at 16% 18%,rgba(255,132,46,.17),transparent 34%),radial-gradient(ellipse at 88% 82%,rgba(91,111,148,.16),transparent 36%),linear-gradient(135deg,#10141b 0%,#090c11 52%,#11151d 100%)}
+#authGate:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.22;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:44px 44px;mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+#authGate .auth-card{position:relative;width:min(440px,100%);padding:36px 36px 27px;border:1px solid rgba(255,153,91,.34);border-radius:20px;background:linear-gradient(155deg,rgba(35,40,49,.97),rgba(22,26,33,.98) 62%,rgba(19,22,29,.99));box-shadow:0 28px 90px rgba(0,0,0,.58),0 0 0 1px rgba(255,255,255,.025) inset;box-sizing:border-box;backdrop-filter:blur(16px)}
+#authGate .auth-brand{display:flex;align-items:center;gap:13px;margin-bottom:27px}
+#authGate .auth-mark{width:48px;height:48px;display:grid;place-items:center;flex:0 0 48px;border:1px solid rgba(255,145,77,.45);border-radius:14px;background:linear-gradient(145deg,rgba(255,132,46,.22),rgba(255,132,46,.06));color:#ff9a55;font-size:25px;box-shadow:0 8px 24px rgba(255,112,39,.12)}
+#authGate .auth-brand-copy{display:grid;gap:3px}
+#authGate .auth-brand-copy strong{font-size:16px;letter-spacing:.3px;color:#f5f6f8}
+#authGate .auth-brand-copy span{font-size:10px;letter-spacing:1.35px;text-transform:uppercase;color:#9ca7b6}
+#authGate .auth-eyebrow{margin:0 0 7px;color:#ff9a55;font-size:11px;font-weight:750;letter-spacing:1.45px;text-transform:uppercase}
+#authGate h2{margin:0;color:#f7f8fa;font-size:27px;line-height:1.2;letter-spacing:-.7px}
+#authGate .auth-intro{margin:10px 0 25px;color:#aeb8c5;font-size:13px;line-height:1.65}
+#authGate label{display:block;margin-top:17px;color:#d5dbe4;font-size:12px;font-weight:650}
+#authGate input{display:block;width:100%;height:47px;box-sizing:border-box;margin-top:8px;padding:0 14px;background:#151a22;color:#f6f7f9;border:1px solid #46515f;border-radius:10px;font-size:14px;transition:border-color .18s,box-shadow .18s,background .18s}
+#authGate input:hover{border-color:#657184}
+#authGate input:focus{outline:none;border-color:#ff974f;box-shadow:0 0 0 3px rgba(255,132,46,.15);background:#191f28}
+#authGate button{width:100%;height:48px;margin-top:24px;border:1px solid #ff984f;border-radius:10px;background:linear-gradient(105deg,#ff762e,#ff984f);color:#17191d;font-size:14px;font-weight:800;letter-spacing:.15px;cursor:pointer;box-shadow:0 9px 22px rgba(255,112,39,.2);transition:transform .16s,filter .16s,box-shadow .16s}
+#authGate button:hover:not(:disabled){filter:brightness(1.07);transform:translateY(-1px);box-shadow:0 12px 28px rgba(255,112,39,.28)}
+#authGate button:active:not(:disabled){transform:translateY(0)}
+#authGate button:disabled{opacity:.6;cursor:wait;box-shadow:none}
+#authError{color:#ffaaa0;min-height:20px;margin-top:12px;font-size:12px;line-height:1.5}
+#authGate .auth-foot{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:12px;color:#7f8a99;font-size:10px;letter-spacing:.25px}
+#authGate .auth-foot:before{content:"";width:6px;height:6px;border-radius:50%;background:#55c99a;box-shadow:0 0 9px rgba(85,201,154,.7)}
 #authGate[hidden]{display:none!important}#logoutButton{margin-left:auto}
+@media(max-width:520px){#authGate{padding:16px}#authGate .auth-card{padding:27px 22px 21px;border-radius:16px}#authGate .auth-brand{margin-bottom:23px}#authGate h2{font-size:24px}#authGate .auth-intro{margin-bottom:20px}}
+@media(prefers-reduced-motion:reduce){#authGate *{transition:none!important}}
 </style><body>
 <div id="authGate" role="dialog" aria-modal="true" aria-labelledby="authTitle">
   <form id="authForm" class="auth-card">
-    <h2 id="authTitle">⛏ Data Event · Нэвтрэх</h2>
-    <p>Зөвшөөрөгдсөн хэрэглэгчийн Supabase имэйл, нууц үгээр нэвтэрнэ.</p>
-    <label>Имэйл эсвэл хэрэглэгчийн нэр<input id="authEmail" type="text" autocomplete="username" required></label>
-    <label>Нууц үг<input id="authPassword" type="password" autocomplete="current-password" required></label>
-    <button id="authSubmit" type="submit">Нэвтрэх</button>
+    <div class="auth-brand">
+      <div class="auth-mark" aria-hidden="true">⛏</div>
+      <div class="auth-brand-copy"><strong>DATA EVENT</strong><span>Mining operations platform</span></div>
+    </div>
+    <p class="auth-eyebrow">SECURE WORKSPACE</p>
+    <h2 id="authTitle">Системд нэвтрэх</h2>
+    <p class="auth-intro">Ажлын мэдээлэл, үйлдвэрлэлийн бүртгэлдээ хандахын тулд эрхээрээ нэвтэрнэ үү.</p>
+    <label for="authEmail">Имэйл эсвэл хэрэглэгчийн нэр<input id="authEmail" type="text" autocomplete="username" placeholder="Нэвтрэх нэрээ оруулна уу" required></label>
+    <label for="authPassword">Нууц үг<input id="authPassword" type="password" autocomplete="current-password" placeholder="Нууц үгээ оруулна уу" required></label>
+    <button id="authSubmit" type="submit">Нэвтрэх <span aria-hidden="true">→</span></button>
     <div id="authError" role="alert"></div>
+    <div class="auth-foot">Зөвшөөрөгдсөн хэрэглэгчдэд зориулсан систем</div>
   </form>
 </div>
 <header>
