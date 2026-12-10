@@ -246,7 +246,7 @@ body #eq .current .status-chip{background:transparent!important;color:var(--ui-t
 <button data-page="allTimeline">Нийт timeline</button>
 <button data-page="eq">Equipment</button>
 <button data-page="production">Бүтээл</button>
-<details id="extraMenuD2"><summary aria-controls="extraPanelD2"><span id="extraLabelD2">Нэмэлт</span> <span aria-hidden="true">▾</span></summary><div id="extraPanelD2"><button data-page="report">Тайлан</button></div></details>
+<button data-page="report">Тайлан</button>
 <button id="logoutButton" type="button" style="display:none">Гарах</button>
 </nav>
 <div id="quickToolbarQ6" style="display:none;gap:10px;align-items:end;flex-wrap:wrap;padding:12px 18px">
@@ -2872,5 +2872,70 @@ document.addEventListener('click',e=>{if(e.target.closest?.('nav button[data-pag
  new MutationObserver(hide).observe(document.body,{childList:true,subtree:true});
 })();
 </script>
+<style id="modernWorkspaceV7">
+/* V7 — modern operations workspace inspired by the supplied dashboard reference. */
+:root{
+ --ui-bg:#11111b;--ui-panel:#211f2d;--ui-raised:#2b2939;--ui-line:#39364b;
+ --ui-text:#f5f3ff;--ui-muted:#aaa7bf;--ui-accent:#8b7cf6;
+ --ui-sidebar:#1b1a27;--ui-sidebar-hover:#302d43;
+ --ui-card-shadow:0 10px 30px #05040d55;--ui-radius:14px;
+}
+html{background:var(--ui-bg)}
+body{background:radial-gradient(ellipse at 72% -15%,#28213f 0,transparent 42%),var(--ui-bg);color:var(--ui-text)}
+header{height:64px!important;background:#191824!important;border-bottom:1px solid #343147!important;box-shadow:0 5px 24px #07061066!important}
+header h1{font-size:18px;letter-spacing:.2px}
+header small{color:#aaa7bf!important}
+nav{background:var(--ui-sidebar)!important;border-color:#343147!important}
+nav button[data-page]{display:flex;align-items:center;gap:11px;min-height:43px;padding:10px 13px;border:1px solid transparent!important;border-radius:9px!important;background:transparent!important;color:#aaa7bf!important;font-size:13px;font-weight:650;text-align:left;box-shadow:none!important}
+nav button[data-page]::before{content:"";display:block;width:7px;height:7px;border-radius:50%;background:#77738e;flex:0 0 7px}
+nav button[data-page]:hover{background:var(--ui-sidebar-hover)!important;color:#f5f3ff!important}
+nav button[data-page].active{background:#393451!important;color:#fff!important;border-color:#4b456c!important;box-shadow:inset 3px 0 0 var(--ui-accent)!important}
+nav button[data-page].active::before{background:#a99cff;box-shadow:0 0 0 3px #8b7cf633}
+main{color:var(--ui-text)}
+.card,.panel,.stat,.eq{background:var(--ui-panel)!important;border:1px solid var(--ui-line)!important;border-radius:var(--ui-radius)!important;box-shadow:var(--ui-card-shadow)!important}
+.card{padding:16px}
+.card h2,.card h3{color:#f5f3ff}
+.stat{background:linear-gradient(145deg,#29263a,#211f2d)!important}
+.stats .stat b{color:#fff}
+button{border-radius:9px}
+button.primary,.primary{background:#8b7cf6!important;border-color:#8b7cf6!important;color:#100e1c!important;font-weight:750;box-shadow:0 5px 18px #8b7cf633!important}
+button.primary:hover:not(:disabled),.primary:hover:not(:disabled){background:#a094ff!important;border-color:#a094ff!important}
+input,select,textarea{background:#191824!important;color:#f5f3ff!important;border:1px solid #49455f!important;border-radius:9px!important}
+input::placeholder,textarea::placeholder{color:#8f8ba6!important}
+input:focus,select:focus,textarea:focus{outline:2px solid #8b7cf6!important;outline-offset:1px}
+#quickToolbarQ6{background:#171622;border-bottom:1px solid #343147}
+#meterReportControlsQ7{background:var(--ui-panel)!important}
+#eq .eq{background:linear-gradient(145deg,#29263a,#211f2d)!important;border-color:#403b56!important}
+#eq .eq:hover{border-color:#7165b0!important;box-shadow:0 12px 30px #05040d77!important}
+#eq .current{background:#28263a!important}
+#eq .status-trigger{background:#302d43!important;border-color:#4a4563!important}
+#allTimeline table,#report table,#production table{border-color:#39364b}
+table th{background:#29263a;color:#c3bfd8}
+table td{border-color:#343147}
+#msg,.toaster{background:#29263a;color:#f5f3ff;border-color:#514b6d}
+#statusModal .modal{background:#211f2d;border:1px solid #45405c}
+#statusModal .modal-title{color:#fff}
+#planUtilization{color:#f5f3ff}
+#planUtilization .card{background:var(--ui-panel)!important;border-color:var(--ui-line)!important}
+#planUtilization .stat{background:linear-gradient(145deg,#29263a,#211f2d)!important}
+@media(min-width:1000px){
+ header{padding-left:242px!important}
+ nav{position:fixed!important;left:0;top:64px;bottom:0;width:218px;height:calc(100vh - 64px)!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;flex-wrap:nowrap!important;gap:7px!important;padding:20px 13px!important;overflow-y:auto!important;border-right:1px solid #343147!important;border-bottom:0!important;z-index:25}
+ nav button[data-page]{width:100%;flex:0 0 auto}
+ nav #logoutButton{margin-top:auto!important;width:100%;justify-content:center}
+ main{margin-left:218px!important;width:calc(100% - 218px)!important;max-width:none!important;padding:22px 26px 38px!important}
+ #quickToolbarQ6{margin-left:218px!important;max-width:none!important;padding-left:26px!important}
+ #meterReportControlsQ7{margin-left:244px!important;margin-right:26px!important;max-width:none!important}
+}
+@media(max-width:999px){
+ header{position:sticky;top:0;z-index:30}
+ nav{position:sticky!important;top:64px;z-index:20;display:flex!important;flex-direction:row!important;align-items:center!important;gap:6px!important;overflow-x:auto!important;white-space:nowrap;padding:9px 10px!important}
+ nav button[data-page]{width:auto;min-width:max-content;min-height:38px;padding:8px 11px}
+ nav button[data-page]::before{display:none}
+ main{padding:13px 12px 28px!important}
+ #quickToolbarQ6{padding:10px 12px!important}
+}
+@media(max-width:650px){.card{padding:12px!important}.stats{gap:8px}.stat{padding:11px!important}}
+</style>
 </body>
 </html>
