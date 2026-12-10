@@ -628,6 +628,18 @@ async function dataRest(path,options={},rpc=false){
     throw error;
   }
 }
+async function apiAll(path,pageSize=1000){
+  if(!Number.isInteger(pageSize)||pageSize<1||pageSize>1000)throw Error('Хуудасны хэмжээ буруу.');
+  const rows=[];
+  for(let offset=0;offset<1000000;offset+=pageSize){
+    const separator=path.includes('?')?'&':'?';
+    const page=await api(path+separator+'limit='+pageSize+'&offset='+offset);
+    if(!Array.isArray(page))throw Error('Supabase хуудасны хариу массив биш.');
+    rows.push(...page);
+    if(page.length<pageSize)return rows;
+  }
+  throw Error('Тайлангийн өгөгдөл 1,000,000 мөрөөс хэтэрлээ. Хязгаарыг шалгана уу.');
+}
 function api(path,options){return dataRest(path,options);}
 function apiRpc(name,payload){return dataRest('rpc/'+name,{method:'POST',body:JSON.stringify(payload)},true);}
 
@@ -664,13 +676,13 @@ async function loadData() {
     statuses = statusRows.map(function(row){ return row.name; }).filter(function(name){ return typeof name === "string" && (name.trim().endsWith("| ЭЦС") || name.trim() === "IT Сүлжээний асуудал"); });
 
     try {
-      events = await api("equipment_events?select=id,equipment_id,status,start_time,end_time,operator_name,smu,km,comment&order=start_time.desc&limit=1000");
+      events = await apiAll('equipment_events?select=id,equipment_id,status,start_time,end_time,operator_name,smu,km,comment&order=start_time.desc,id.desc');
     } catch (_) {
       events = [];
     }
 
     try {
-      productionLogs = await api("production_logs?select=*&order=created_at.desc&limit=2000");
+      productionLogs = await apiAll('production_logs?select=*&order=created_at.desc,id.desc');
     } catch (_) {
       productionLogs = [];
     }
@@ -1346,7 +1358,7 @@ async function saveProductionOnce(){
  productionDraftRowsByGroup[activeProductionGroup]=[{}];
  productionDraftLoadedKeys[activeProductionGroup]=null;
  try{
-  productionLogs=await api('production_logs?select=*&order=created_at.desc&limit=2000');
+  productionLogs=await apiAll('production_logs?select=*&order=created_at.desc,id.desc');
   document.getElementById('productionRows')?.replaceChildren();
   renderProduction();
   renderReportProductionHistory();
