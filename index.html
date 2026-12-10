@@ -2853,7 +2853,7 @@ document.addEventListener('click',e=>{if(e.target.closest?.('nav button[data-pag
 <script src="/offline-integration.js"></script>
 <script id="removeUnusedPanelsD4Script">
 (function(){
- const targets=['ERP мотцаг тайлан','Өдөр / ээлжийн тайлан','Өдрийн бүтээл','Мото цаг / Км — ээлжийн заалтын Excel','Мото цаг / Км — ээлжийн заалтын Excel'];
+ const targets=['Цаг ашиглалт Idle','ERP мотцаг тайлан','Өдөр / ээлжийн тайлан','Өдрийн бүтээл','Мото цаг / Км — ээлжийн заалтын Excel'];
  const norm=s=>String(s||'').replace(/\\s+/g,' ').trim().toLowerCase();
  const match=s=>targets.some(t=>norm(s).startsWith(norm(t))||norm(s).includes(norm(t)));
  function hide(){
