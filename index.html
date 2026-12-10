@@ -82,6 +82,27 @@ select option{background:#101010;color:var(--mak-orange)}
 .production-tabs{display:flex;gap:8px;margin:12px 0}.production-grid-scroll{overflow-x:auto;margin-top:12px;border:1px solid #343434;border-radius:10px}.production-grid{min-width:1680px}.production-grid-head,.production-entry-row{display:grid;grid-template-columns:42px 190px 150px 90px 70px 80px 130px 150px 180px 145px 95px 95px 160px 48px;gap:6px;align-items:center;padding:8px;border-bottom:1px solid #383838}.production-grid-head{position:sticky;top:0;background:#242424;font-size:11px;font-weight:800}.production-entry-row:nth-child(even){background:#1b1b1b}.production-cell{min-width:0;display:grid;gap:4px;font-size:11px}.production-cell small{font-size:10px;color:#b8b8b8}.production-cell input,.production-cell select{padding:7px 6px;font-size:12px;min-width:0}.production-operator-value,.production-dump-operator{font-size:12px;overflow-wrap:anywhere}.production-grid-actions{display:flex;justify-content:space-between;gap:8px;margin-top:10px}.production-grid-actions button{font-weight:700}.row-number{text-align:center}.row-remove{text-align:center}
 
 .production-excel-grid{min-width:2050px;font-size:12px}.production-excel-head,.production-entry-row{display:grid;grid-template-columns:38px 155px 135px 175px 145px 150px 85px 120px minmax(720px,1fr) 130px 42px;align-items:stretch}.production-excel-head{position:sticky;top:0;z-index:2;background:#568f91;color:#fff;font-weight:800;text-align:center}.production-excel-head>span,.production-fixed-cell{padding:7px 5px;border:1px solid #b7cbd8;display:flex;align-items:center;justify-content:center;min-width:0}.production-entry-row:nth-child(odd){background:#dceaf8}.production-entry-row:nth-child(even){background:#f7e4d7}.production-fixed-cell select,.production-fixed-cell input{font-size:11px;padding:6px 4px;min-width:0}.production-operator-value,.production-dump-operator{font-size:11px;text-align:center;overflow-wrap:anywhere}.production-hour-head,.production-hour-cells{display:grid;grid-template-columns:repeat(12,minmax(58px,1fr))}.production-hour-head span,.production-hour-cell{border:1px solid #b7cbd8;text-align:center;padding:5px 2px}.production-hour-head span{font-size:10px;display:flex;align-items:center;justify-content:center}.production-hour-cell:nth-child(6),.production-hour-cell:nth-child(12){background:#f4c7a5}.production-hour-cell small{display:block;font-size:10px;margin-bottom:3px}.production-hour-cell input{text-align:center;padding:6px 2px;font-size:11px}.production-entry-row .production-hour-cell:nth-child(6),.production-entry-row .production-hour-cell:nth-child(12){background:#f8d1b5}.production-excel-head>span:nth-child(4){background:#528b8d}.production-entry-row .production-fixed-cell:nth-child(4){font-weight:700}.production-grid-actions{position:sticky;left:0}
+
+/* Compact Excel-like production entry */
+.production-excel-grid{min-width:1450px;font-size:10px}
+.production-excel-head,.production-entry-row{grid-template-columns:30px 118px 100px 128px 105px 112px 62px 92px minmax(504px,1fr) 100px 30px}
+.production-excel-head>span,.production-fixed-cell{padding:2px 3px;min-height:38px;line-height:1.15}
+.production-excel-head{font-size:10px}
+.production-fixed-cell select,.production-fixed-cell input{font-size:10px;padding:3px 4px;height:27px;min-height:27px;line-height:1.1}
+.production-operator-value,.production-dump-operator{font-size:10px;line-height:1.15}
+.production-hour-head,.production-hour-cells{grid-template-columns:repeat(12,minmax(42px,1fr))}
+.production-hour-head span,.production-hour-cell{padding:2px 1px}
+.production-hour-head span{font-size:9px;min-height:30px}
+.production-hour-cell small{font-size:8px;margin-bottom:1px;line-height:1}
+.production-hour-cell input{height:25px;min-height:25px;padding:2px 1px;font-size:10px}
+.production-grid-scroll{margin-top:7px}
+.production-grid-actions{margin-top:7px}
+.production-grid-actions button{padding:6px 10px;font-size:11px}
+.production-entry-card{padding:10px}
+.production-entry-card>p{margin:4px 0 7px;font-size:10px}
+.production-tabs{margin:6px 0;gap:5px}
+.production-tabs button{padding:5px 9px;font-size:10px}
+@media(max-width:900px){.production-excel-grid{min-width:1320px}.production-excel-head,.production-entry-row{grid-template-columns:28px 108px 92px 118px 96px 102px 58px 86px minmax(504px,1fr) 92px 28px}}
 </style>
 <style>
 /* Shared status colors: Equipment, selectors and Dashboard timeline */
