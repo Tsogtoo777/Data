@@ -214,6 +214,7 @@ body #eq .current .status-chip{background:transparent!important;color:var(--ui-t
 </style>
 <link rel="stylesheet" href="/ui-polish-v5.css?v=20261112">
 <style id="hideUnusedD3">#erdNavButton,#erpDailySeparate{display:none!important}</style>
+<style id="removeUnusedPanelsD4">#weekly24Export{display:none!important}</style>
 </head>
 <style>
 #authGate{position:fixed;inset:0;z-index:99999;background:#090909;display:flex;align-items:center;justify-content:center;padding:18px;color:#f4f4f4}
@@ -2850,5 +2851,26 @@ document.addEventListener('click',e=>{if(e.target.closest?.('nav button[data-pag
 </script>
 <script src="/plan-utilization.js?v=20261210"></script>
 <script src="/offline-integration.js"></script>
+<script id="removeUnusedPanelsD4Script">
+(function(){
+ const targets=['ERP мотцаг тайлан','Өдөр / ээлжийн тайлан','Өдрийн бүтээл','Мото цаг / Км — ээлжийн заалтын Excel','Мото цаг / Км — ээлжийн заалтын Excel'];
+ const norm=s=>String(s||'').replace(/\\s+/g,' ').trim().toLowerCase();
+ const match=s=>targets.some(t=>norm(s).startsWith(norm(t))||norm(s).includes(norm(t)));
+ function hide(){
+  document.querySelectorAll('.card,section').forEach(el=>{
+   if(el.id==='weekly24Export'||el.id==='drStopsPanel')return;
+   const heading=el.querySelector('h1,h2,h3,h4,b,strong');
+   if(heading&&match(heading.textContent)){
+    const card=el.closest('.card')||el;
+    card.style.setProperty('display','none','important');
+   }
+  });
+  const weekly=document.getElementById('weekly24Export');
+  if(weekly)weekly.style.setProperty('display','none','important');
+ }
+ hide();
+ new MutationObserver(hide).observe(document.body,{childList:true,subtree:true});
+})();
+</script>
 </body>
 </html>
