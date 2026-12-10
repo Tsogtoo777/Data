@@ -1369,7 +1369,7 @@ function renderReportProductionHistory(){
   const host=document.getElementById("reportProductionHistory");if(!host)return;
   const day=document.getElementById("reportDate").value;
   const dailyProduction=productionLogs.filter(x=>x.production_date===day);
-  const prodRows=dailyProduction.map(x=>{const eq=equipment.find(e=>String(e.id)===String(x.equipment_id));return '<div class="log"><b>'+esc(eq?eq.name:x.equipment_id)+'</b><span>'+esc(x.amount)+' '+esc(x.measure_type)+'</span><span>'+esc(x.hour_slot)+':00</span><span>'+(x.material_type?esc(x.material_type)+' · ':'')+esc(x.operator_name||"-")+'</span></div>';}).join("");
+  const prodRows=dailyProduction.map(x=>{const eq=equipment.find(e=>String(e.id)===String(x.equipment_id));const dump=equipment.find(e=>String(e.id)===String(x.dump_equipment_id));const details=[x.production_type,x.block_code,x.level_name,x.material_type].filter(Boolean).map(esc).join(' · ');return '<div class="log"><b>'+esc(eq?eq.name:x.equipment_id)+'</b><span>'+esc(x.hour_slot)+':00 · '+esc(x.amount)+' '+esc(x.measure_type)+'</span><span>'+esc(details||'—')+'</span><span>Цооног: '+esc(x.hole_count??'—')+' · Оператор: '+esc(x.operator_name||'—')+(dump?' · Ачилт: '+esc(dump.name):'')+(x.dump_operator_name?' · Экскаваторын оператор: '+esc(x.dump_operator_name):'')+'</span></div>';}).join("");
   host.innerHTML='<b>Өдрийн бүтээл</b>'+(prodRows||'<p><small>Бүтээлийн бүртгэл алга.</small></p>');
 }
 // Excel export only: sort copies, never mutate the original data arrays.
@@ -1396,8 +1396,8 @@ function exportDailyReport() {
   const pr=exportProductionOldestFirst(productionLogs.filter(x=>x.production_date===day)).map(x=>({
     "Огноо":x.production_date,"Цаг":x.hour_slot+":00",
     "Техник":(equipment.find(e=>String(e.id)===String(x.equipment_id))||{}).name||x.equipment_id,
-    "Ажлын төрөл":x.production_type||"","Цооногийн тоо":x.hole_count??"","Бүтээл":x.amount,"Нэгж":x.measure_type,"Материалын төрөл":x.material_type||"","Оператор":x.operator_name||"",
-    "Дамп":(equipment.find(e=>String(e.id)===String(x.dump_equipment_id))||{}).name||"",
+    "Ажлын төрөл":x.production_type||"","Блок":x.block_code||"","Түвшин":x.level_name||"","Цооногийн тоо":x.hole_count??"","Бүтээл":x.amount,"Нэгж":x.measure_type,"Материалын төрөл":x.material_type||"","Оператор":x.operator_name||"",
+    "Дамп":(equipment.find(e=>String(e.id)===String(x.dump_equipment_id))||{}).name||"","Экскаваторын оператор":x.dump_operator_name||"",
     "Тайлбар":x.comment||""
   }));
   const wb=XLSX.utils.book_new();
@@ -1443,11 +1443,15 @@ function exportHour() {
       "Цаг": String(x.hour_slot).padStart(2,"0") + ":00",
       "Техник": item ? item.name : (x.equipment_name || x.equipment_id),
       "Ажлын төрөл": x.production_type || "",
+      "Блок": x.block_code || "",
+      "Түвшин": x.level_name || "",
       "Цооногийн тоо": x.hole_count ?? "",
       "Бүтээл": x.amount ?? "",
       "Нэгж": x.measure_type || "",
       "Материалын төрөл": x.material_type || "",
+      "Оператор": x.operator_name || "",
       "Ачуулсан экскаватор": dump ? dump.name : (x.dump_equipment_id || ""),
+      "Экскаваторын оператор": x.dump_operator_name || "",
       "Тайлбар": x.comment || ""
     };
   });
@@ -1495,11 +1499,15 @@ function exportAll() {
       "Цаг": x.hour_slot != null ? String(x.hour_slot).padStart(2,"0") + ":00" : "",
       "Техник": item ? item.name : (x.equipment_name || x.equipment_id),
       "Ажлын төрөл": x.production_type || "",
+      "Блок": x.block_code || "",
+      "Түвшин": x.level_name || "",
       "Цооногийн тоо": x.hole_count ?? "",
       "Бүтээл": x.amount ?? "",
       "Нэгж": x.measure_type || "",
       "Материалын төрөл": x.material_type || "",
+      "Оператор": x.operator_name || "",
       "Ачуулсан экскаватор": dump ? dump.name : (x.dump_equipment_id || ""),
+      "Экскаваторын оператор": x.dump_operator_name || "",
       "Тайлбар": x.comment || ""
     };
   });
