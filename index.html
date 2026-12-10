@@ -1084,6 +1084,11 @@ async function saveProductionOnce() {
  const day=document.getElementById('productionDate')?.value||localDateValue();
  const hour=Number(document.getElementById('productionHour')?.value);
  productionSlotMode(day,hour);
+ if(navigator.onLine&&activeSession?.access_token&&activeSession.access_token!=='offline-only'){
+  const latestOperators=await api('equipment_operator_names?select=equipment_id,operator_name');
+  sharedOperators=Object.fromEntries(latestOperators.map(row=>[String(row.equipment_id),String(row.operator_name||'')]));
+  operatorSyncReady=true;
+ }
  const drafts=productionDraftRowsByGroup[activeProductionGroup]||[];
  const rows=[];
  for(let i=0;i<drafts.length;i++){
@@ -2880,6 +2885,7 @@ async function tick(){
   const options={cache:'no-store',signal:controller.signal};
   const jobs={};
   if(where==='eq'){jobs.equipment=api(paths.equipment,options);jobs.operators=api(paths.operators,options);}
+  if(where==='production')jobs.operators=api(paths.operators,options);
   if(scope.lo)jobs.events=scopedRead(paths.events+'&start_time=gte.'+encodeURIComponent(scope.lo.toISOString())+'&start_time=lt.'+encodeURIComponent(scope.hi.toISOString()),controller.signal);
   if(where==='report'||where==='production')jobs.production=scopedRead(paths.production+'&production_date=eq.'+encodeURIComponent(scope.day)+(where==='production'?'&hour_slot=eq.'+scope.hour:''),controller.signal);
   const keys=Object.keys(jobs),values=await Promise.all(Object.values(jobs));
@@ -2889,6 +2895,12 @@ async function tick(){
    const names=Object.fromEntries(data.operators.map(row=>[String(row.equipment_id),String(row.operator_name||'')]));
    if(!equal(equipment,data.equipment)||!equal(Object.entries(sharedOperators).sort(),Object.entries(names).sort())||!operatorSyncReady){
     equipment=data.equipment;sharedOperators=names;operatorSyncReady=true;updateEquipmentView();
+   }
+  }
+  if(where==='production'&&data.operators){
+   const names=Object.fromEntries(data.operators.map(row=>[String(row.equipment_id),String(row.operator_name||'')]));
+   if(!equal(Object.entries(sharedOperators).sort(),Object.entries(names).sort())){
+    captureProductionRows();sharedOperators=names;operatorSyncReady=true;renderProductionRows();
    }
   }
   if(data.events&&(where!=='hour'||!document.activeElement?.matches?.('#hourDate,#hourSelect'))){
