@@ -103,6 +103,35 @@ select option{background:#101010;color:var(--mak-orange)}
 .production-tabs{margin:6px 0;gap:5px}
 .production-tabs button{padding:5px 9px;font-size:10px}
 @media(max-width:900px){.production-excel-grid{min-width:1320px}.production-excel-head,.production-entry-row{grid-template-columns:28px 108px 92px 118px 96px 102px 58px 86px minmax(504px,1fr) 92px 28px}}
+
+/* Align production table header and entry rows to identical grid tracks */
+.production-excel-head,
+.production-entry-row{
+  display:grid;
+  grid-template-columns:30px 118px 100px 128px 105px 112px 62px 92px minmax(504px,1fr) 100px 30px;
+  gap:0!important;
+  padding:0!important;
+  margin:0!important;
+  box-sizing:border-box;
+}
+.production-excel-head{align-items:stretch;min-height:36px}
+.production-excel-head>span{box-sizing:border-box;min-width:0;padding:4px 3px;display:flex;align-items:center;justify-content:center}
+.production-entry-row{align-items:stretch;border:0!important}
+.production-entry-row>.production-fixed-cell{box-sizing:border-box;min-width:0;margin:0}
+.production-entry-row>.production-hour-cells{box-sizing:border-box;min-width:0}
+.production-hour-head,.production-hour-cells{
+  display:grid;
+  grid-template-columns:repeat(12,minmax(42px,1fr));
+  gap:0!important;
+  min-width:0;
+  margin:0;
+  padding:0;
+}
+.production-hour-head>span,.production-hour-cell{box-sizing:border-box;min-width:0}
+.production-entry-card .form-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end}
+.production-entry-card .form-grid label{display:flex;flex-direction:column;gap:4px;min-width:0}
+.production-entry-card .form-grid input,
+.production-entry-card .form-grid select{width:100%;height:34px;box-sizing:border-box}
 </style>
 <style>
 /* Shared status colors: Equipment, selectors and Dashboard timeline */
