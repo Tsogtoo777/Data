@@ -78,6 +78,8 @@ select option{background:#101010;color:var(--mak-orange)}
 .equipment-tabs button{font-weight:700;padding:12px 5px}
 .equipment-tabs button.active{background:var(--mak-orange);color:#111;border-color:var(--mak-orange)}
 @media(max-width:650px){.equipment-tabs{gap:4px}.equipment-tabs button{font-size:12px;padding:10px 2px}}
+
+.production-tabs{display:flex;gap:8px;margin:12px 0}.production-grid-scroll{overflow-x:auto;margin-top:12px;border:1px solid #343434;border-radius:10px}.production-grid{min-width:1680px}.production-grid-head,.production-entry-row{display:grid;grid-template-columns:42px 190px 150px 90px 70px 80px 130px 150px 180px 145px 95px 95px 160px 48px;gap:6px;align-items:center;padding:8px;border-bottom:1px solid #383838}.production-grid-head{position:sticky;top:0;background:#242424;font-size:11px;font-weight:800}.production-entry-row:nth-child(even){background:#1b1b1b}.production-cell{min-width:0;display:grid;gap:4px;font-size:11px}.production-cell small{font-size:10px;color:#b8b8b8}.production-cell input,.production-cell select{padding:7px 6px;font-size:12px;min-width:0}.production-operator-value,.production-dump-operator{font-size:12px;overflow-wrap:anywhere}.production-grid-actions{display:flex;justify-content:space-between;gap:8px;margin-top:10px}.production-grid-actions button{font-weight:700}.row-number{text-align:center}.row-remove{text-align:center}
 </style>
 <style>
 /* Shared status colors: Equipment, selectors and Dashboard timeline */
@@ -1002,37 +1004,73 @@ async function saveProduction(){
  finally{productionSaveBusy=false;const current=document.getElementById('saveProduction');if(current)current.disabled=false;}
 }
 
+let productionDraftRowsByGroup={truck:[{}],drill:[{}]};
+function productionEquipmentOptions(selected){
+ const allowed=equipment.filter(x=>productionGroup(x)===activeProductionGroup);
+ return '<option value="">Техник сонгох</option>'+allowed.map(x=>'<option value="'+esc(x.id)+'"'+(String(x.id)===String(selected)?' selected':'')+'>'+esc(x.name)+'</option>').join('');
+}
+function captureProductionRows(){
+ const root=document.getElementById('productionRows');if(!root)return;
+ const rows=productionDraftRowsByGroup[activeProductionGroup]||[];
+ root.querySelectorAll('.production-entry-row').forEach(el=>{
+  const i=Number(el.dataset.rowIndex),state=rows[i]||(rows[i]={});
+  el.querySelectorAll('[data-field]').forEach(input=>{state[input.dataset.field]=input.value;});
+ });
+}
+function productionRowCell(label,content,extra=''){
+ return '<div class="production-cell '+extra+'"><small>'+label+'</small>'+content+'</div>';
+}
+function productionRowHtml(state,index){
+ const item=equipment.find(x=>String(x.id)===String(state.equipmentId));
+ const dump=equipment.find(x=>String(x.id)===String(state.dumpId));
+ const target=item?(is830(item)?dump:item):null;
+ const loc=locationFor(target?.id)||{};
+ const truck=!!item&&is830(item),drill=!!item&&isDrill(item);
+ const op=getOperator(item?.id);
+ const dumpOp=getOperator(dump?.id);
+ const materialOptions='<option value="">Материал сонгох</option>'+MATERIAL_TYPES.map(x=>'<option value="'+esc(x)+'"'+(state.material===x?' selected':'')+'>'+esc(x)+'</option>').join('');
+ const dumpOptions='<option value="">Экскаватор сонгох</option>'+equipment.filter(isExcavator).map(x=>'<option value="'+esc(x.id)+'"'+(String(x.id)===String(state.dumpId)?' selected':'')+'>'+esc(x.name)+'</option>').join('');
+ const typeOptions=['Өрмийн бүтээл','Сэргээлт'].map(x=>'<option value="'+x+'"'+((state.productionType||'Өрмийн бүтээл')===x?' selected':'')+'>'+x+'</option>').join('');
+ const locFields=target&&locationEquipment(target);
+ return '<div class="production-entry-row" data-row-index="'+index+'">'+
+  productionRowCell('#','<b>'+(index+1)+'</b>','row-number')+
+  productionRowCell('Техник','<select data-field="equipmentId">'+productionEquipmentOptions(state.equipmentId)+'</select>')+
+  productionRowCell('Оператор','<span class="production-operator-value">'+esc(op||'Оператор оноогоогүй')+'</span>')+
+  productionRowCell('Бүтээл','<input data-field="amount" type="number" min="0" step="'+(truck?'1':'0.1')+'" value="'+esc(state.amount||'')+'" placeholder="0">')+
+  productionRowCell('Нэгж','<span>'+esc(item?equipmentMeasure(item):'—')+'</span>')+
+  productionRowCell('Цооног',''+(drill?'<input data-field="holeCount" type="number" min="0" step="1" value="'+esc(state.holeCount||'')+'" placeholder="0">':'<span>—</span>'))+
+  productionRowCell('Ажлын төрөл',drill?'<select data-field="productionType">'+typeOptions+'</select>':'<span>—</span>')+
+  productionRowCell('Материал',truck?'<select data-field="material">'+materialOptions+'</select>':'<span>—</span>')+
+  productionRowCell('Ачуулсан экскаватор',truck?'<select data-field="dumpId">'+dumpOptions+'</select>':'<span>—</span>')+
+  productionRowCell('Экскаваторын оператор',truck?'<span class="production-dump-operator">'+esc(dumpOp||'—')+'</span>':'<span>—</span>')+
+  productionRowCell('Блок',locFields?'<input data-field="block" value="'+esc(state.block??loc.block_code??'')+'" placeholder="BL42">':'<span>—</span>')+
+  productionRowCell('Түвшин',locFields?'<input data-field="level" value="'+esc(state.level??loc.level_name??'')+'" placeholder="980–970">':'<span>—</span>')+
+  productionRowCell('Тайлбар','<input data-field="comment" value="'+esc(state.comment||'')+'" placeholder="Тайлбар">')+
+  productionRowCell('','<button type="button" data-remove-production-row="'+index+'" aria-label="Мөр устгах">×</button>','row-remove')+
+ '</div>';
+}
+function renderProductionRows(){
+ const host=document.getElementById('productionRows');if(!host)return;
+ const rows=productionDraftRowsByGroup[activeProductionGroup]||(productionDraftRowsByGroup[activeProductionGroup]=[{}]);
+ const allowed=equipment.filter(x=>productionGroup(x)===activeProductionGroup);
+ rows.forEach(row=>{if(!row.equipmentId&&allowed.length)row.equipmentId=String(allowed[0].id);});
+ host.innerHTML=rows.map(productionRowHtml).join('');
+}
 function renderProduction() {
-  const day = document.getElementById("productionDate")?.value || localDateValue();
-  const hour = Number(document.getElementById("productionHour")?.value ?? new Date().getHours());
-  const allowed = equipment.filter(x=>productionGroup(x)===activeProductionGroup);
-  const previous = document.getElementById("productionEquipment")?.value || "";
-  const selected = allowed.some(x=>String(x.id)===String(previous)) ? previous : String(allowed[0]?.id ?? "");
-  const itemOptions = allowed.map(x => '<option value="'+esc(x.id)+'"'+(String(x.id)===String(selected)?" selected":"")+'>'+esc(x.name)+' — '+esc(equipmentMeasure(x))+'</option>').join("");
-  const currentItem = equipment.find(x => String(x.id) === String(selected));
-  const excavators = equipment.filter(isExcavator);
-  const priorDump=document.getElementById('productionDump')?.value||'';
-  const priorMaterial=document.getElementById('productionMaterial')?.value||'';
-  const dumpOptions = '<option value="">Ачуулсан экскаватор сонгох (заавал)</option>' + excavators.map(x=>'<option value="'+esc(x.id)+'"'+(String(x.id)===String(priorDump)?' selected':'')+'>'+esc(x.name)+'</option>').join("");
-  const materialOptions = '<option value="">Материал сонгох</option>' + MATERIAL_TYPES.map(x=>'<option value="'+esc(x)+'"'+(x===priorMaterial?' selected':'')+'>'+esc(x)+'</option>').join("");
-  const locationTarget=is830(currentItem)?equipment.find(x=>String(x.id)===String(document.getElementById("productionDump")?.value)):currentItem;
-  document.getElementById("production").innerHTML =
-    '<div class="card"><b>Цагийн бүтээлийн бүртгэл</b><p><small>Өрмийн бүтээлийг тууш метрээр, 830 техникийн бүтээлийг рейсээр бүртгэнэ. 830 дээр материалын төрлийг сонгоно.</small></p>'+
-    '<div class="production-tabs" style="display:flex;gap:8px;margin:12px 0">'+
-    '<button type="button" data-production-group="truck" class="'+(activeProductionGroup==='truck'?'primary':'')+'">Дамп</button>'+
-    '<button type="button" data-production-group="drill" class="'+(activeProductionGroup==='drill'?'primary':'')+'">Өрөм</button></div>'+
-    '<div class="form-grid"><label>Огноо<input id="productionDate" type="date" value="'+esc(day)+'"></label>'+
-    '<label>Цаг<select id="productionHour">'+Array.from({length:24},(_,i)=>'<option value="'+i+'"'+(i===hour?' selected':'')+'>'+String(i).padStart(2,"0")+':00–'+String((i+1)%24).padStart(2,"0")+':00</option>').join("")+'</select></label>'+
-    '<label>Техник<select id="productionEquipment">'+itemOptions+'</select>'+productionOperatorHint(selected,'Оператор')+'</label>'+
-    '<label>Бүтээлийн хэмжээ ('+esc(equipmentMeasure(currentItem)||"Бүтээл")+')<input id="productionAmount" type="number" min="0" step="0.1" placeholder="'+esc(equipmentMeasure(currentItem)||"Бүтээл")+'"></label>'+
-    (isDrill(currentItem) ? '<label>Цооногийн тоо<input id="productionHoleCount" type="number" min="0" step="1" placeholder="Жишээ: 3"></label><label>Өрмийн ажлын төрөл<select id="productionType"><option value="Өрмийн бүтээл">Өрмийн бүтээл</option><option value="Сэргээлт">Сэргээлт</option></select></label>' : '')+
-    (is830(currentItem) ? '<label>Материалын төрөл<select id="productionMaterial" required>'+materialOptions+'</select></label>' : '')+
-    (is830(currentItem) ? '<label>Ачуулсан экскаватор<select id="productionDump">'+dumpOptions+'</select>'+productionOperatorHint(priorDump,'Экскаваторын оператор','data-production-dump-operator')+'</label>' : '')+'</div>'+
-    historicalProductionFields(day,hour,locationTarget)+
-    '<label style="display:block;margin-top:8px">Тайлбар<input id="productionComment" placeholder="Нэмэлт тайлбар (заавал биш)"></label>'+
-    '<button class="primary" id="saveProduction" style="margin-top:10px">Бүтээл хадгалах</button></div>'+
-    '<div class="card" id="productionHistory"></div>';
-  renderProductionHistory();
+ captureProductionRows();
+ const day=document.getElementById('productionDate')?.value||localDateValue();
+ const hour=Number(document.getElementById('productionHour')?.value??new Date().getHours());
+ document.getElementById('production').innerHTML=
+  '<div class="card production-entry-card"><b>Цагийн бүтээлийн бүртгэл</b><p><small>Нэг цагт олон техник, олон бүтээлийг нэг хүснэгтэд оруулж нэг дор хадгална. Операторын нэр техникийн бүртгэлээс автоматаар татагдана.</small></p>'+
+  '<div class="production-tabs"><button type="button" data-production-group="truck" class="'+(activeProductionGroup==='truck'?'primary':'')+'">Дамп</button><button type="button" data-production-group="drill" class="'+(activeProductionGroup==='drill'?'primary':'')+'">Өрөм</button></div>'+
+  '<div class="form-grid"><label>Огноо<input id="productionDate" type="date" value="'+esc(day)+'"></label><label>Цаг<select id="productionHour">'+Array.from({length:24},(_,i)=>'<option value="'+i+'"'+(i===hour?' selected':'')+'>'+String(i).padStart(2,'0')+':00–'+String((i+1)%24).padStart(2,'0')+':00</option>').join('')+'</select></label></div>'+
+  '<div class="production-grid-scroll"><div class="production-grid">'+
+  '<div class="production-grid-head"><span>#</span><span>Техник</span><span>Оператор</span><span>Бүтээл</span><span>Нэгж</span><span>Цооног</span><span>Ажлын төрөл</span><span>Материал</span><span>Ачуулсан экскаватор</span><span>Экскаваторын оператор</span><span>Блок</span><span>Түвшин</span><span>Тайлбар</span><span></span></div>'+
+  '<div id="productionRows"></div></div></div>'+
+  '<div class="production-grid-actions"><button type="button" id="addProductionRow">＋ Мөр нэмэх</button><button type="button" class="primary" id="saveProduction">Бүх мөрийг хадгалах</button></div></div>'+
+  '<div class="card" id="productionHistory"></div>';
+ renderProductionRows();
+ renderProductionHistory();
 }
 function renderProductionHistory(){
   const host=document.getElementById("productionHistory");if(!host)return;
@@ -1042,57 +1080,47 @@ function renderProductionHistory(){
     (filtered.length ? filtered.map(x=>{const eq=equipment.find(e=>String(e.id)===String(x.equipment_id)); const dump=equipment.find(e=>String(e.id)===String(x.dump_equipment_id)); return '<div class="log"><b>'+esc(eq?eq.name:x.equipment_id)+'</b><span>'+esc(x.amount)+' '+esc(x.measure_type)+'</span><span>'+esc(x.operator_name||"-")+'</span><span>'+(x.material_type?'Материал: '+esc(x.material_type)+' · ':'')+(dump?'Ачуулсан экскаватор: '+esc(dump.name)+' · ':'')+esc(x.comment||"")+'</span></div>';}).join("") : '<p><small>Энэ цагт бүтээлийн бүртгэл алга.</small></p>');
 }
 async function saveProductionOnce() {
-  const equipmentId = document.getElementById("productionEquipment")?.value;
-  const item = equipment.find(x=>String(x.id)===String(equipmentId));
-  const amount = Number(document.getElementById("productionAmount")?.value);
-  const day = document.getElementById("productionDate")?.value || localDateValue();
-  const hour = Number(document.getElementById("productionHour")?.value);
-  if (!item) return toast("Техникээ сонгоно уу.");
-  if (!Number.isFinite(amount) || amount < 0 || document.getElementById("productionAmount").value === "") return toast("Бүтээлийн хэмжээг зөв оруулна уу.");
-  if (is830(item) && !Number.isInteger(amount)) return toast("Дампын рейсийн тоо бүхэл тоо байх ёстой.");
-  if (is830(item) && !document.getElementById("productionMaterial")?.value) return toast("830 техникийн материалын төрлийг сонгоно уу.");
-  const holeInput = document.getElementById("productionHoleCount");
-  const holeCount = holeInput && holeInput.value !== "" ? Number(holeInput.value) : null;
-  if (isDrill(item) && (holeCount === null || !Number.isInteger(holeCount) || holeCount < 0)) return toast("Цооногийн тоог бүхэл тоогоор оруулна уу.");
+ captureProductionRows();
+ const day=document.getElementById('productionDate')?.value||localDateValue();
+ const hour=Number(document.getElementById('productionHour')?.value);
+ productionSlotMode(day,hour);
+ const drafts=productionDraftRowsByGroup[activeProductionGroup]||[];
+ const rows=[];
+ for(let i=0;i<drafts.length;i++){
+  const draft=drafts[i],item=equipment.find(x=>String(x.id)===String(draft.equipmentId));
+  if(!item)throw Error((i+1)+'-р мөр: техникээ сонгоно уу.');
+  const amount=Number(draft.amount);
+  if(draft.amount==null||draft.amount===''||!Number.isFinite(amount)||amount<0)throw Error((i+1)+'-р мөр: бүтээлийн хэмжээг зөв оруулна уу.');
+  if(is830(item)&&!Number.isInteger(amount))throw Error((i+1)+'-р мөр: дампын рейс бүхэл тоо байх ёстой.');
+  if(is830(item)&&!draft.material)throw Error((i+1)+'-р мөр: материалын төрлийг сонгоно уу.');
   const operatorName=getOperator(item.id);
-  if(!operatorName)return toast('Эхлээд техник бүртгэлийн хэсэгт энэ техникийн операторыг онооно уу.');
-  const dumpId=is830(item)?(document.getElementById("productionDump")?.value||null):null;
-  const dumpOperatorName=dumpId?getOperator(dumpId):"";
-  const locTarget=is830(item)?equipment.find(x=>String(x.id)===String(dumpId)):item;
-  if(is830(item)&&!locTarget)return toast('Ачуулсан экскаваторыг заавал сонгоно уу.');
-  const mode=productionSlotMode(day,hour);
-  if(!locationEquipment(locTarget))return toast('Байршилтай экскаватор эсвэл өрөм сонгоно уу.');
-  const savedLocation=locationFor(locTarget.id)||{};
-  const blockInput=document.getElementById('productionHistoricalBlock');
-  const levelInput=document.getElementById('productionHistoricalLevel');
-  // If an already-open form crosses an hour boundary, missing controls
-  // use the configured location rather than failing historical validation.
-  const block=blockInput?blockInput.value:savedLocation.block_code;
-  const level=levelInput?levelInput.value:savedLocation.level_name;
-  const loc=historicalProductionLocation(block,level);
-  const row = {
-    block_code:loc?.block_code||null, level_name:loc?.level_name||null,
-    production_date: day, hour_slot: hour, equipment_id: item.id,
-    measure_type: equipmentMeasure(item), amount: amount,
-    hole_count: isDrill(item) ? holeCount : null,
-    production_type: isDrill(item) ? (document.getElementById("productionType")?.value || "Өрмийн бүтээл") : null,
-    operator_name: operatorName,
-    dump_equipment_id: dumpId,
-    dump_operator_name: dumpId ? (dumpOperatorName || null) : null,
-    material_type: is830(item) ? (document.getElementById("productionMaterial")?.value || null) : null,
-    comment: document.getElementById("productionComment").value.trim() || null
-  };
-  try {
-    await api("production_logs", {method:"POST",headers:{"Prefer":"return=minimal"},body:JSON.stringify(row)});
-    toast("Бүтээлийн мэдээ хадгалагдлаа.");
-    try{
-      productionLogs = await api("production_logs?select=*&order=created_at.desc&limit=2000");
-      renderProduction();
-    }catch(refreshError){toast('Бүтээл хадгалагдсан. Жагсаалтыг ачаалж чадсангүй. Давтан нэмэхгүй, хуудсаа шинэчилж шалгана уу.');}
-  } catch(e) {
-    toast("Хадгалах хүсэлт алдаатай хариуллаа: "+e.message+". Дахин нэмэхээс өмнө хуудсаа шинэчилж бүртгэл орсон эсэхийг шалгана уу.");
-  }
+  if(!operatorName)throw Error((i+1)+'-р мөр: '+item.name+' техникийн операторыг эхлээд бүртгэлийн хэсэгт онооно уу.');
+  const dumpId=is830(item)?(draft.dumpId||null):null;
+  const dump=dumpId?equipment.find(x=>String(x.id)===String(dumpId)):null;
+  if(is830(item)&&!dump)throw Error((i+1)+'-р мөр: ачуулсан экскаваторыг сонгоно уу.');
+  const holeCount=isDrill(item)?Number(draft.holeCount):null;
+  if(isDrill(item)&&(!Number.isInteger(holeCount)||holeCount<0||draft.holeCount===''))throw Error((i+1)+'-р мөр: цооногийн тоог бүхэл тоогоор оруулна уу.');
+  const target=is830(item)?dump:item;
+  if(!locationEquipment(target))throw Error((i+1)+'-р мөр: байршилтай экскаватор эсвэл өрөм сонгоно уу.');
+  const loc=historicalProductionLocation(draft.block??locationFor(target.id)?.block_code,draft.level??locationFor(target.id)?.level_name);
+  rows.push({
+   block_code:loc.block_code,level_name:loc.level_name,production_date:day,hour_slot:hour,equipment_id:item.id,
+   measure_type:equipmentMeasure(item),amount,hole_count:isDrill(item)?holeCount:null,
+   production_type:isDrill(item)?(draft.productionType||'Өрмийн бүтээл'):null,
+   operator_name:operatorName,dump_equipment_id:dumpId,dump_operator_name:dumpId?(getOperator(dumpId)||null):null,
+   material_type:is830(item)?draft.material:null,comment:String(draft.comment||'').trim()||null
+  });
+ }
+ if(!rows.length)throw Error('Хадгалах мөр алга. Эхлээд мөр нэмнэ үү.');
+ await api('production_logs',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(rows)});
+ toast(rows.length+' мөрийн бүтээл хадгалагдлаа.');
+ productionDraftRowsByGroup[activeProductionGroup]=[{}];
+ try{
+  productionLogs=await api('production_logs?select=*&order=created_at.desc&limit=2000');
+  renderProduction();
+ }catch(e){toast('Бүтээл хадгалагдсан. Жагсаалтыг шинэчилж чадсангүй. Давтан нэмэхээс өмнө хуудсаа шинэчилж шалгана уу.');}
 }
+
 function renderReport() {
   const day = document.getElementById("reportDate")?.value || localDateValue();
   document.getElementById("report").innerHTML='<div class="card"><b>Өдөр / ээлжийн тайлан</b><label style="display:block;margin-top:8px">Огноо<input id="reportDate" type="date" value="'+esc(day)+'"></label><button class="primary" id="exportDailyReport" style="margin-top:8px">Өдрийн тайлан Excel татах</button></div>'+
