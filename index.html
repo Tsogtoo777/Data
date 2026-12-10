@@ -1120,6 +1120,7 @@ async function saveProductionOnce() {
  await api('production_logs',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(rows)});
  toast(rows.length+' мөрийн бүтээл хадгалагдлаа.');
  productionDraftRowsByGroup[activeProductionGroup]=[{}];
+ document.getElementById('productionRows')?.replaceChildren();
  try{
   productionLogs=await api('production_logs?select=*&order=created_at.desc&limit=2000');
   renderProduction();
