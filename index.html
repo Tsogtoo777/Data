@@ -430,6 +430,7 @@ nav{top:100px!important}
 <button data-page="eq">Equipment</button>
 <button data-page="production">Бүтээл</button>
 <button data-page="report">Тайлан</button>
+<button data-page="equipmentUtilization">Техник ашиглалт</button>
 <button id="logoutButton" type="button" style="display:none">Гарах</button>
 </nav>
 <div id="quickToolbarQ6" style="display:none;gap:10px;align-items:end;flex-wrap:wrap;padding:12px 18px">
@@ -446,6 +447,7 @@ nav{top:100px!important}
 <section id="shiftReview" style="display:none"></section>
 <section id="handover" style="display:none"></section>
 <section id="report" style="display:none"></section>
+<section id="equipmentUtilization" style="display:none"><div id="equipmentUtilizationDashboard"></div></section>
 </main>
 <div id="msg"></div>
 <div id="statusModal" class="modal-backdrop">
@@ -953,7 +955,7 @@ async function meterExcelQ6(){
 
 function showPage(page) {
   if (isReadOnlyViewer() && ['eq','production','handover','shiftReview'].includes(page)) page='dash';
-  ["dash","eq","hour","production","report","allTimeline","shiftReview","handover"].forEach(function(id) {
+  ["dash","eq","hour","production","report","allTimeline","shiftReview","handover","equipmentUtilization"].forEach(function(id) {
     document.getElementById(id).style.display = id === page ? "block" : "none";
   });
   document.querySelectorAll("nav button").forEach(function(button) {
@@ -962,6 +964,7 @@ function showPage(page) {
   if (page === "hour") renderHour();
   if (page === "production") renderProduction();
   if (page === "report") renderReport();
+  if (page === "equipmentUtilization" && typeof mountEquipmentUtilization === "function") mountEquipmentUtilization();
 }
 
 let activeEquipmentGroup = "excavator";
@@ -1019,7 +1022,6 @@ function render() {
   document.getElementById("dash").innerHTML = "";
   renderEquipment();
   renderHour();
-  if (typeof mountEquipmentUtilization === "function") mountEquipmentUtilization();
 }
 
 function renderHour() {
@@ -3417,9 +3419,10 @@ function uRender(){
  var eqSelect=host.querySelector('#utEquipment');if(eqSelect)eqSelect.addEventListener('change',function(){utilEquipmentId=this.value;uRender();});
 }
 function mountEquipmentUtilization(){
- var dash=document.getElementById('dash');if(!dash)return;
+ var section=document.getElementById('equipmentUtilization');
+ if(!section)return;
  var host=document.getElementById('equipmentUtilizationDashboard');
- if(!host){host=document.createElement('section');host.id='equipmentUtilizationDashboard';dash.appendChild(host);}
+ if(!host)return;
  uRender();
 }
 var style=document.createElement('style');
