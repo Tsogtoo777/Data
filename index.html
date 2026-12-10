@@ -1360,17 +1360,40 @@ async function saveProductionOnce(){
 }
 
 function renderReport() {
-  const day = document.getElementById("reportDate")?.value || localDateValue();
-  document.getElementById("report").innerHTML='<div class="card"><b>Өдөр / ээлжийн тайлан</b><label style="display:block;margin-top:8px">Огноо<input id="reportDate" type="date" value="'+esc(day)+'"></label><button class="primary" id="exportDailyReport" style="margin-top:8px">Өдрийн тайлан Excel татах</button></div>'+
-  '<div class="card" id="reportProductionHistory"></div>';
+  const day=document.getElementById("reportDate")?.value||localDateValue();
+  const shift=document.getElementById("reportShift")?.value||"өдөр";
+  document.getElementById("report").innerHTML=
+    '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><b style="font-size:18px">Үйлдвэрлэлийн тайлан</b><div><small>Төлөвийн бүртгэл болон дамп, өрмийн бүтээлийн нэгтгэл</small></div></div><button class="primary" id="exportDailyReport">Excel татах</button></div>'+
+    '<div class="form-grid" style="margin-top:14px"><label>Огноо<input id="reportDate" type="date" value="'+esc(day)+'"></label><label>Ээлж<select id="reportShift"><option value="өдөр" '+(shift==="өдөр"?"selected":"")+'>Өдрийн ээлж · 07:00–19:00</option><option value="шөнө" '+(shift==="шөнө"?"selected":"")+'>Шөнийн ээлж · 19:00–07:00</option></select></label></div></div>'+
+    '<div id="reportSummary" class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0"></div>'+
+    '<div class="card" id="reportStatusSummary"></div>'+
+    '<div class="card" id="reportProductionHistory"></div>';
   renderReportProductionHistory();
 }
 function renderReportProductionHistory(){
   const host=document.getElementById("reportProductionHistory");if(!host)return;
-  const day=document.getElementById("reportDate").value;
-  const dailyProduction=productionLogs.filter(x=>x.production_date===day);
-  const prodRows=dailyProduction.map(x=>{const eq=equipment.find(e=>String(e.id)===String(x.equipment_id));const dump=equipment.find(e=>String(e.id)===String(x.dump_equipment_id));const details=[x.production_type,x.block_code,x.level_name,x.material_type].filter(Boolean).map(esc).join(' · ');return '<div class="log"><b>'+esc(eq?eq.name:x.equipment_id)+'</b><span>'+esc(x.hour_slot)+':00 · '+esc(x.amount)+' '+esc(x.measure_type)+'</span><span>'+esc(details||'—')+'</span><span>Цооног: '+esc(x.hole_count??'—')+' · Оператор: '+esc(x.operator_name||'—')+(dump?' · Ачилт: '+esc(dump.name):'')+(x.dump_operator_name?' · Экскаваторын оператор: '+esc(x.dump_operator_name):'')+'</span></div>';}).join("");
-  host.innerHTML='<b>Өдрийн бүтээл</b>'+(prodRows||'<p><small>Бүтээлийн бүртгэл алга.</small></p>');
+  const day=document.getElementById("reportDate")?.value||localDateValue();
+  const shift=document.getElementById("reportShift")?.value||"өдөр";
+  const start=new Date(day+"T"+(shift==="өдөр"?"07:00:00":"19:00:00"));
+  const end=new Date(start.getTime()+12*3600000);
+  const overlap=events.filter(e=>{const a=Date.parse(e.start_time),b=e.end_time?Date.parse(e.end_time):Date.now();return Number.isFinite(a)&&b>start.getTime()&&a<end.getTime();});
+  const clipped=overlap.map(e=>({...e,_a:Math.max(Date.parse(e.start_time),start.getTime()),_b:Math.min(e.end_time?Date.parse(e.end_time):Date.now(),end.getTime())})).filter(e=>e._b>e._a);
+  const statusMap=new Map();
+  for(const e of clipped){const c=DataStatusCatalog.category(e.status),key=c?.key||"other",name=c?.name||"Бусад";const x=statusMap.get(key)||{name,count:0,hours:0};x.count++;x.hours+=(e._b-e._a)/3600000;statusMap.set(key,x);}
+  const totalHours=[...statusMap.values()].reduce((n,x)=>n+x.hours,0);
+  const uniqueEquipment=new Set(clipped.map(e=>String(e.equipment_id))).size;
+  const prod=productionLogs.filter(x=>{const h=Number(x.hour_slot);if(!Number.isInteger(h))return false;const t=new Date(String(x.production_date)+"T"+String(h).padStart(2,"0")+":00:00").getTime();return Number.isFinite(t)&&t>=start.getTime()&&t<end.getTime();});
+  const num=(v)=>Number.isFinite(Number(v))?Number(v):0;
+  const holes=prod.reduce((n,x)=>n+num(x.hole_count),0);
+  const meters=prod.filter(x=>/метр|m\b/i.test(String(x.measure_type||""))||/өрөм|drill/i.test(String(x.production_type||""))).reduce((n,x)=>n+num(x.amount),0);
+  const loads=prod.filter(x=>/рейс|тоо/i.test(String(x.measure_type||""))).reduce((n,x)=>n+num(x.amount),0);
+  const cards=[["Бүртгэлтэй техник",uniqueEquipment+" техник"],["Төлөвийн бүртгэл",clipped.length+" мөр"],["Өрөмдсөн цооног",holes+" ш"],["Бүтээлийн мөр",prod.length+" мөр"]];
+  const summary=document.getElementById("reportSummary");
+  summary.innerHTML=cards.map(([a,b])=>'<div class="card" style="margin:0;padding:14px"><small>'+a+'</small><div style="font-size:24px;font-weight:800;margin-top:5px">'+esc(b)+'</div></div>').join("");
+  const statusRows=[...statusMap.values()].sort((a,b)=>b.hours-a.hours).map(x=>'<tr><td>'+esc(x.name)+'</td><td style="text-align:right">'+x.count+'</td><td style="text-align:right">'+x.hours.toFixed(2)+' цаг</td><td style="text-align:right">'+(totalHours?Math.round(x.hours/totalHours*100):0)+'%</td></tr>').join("");
+  document.getElementById("reportStatusSummary").innerHTML='<b>Төлөвийн нэгтгэл</b><div style="overflow:auto;margin-top:10px"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left">Ангилал</th><th>Мөр</th><th>Нийт хугацаа</th><th>Хувь</th></tr></thead><tbody>'+(statusRows||'<tr><td colspan="4">Сонгосон ээлжид төлөвийн бүртгэл алга.</td></tr>')+'</tbody></table></div>';
+  const prodRows=prod.sort((a,b)=>Number(a.hour_slot)-Number(b.hour_slot)).map(x=>{const eq=equipment.find(e=>String(e.id)===String(x.equipment_id)),dump=equipment.find(e=>String(e.id)===String(x.dump_equipment_id));const details=[x.production_type,x.block_code,x.level_name,x.material_type].filter(Boolean).map(esc).join(" · ");return '<tr><td>'+esc(String(x.hour_slot).padStart(2,"0")+":00")+'</td><td>'+esc(eq?.name||x.equipment_id)+'</td><td>'+esc(x.operator_name||"—")+'</td><td>'+esc(details||"—")+'</td><td style="text-align:right">'+esc(x.hole_count??"—")+'</td><td style="text-align:right">'+esc(x.amount??"—")+' '+esc(x.measure_type||"")+'</td><td>'+esc(dump?.name||"—")+'</td><td>'+esc(x.dump_operator_name||"—")+'</td></tr>';}).join("");
+  host.innerHTML='<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>Бүтээлийн дэлгэрэнгүй</b><small>Нийт: '+prod.length+' мөр · Цооног: '+holes+' · Өрмийн метр: '+meters.toFixed(1)+' · Тоо/рейс: '+loads+'</small></div><div style="overflow:auto;margin-top:10px"><table style="width:100%;border-collapse:collapse;min-width:850px"><thead><tr><th>Цаг</th><th>Техник</th><th>Оператор</th><th>Ажлын төрөл / блок</th><th>Цооног</th><th>Бүтээл</th><th>Ачилтын техник</th><th>Ачилтын оператор</th></tr></thead><tbody>'+(prodRows||'<tr><td colspan="8">Сонгосон ээлжид бүтээлийн бүртгэл алга.</td></tr>')+'</tbody></table></div>';
 }
 // Excel export only: sort copies, never mutate the original data arrays.
 function exportEventsOldestFirst(items) {
@@ -1624,7 +1647,7 @@ document.addEventListener("change", function(event) {
     }
     renderProductionRows();
   }
-  if (event.target.id === "reportDate") renderReport();
+  if (event.target.id === "reportDate" || event.target.id === "reportShift") renderReport();
 });
 
 const gate = document.getElementById("authGate");
