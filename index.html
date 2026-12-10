@@ -1185,8 +1185,8 @@ async function saveProductionOnce(){
    const amount=Number(raw);if(!Number.isFinite(amount)||amount<0)throw Error((i+1)+'-р мөр, '+h+' цаг: бүтээлийн хэмжээ буруу.');
    if(truck&&!Number.isInteger(amount))throw Error((i+1)+'-р мөр, '+h+' цаг: рейс бүхэл тоо байна.');
    const productionDate=productionDateForHour(shiftDate,h);
-   productionSlotMode(productionDate,h);
    const savedId=d._savedByHour?.[h];
+   if(!savedId)productionSlotMode(productionDate,h);
    const savedRecord=d._recordMetaByHour?.[h]||productionLogs.find(x=>String(x.id)===String(savedId));
    const payload={
     production_date:productionDate,hour_slot:h,equipment_id:item.id,equipment_name:item.name,
@@ -1194,7 +1194,7 @@ async function saveProductionOnce(){
     hole_count:drill?holeCount:null,production_type:drill?(d.productionType||'Өрмийн бүтээл'):null,
     operator_name:savedRecord?.operator_name||d.operator_name||op,
     dump_equipment_id:dumpId,
-    dump_operator_name:dumpId?(savedRecord?.dump_operator_name||d.dump_operator_name||getOperator(dumpId)||null):null,
+    dump_operator_name:dumpId?(d.dump_operator_name||savedRecord?.dump_operator_name||getOperator(dumpId)||null):null,
     material_type:d.material,block_code:savedRecord?.block_code??loc.block_code??null,
     level_name:savedRecord?.level_name??loc.level_name??null,comment:String(d.comment||'').trim()||null
    };
@@ -1477,7 +1477,7 @@ document.addEventListener("change", function(event) {
     if(productionField.dataset.field==='equipmentId'){
       drafts[index]={...prior,equipmentId:productionField.value,_savedByHour:{},_recordMetaByHour:{},operator_name:'',dump_operator_name:''};
     }else{
-      drafts[index]={...prior,dumpId:productionField.value};
+      drafts[index]={...prior,dumpId:productionField.value,dump_operator_name:getOperator(productionField.value)};
     }
     renderProductionRows();
   }
