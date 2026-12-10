@@ -431,6 +431,7 @@ nav{top:100px!important}
 <button data-page="production">Бүтээл</button>
 <button data-page="report">Тайлан</button>
 <button data-page="equipmentUtilization">Техник ашиглалт</button>
+<button data-page="timeUtilization">Цаг ашиглалт</button>
 <button id="logoutButton" type="button" style="display:none">Гарах</button>
 </nav>
 <div id="quickToolbarQ6" style="display:none;gap:10px;align-items:end;flex-wrap:wrap;padding:12px 18px">
@@ -448,6 +449,7 @@ nav{top:100px!important}
 <section id="handover" style="display:none"></section>
 <section id="report" style="display:none"></section>
 <section id="equipmentUtilization" style="display:none"><div id="equipmentUtilizationDashboard"></div></section>
+<section id="timeUtilization" style="display:none"><div id="timeUtilizationDashboard"></div></section>
 </main>
 <div id="msg"></div>
 <div id="statusModal" class="modal-backdrop">
@@ -955,7 +957,7 @@ async function meterExcelQ6(){
 
 function showPage(page) {
   if (isReadOnlyViewer() && ['eq','production','handover','shiftReview'].includes(page)) page='dash';
-  ["dash","eq","hour","production","report","allTimeline","shiftReview","handover","equipmentUtilization"].forEach(function(id) {
+  ["dash","eq","hour","production","report","allTimeline","shiftReview","handover","equipmentUtilization","timeUtilization"].forEach(function(id) {
     document.getElementById(id).style.display = id === page ? "block" : "none";
   });
   document.querySelectorAll("nav button").forEach(function(button) {
@@ -965,6 +967,7 @@ function showPage(page) {
   if (page === "production") renderProduction();
   if (page === "report") renderReport();
   if (page === "equipmentUtilization" && typeof mountEquipmentUtilization === "function") mountEquipmentUtilization();
+  if (page === "timeUtilization" && typeof mountTimeUtilization === "function") mountTimeUtilization();
 }
 
 let activeEquipmentGroup = "excavator";
@@ -3388,9 +3391,6 @@ function uRender(){
  if(!utilDate){var yesterday=new Date();yesterday.setDate(yesterday.getDate()-1);utilDate=uDateValue(yesterday);}
  if(!eqs.length){host.innerHTML='<div class="ut-empty">Техникийн мэдээлэл ачаалагдаагүй байна.</div>';return;}
  var rows=uBuild(uParseDay(utilDate),eqs,evs);
- rows.forEach(function(r){r.dayStart=uParseDay(utilDate).getTime();});
- if(utilEquipmentId==null||!rows.some(function(r){return String(r.equipment.id)===String(utilEquipmentId);}))utilEquipmentId=rows[0]?String(rows[0].equipment.id):null;
- var selected=rows.find(function(r){return String(r.equipment.id)===String(utilEquipmentId);})||rows[0];
  var withData=rows.filter(function(r){return r.tracked>0;});
  var totalProd=rows.reduce(function(n,r){return n+r.productive;},0);
  var avgUtil=withData.length?withData.reduce(function(n,r){return n+r.utilization;},0)/withData.length:0;
@@ -3399,25 +3399,41 @@ function uRender(){
   var name=uEsc(r.equipment.name||('Техник '+r.equipment.id));
   return '<div class="ut-bar-row"><div class="ut-bar-name" title="'+name+'">'+name+'</div><div class="ut-bar-track"><i style="width:'+Math.max(0,Math.min(100,r.utilization))+'%"></i></div><div class="ut-bar-value">'+uFmt(r.utilization,1)+'%</div><div class="ut-bar-hours">'+uFmt(r.productive/60,1)+' ц</div></div>';
  }).join('');
+ host.innerHTML=
+ '<div class="ut-heading"><div><span class="ut-kicker">OPERATIONS ANALYTICS</span><h2>Техник ашиглалт</h2><p>Сонгосон өдрийн бүтээлтэй төлөвт байсан хугацааны харьцуулалт</p></div><div class="ut-date"><label for="utDate">Тайлангийн огноо</label><input id="utDate" type="date" value="'+uEsc(utilDate)+'"></div></div>'+
+ '<div class="ut-kpis"><article><span>Дундаж бүтээлтэй ашиглалт</span><strong>'+uFmt(avgUtil,1)+'<small>%</small></strong><em>'+withData.length+' техник · бүртгэлтэй</em></article><article><span>Нийт бүтээлтэй цаг</span><strong>'+uFmt(totalProd/60,1)+'<small>цаг</small></strong><em>Бүх техникийн нийлбэр</em></article><article><span>Бүртгэлийн хамрах хүрээ</span><strong>'+uFmt(avgCoverage,1)+'<small>%</small></strong><em>Дундаж 24 цагийн хамралт</em></article><article><span>Бүртгэлтэй техник</span><strong>'+withData.length+'<small>/ '+rows.length+'</small></strong><em>Сонгосон өдөр</em></article></div>'+
+ '<div class="ut-panel"><div class="ut-panel-head"><div><span class="ut-kicker">PRODUCTIVE UTILIZATION</span><h3>Техник тус бүрийн бүтээлтэй ашиглалт</h3><p>Бүтээлтэй төлөвт байсан хугацаа ÷ 24 цаг</p></div><span class="ut-pill">Өдөр · 24 цаг</span></div>'+
+ '<div class="ut-chart-legend"><span><i></i>Бүтээлтэй цаг</span><span class="ut-muted">Хувь · цаг</span></div>'+
+ '<div class="ut-bars">'+(rows.length?barRows:'<div class="ut-empty">Энэ өдөр бүртгэл олдсонгүй.</div>')+'</div></div>'+
+ '<p class="ut-footnote">Ашиглалтын хувь нь 24 цагт харьцуулсан бүтээлтэй хугацаа. Бүртгэлгүй хугацааг бүтээлтэй эсвэл сул зогсолт гэж тооцоогүй.</p>';
+ var dateInput=host.querySelector('#utDate');if(dateInput)dateInput.addEventListener('change',function(){if(!this.value)return;utilDate=this.value;uRender();});
+}
+function uRenderTime(){
+ var host=document.getElementById('timeUtilizationDashboard');if(!host)return;
+ var eqs=typeof equipment!=='undefined'&&Array.isArray(equipment)?equipment:[];
+ var evs=typeof events!=='undefined'&&Array.isArray(events)?events:[];
+ if(!utilDate){var yesterday=new Date();yesterday.setDate(yesterday.getDate()-1);utilDate=uDateValue(yesterday);}
+ if(!eqs.length){host.innerHTML='<div class="ut-empty">Техникийн мэдээлэл ачаалагдаагүй байна.</div>';return;}
+ var rows=uBuild(uParseDay(utilDate),eqs,evs);
+ rows.forEach(function(r){r.dayStart=uParseDay(utilDate).getTime();});
+ if(utilEquipmentId==null||!rows.some(function(r){return String(r.equipment.id)===String(utilEquipmentId);}))utilEquipmentId=rows[0]?String(rows[0].equipment.id):null;
+ var selected=rows.find(function(r){return String(r.equipment.id)===String(utilEquipmentId);})||rows[0];
  var legend=Object.keys(UTIL_LABELS).filter(function(k){return k!=='unlogged';}).map(function(k){return '<span><i style="background:'+UTIL_COLORS[k]+'"></i>'+UTIL_LABELS[k]+'</span>';}).join('');
  var statusTotals=selected?Object.keys(selected.byStatus).map(function(k){return {name:k,minutes:selected.byStatus[k],category:uCategory(k)};}).sort(function(a,b){return b.minutes-a.minutes;}):[];
  var statusRows=statusTotals.map(function(x){return '<div class="ut-status-row"><span class="ut-dot" style="background:'+UTIL_COLORS[x.category]+'"></span><span class="ut-status-name">'+uEsc(x.name)+'</span><b>'+uFmt(x.minutes/60,1)+' ц</b><small>'+uFmt(x.minutes/1440*100,1)+'%</small></div>';}).join('');
  var overlapNote=selected&&selected.overlap>0?'<p class="ut-warning">Анхаар: '+uFmt(selected.overlap,1)+' минутын давхардсан бүртгэл илэрсэн. Давхцсан хэсэгт хамгийн сүүлд эхэлсэн төлөвийг графикт харууллаа.</p>':'';
  host.innerHTML=
- '<div class="ut-heading"><div><span class="ut-kicker">OPERATIONS ANALYTICS</span><h2>Техник ашиглалт & цагийн шинжилгээ</h2><p>Төлөвийн бүртгэлд тулгуурласан 24 цагийн ашиглалтын зураглал</p></div><div class="ut-date"><label for="utDate">Тайлангийн огноо</label><input id="utDate" type="date" value="'+uEsc(utilDate)+'"></div></div>'+
- '<div class="ut-kpis"><article><span>Дундаж бүтээлтэй ашиглалт</span><strong>'+uFmt(avgUtil,1)+'<small>%</small></strong><em>'+withData.length+' техник · бүртгэлтэй</em></article><article><span>Нийт бүтээлтэй цаг</span><strong>'+uFmt(totalProd/60,1)+'<small>цаг</small></strong><em>Бүх техникийн нийлбэр</em></article><article><span>Бүртгэлийн хамрах хүрээ</span><strong>'+uFmt(avgCoverage,1)+'<small>%</small></strong><em>Дундаж 24 цагийн хамралт</em></article><article><span>Бүртгэлтэй техник</span><strong>'+withData.length+'<small>/ '+rows.length+'</small></strong><em>Сонгосон өдөр</em></article></div>'+
- '<div class="ut-panel"><div class="ut-panel-head"><div><span class="ut-kicker">01 / UTILIZATION</span><h3>Техник ашиглалт</h3><p>Бүтээлтэй төлөвт байсан хугацаа ÷ 24 цаг</p></div><span class="ut-pill">Өдөр · 24 цаг</span></div>'+
- '<div class="ut-chart-legend"><span><i></i>Бүтээлтэй цаг</span><span class="ut-muted">Хувь · цаг</span></div>'+
- '<div class="ut-bars">'+(rows.length?barRows:'<div class="ut-empty">Энэ өдөр бүртгэл олдсонгүй.</div>')+'</div></div>'+
- '<div class="ut-panel"><div class="ut-panel-head ut-time-head"><div><span class="ut-kicker">02 / TIME UTILIZATION</span><h3>Цаг ашиглалт · 24 цагийн задаргаа</h3><p>Техник сонгоод өдөрт бүртгэгдсэн төлөвүүдийн цагийн хуваарилалтыг харна.</p></div><label class="ut-equipment-select">Техник<select id="utEquipment">'+rows.map(function(r){return '<option value="'+uEsc(r.equipment.id)+'"'+(String(r.equipment.id)===String(utilEquipmentId)?' selected':'')+'>'+uEsc(r.equipment.name)+'</option>';}).join('')+'</select></label></div>'+
- (selected?'<div class="ut-selected-summary"><div><span>Сонгосон техник</span><b>'+uEsc(selected.equipment.name)+'</b></div><div><span>Бүтээлтэй</span><b>'+uFmt(selected.productive/60,1)+' цаг</b></div><div><span>Ашиглалт</span><b>'+uFmt(selected.utilization,1)+'%</b></div><div><span>Бүртгэл хамралт</span><b>'+uFmt(selected.coverage,1)+'%</b></div></div>'+
+ '<div class="ut-heading"><div><span class="ut-kicker">OPERATIONS ANALYTICS</span><h2>Цаг ашиглалт</h2><p>Техник тус бүрийн 24 цагийн төлөвийн хуваарилалт ба бүртгэлийн задаргаа</p></div><div class="ut-date"><label for="utTimeDate">Тайлангийн огноо</label><input id="utTimeDate" type="date" value="'+uEsc(utilDate)+'"></div></div>'+
+ '<div class="ut-panel"><div class="ut-panel-head ut-time-head"><div><span class="ut-kicker">24-HOUR TIME BREAKDOWN</span><h3>Техникийн цагийн хуваарь</h3><p>Сонгосон өдөр бүртгэгдсэн төлөвүүдийг цагийн шугамаар харуулна.</p></div><label class="ut-equipment-select">Техник<select id="utTimeEquipment">'+rows.map(function(r){return '<option value="'+uEsc(r.equipment.id)+'"'+(String(r.equipment.id)===String(utilEquipmentId)?' selected':'')+'>'+uEsc(r.equipment.name)+'</option>';}).join('')+'</select></label></div>'+
+ (selected?'<div class="ut-selected-summary"><div><span>Сонгосон техник</span><b>'+uEsc(selected.equipment.name)+'</b></div><div><span>Бүртгэлтэй</span><b>'+uFmt(selected.tracked/60,1)+' цаг</b></div><div><span>Бүртгэлгүй</span><b>'+uFmt((1440-selected.tracked)/60,1)+' цаг</b></div><div><span>Бүтээлтэй</span><b>'+uFmt(selected.productive/60,1)+' цаг</b></div></div>'+
  '<div class="ut-timeline">'+uTimeline(selected)+'</div><div class="ut-legend">'+legend+'<span><i style="background:'+UTIL_COLORS.unlogged+'"></i>Бүртгэлгүй</span></div>'+
  '<div class="ut-status-list">'+(statusRows||'<div class="ut-empty">Сонгосон өдөр төлөвийн бүртгэл алга.</div>')+'</div>'+overlapNote+
- '<p class="ut-footnote">Бүтээлтэй хувь нь 24 цагт харьцуулсан үзүүлэлт. Бүртгэлгүй хугацааг бүтээлтэй эсвэл сул зогсолт гэж таамаглаагүй. Давхардсан интервал байвал хамгийн сүүлд эхэлсэн төлөвийг timeline-д харуулна.</p>':'')+
+ '<p class="ut-footnote">Төлөвийн цаг, хувь нь сонгосон өдрийн 24 цагт харьцуулсан. Бүртгэлгүй хугацааг сул зогсолт гэж автоматаар ангилаагүй. Давхардсан бүртгэлтэй үед хамгийн сүүлд эхэлсэн төлөвийг цагийн шугамд харуулна.</p>':'')+
  '</div>';
- var dateInput=host.querySelector('#utDate');if(dateInput)dateInput.addEventListener('change',function(){if(!this.value)return;utilDate=this.value;uRender();});
- var eqSelect=host.querySelector('#utEquipment');if(eqSelect)eqSelect.addEventListener('change',function(){utilEquipmentId=this.value;uRender();});
+ var dateInput=host.querySelector('#utTimeDate');if(dateInput)dateInput.addEventListener('change',function(){if(!this.value)return;utilDate=this.value;uRenderTime();});
+ var eqSelect=host.querySelector('#utTimeEquipment');if(eqSelect)eqSelect.addEventListener('change',function(){utilEquipmentId=this.value;uRenderTime();});
 }
+function mountTimeUtilization(){var section=document.getElementById('timeUtilization');if(!section)return;uRenderTime();}
 function mountEquipmentUtilization(){
  var section=document.getElementById('equipmentUtilization');
  if(!section)return;
@@ -3477,6 +3493,8 @@ style.textContent=
 '@media(max-width:520px){#equipmentUtilizationDashboard .ut-panel{padding:13px}#equipmentUtilizationDashboard .ut-bar-row{grid-template-columns:minmax(90px,120px) minmax(35px,1fr) 42px 35px;gap:6px}#equipmentUtilizationDashboard .ut-bar-name{font-size:10px}#equipmentUtilizationDashboard .ut-status-list{grid-template-columns:1fr}#equipmentUtilizationDashboard .ut-time-head{align-items:stretch;flex-direction:column}#equipmentUtilizationDashboard .ut-equipment-select{max-width:100%}}';
 document.head.appendChild(style);
 window.mountEquipmentUtilization=mountEquipmentUtilization;
+ window.mountTimeUtilization=mountTimeUtilization;
+ style.textContent+=style.textContent.replaceAll('#equipmentUtilizationDashboard','#timeUtilizationDashboard');
 })();
 </script>
 
