@@ -578,6 +578,7 @@ async function loadData() {
     } catch (_) {
       productionLogs = [];
     }
+    productionDraftLoadedKeys.truck=null;productionDraftLoadedKeys.drill=null;
     try {blockLocations=await api('equipment_block_locations?select=*');}catch(_){blockLocations=[];}
     // Operator names are shared in Supabase, not browser storage.
     const operatorRows = await api("equipment_operator_names?select=equipment_id,operator_name");
