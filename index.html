@@ -1019,6 +1019,7 @@ function render() {
   document.getElementById("dash").innerHTML = "";
   renderEquipment();
   renderHour();
+  if (typeof mountEquipmentUtilization === "function") mountEquipmentUtilization();
 }
 
 function renderHour() {
@@ -3312,5 +3313,169 @@ table td{border-color:#343147}
 @media(max-width:760px){#excavatorDashboard .ex-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}#excavatorDashboard .ex-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}#excavatorDashboard .ex-equipment{padding:15px!important}}
 @media(max-width:420px){#excavatorDashboard .ex-overview-grid,#excavatorDashboard .ex-metrics{grid-template-columns:1fr 1fr!important}#excavatorDashboard .ex-overview{padding:13px!important}#excavatorDashboard .ex-controls button{flex-basis:100%}}
 </style>
+
+<script>
+(function(){
+'use strict';
+var UTIL_COLORS={work:'#35c98a',ready:'#8bbce8',normative:'#e7c85a',operating:'#f29a45',planned:'#d58bb9',repair:'#ef6268',supply:'#9aa4b2',other:'#8b83bd',unlogged:'#454b56'};
+var UTIL_LABELS={work:'Бүтээлтэй',ready:'Бэлэн байдал',normative:'Норматив',operating:'Ашиглалтаас шалтгаалсан',planned:'Төлөвлөгөөт засвар',repair:'Эвдрэл / засвар',supply:'Сэлбэг хангамж',other:'Бусад',unlogged:'Бүртгэлгүй'};
+var utilDate=null,utilEquipmentId=null;
+function uEsc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function uFmt(n,d){return Number(n||0).toLocaleString('mn-MN',{minimumFractionDigits:d==null?1:d,maximumFractionDigits:d==null?1:d});}
+function uDateValue(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
+function uParseDay(value){var a=String(value||'').split('-').map(Number);return new Date(a[0],a[1]-1,a[2],0,0,0,0);}
+function uCategory(status){
+ var s=String(status||'').toLowerCase();
+ if(s.indexOf('б бүтээлтэй')>=0)return 'work';
+ if(/бэлэн нөөц|төлөвлөгөөний дагуу ажиллахгүй/.test(s))return 'ready';
+ if(/цайны цаг|түлш авах хугацаа|унтлагын цаг|ээлж солилцох|усан хангамж/.test(s)&&!/хэтрэлт/.test(s))return 'normative';
+ if(/хэтрэлт|хүлээсэн|ажиллах талбайгүй|операторгүй|ажиллах хүнгүй|тэсэлгээ|шилжилт хөдөлгөөн|ул түрэх|тойрох үзлэг|хувийн цаг|уул технологи/.test(s))return 'operating';
+ if(/төлөвлөгөөт|техник үйлчилгээ|тосолгоо үйлчилгээ|механик төлөвлөгөөт/.test(s))return 'planned';
+ if(/сэлбэг/.test(s))return 'supply';
+ if(/эвдрэл|засвар|систем|гидр|цахилгаан|дугуй|хөдөлгүүр|тормоз|хүч дамжуулах|дамар|хүлээлт|түргэн элэгдэх|гэрээт гэнэтийн/.test(s))return 'repair';
+ return 'other';
+}
+function uBuild(day,equipmentRows,eventRows){
+ var start=day.getTime(),end=start+86400000,byEquipment=new Map();
+ equipmentRows.forEach(function(eq){byEquipment.set(String(eq.id),{equipment:eq,segments:[],productive:0,tracked:0,overlap:0,events:0,byStatus:{}});});
+ var source=(Array.isArray(eventRows)?eventRows:[]);
+ source.forEach(function(ev){
+  var id=String(ev.equipment_id),item=byEquipment.get(id);if(!item)return;
+  var s=new Date(ev.start_time).getTime(),e=ev.end_time?new Date(ev.end_time).getTime():end;
+  if(!Number.isFinite(s)||!Number.isFinite(e))return;
+  s=Math.max(s,start);e=Math.min(e,end);if(e<=s)return;
+  item.events++;item.segments.push({s:s,e:e,status:String(ev.status||'Төлөв тодорхойгүй'),category:uCategory(ev.status)});
+ });
+ var rows=[];
+ byEquipment.forEach(function(item){
+  var bounds=[start,end];
+  item.segments.forEach(function(x){bounds.push(x.s,x.e);});
+  bounds=Array.from(new Set(bounds)).sort(function(a,b){return a-b;});
+  var pieces=[];
+  for(var i=0;i<bounds.length-1;i++){
+   var a=bounds[i],b=bounds[i+1];if(b<=a)continue;
+   var active=item.segments.filter(function(x){return x.s<b&&x.e>a;});
+   if(active.length>1)item.overlap+=(b-a)/60000;
+   active.sort(function(x,y){return y.s-x.s;});
+   var chosen=active[0]||null,category=chosen?chosen.category:'unlogged',status=chosen?chosen.status:'Бүртгэлгүй';
+   var piece={s:a,e:b,status:status,category:category};pieces.push(piece);
+   var mins=(b-a)/60000;
+   if(chosen){item.tracked+=mins;item.byStatus[status]=(item.byStatus[status]||0)+mins;if(category==='work')item.productive+=mins;}
+  }
+  item.segments=pieces;
+  item.utilization=item.productive/1440*100;
+  item.coverage=item.tracked/1440*100;
+  rows.push(item);
+ });
+ rows.sort(function(a,b){return b.utilization-a.utilization||String(a.equipment.name).localeCompare(String(b.equipment.name));});
+ return rows;
+}
+function uTimeline(row){
+ var width=1000,left=0,trackY=22,trackH=28;
+ var rects=row.segments.map(function(p){
+  var x=(p.s-row.dayStart)/86400000*width,w=(p.e-p.s)/86400000*width;
+  return '<rect x="'+x.toFixed(2)+'" y="'+trackY+'" width="'+Math.max(.8,w).toFixed(2)+'" height="'+trackH+'" rx="2" fill="'+UTIL_COLORS[p.category]+'"><title>'+uEsc(p.status)+' · '+new Date(p.s).toLocaleTimeString('mn-MN',{hour:'2-digit',minute:'2-digit'})+'–'+new Date(p.e).toLocaleTimeString('mn-MN',{hour:'2-digit',minute:'2-digit'})+'</title></rect>';
+ }).join('');
+ var ticks=Array.from({length:7},function(_,i){var h=i*4,x=h/24*width;return '<line x1="'+x+'" y1="16" x2="'+x+'" y2="55" stroke="#596170" stroke-width="1"/><text x="'+x+'" y="72" fill="#aab2bf" font-size="12" text-anchor="'+(i===0?'start':i===6?'end':'middle')+'">'+String(h).padStart(2,'0')+':00</text>';}).join('');
+ return '<svg viewBox="0 0 1000 78" role="img" aria-label="Сонгосон техникийн 24 цагийн төлөвийн timeline" style="width:100%;height:auto;display:block">'+rects+ticks+'</svg>';
+}
+function uRender(){
+ var host=document.getElementById('equipmentUtilizationDashboard');if(!host)return;
+ var eqs=typeof equipment!=='undefined'&&Array.isArray(equipment)?equipment:[];
+ var evs=typeof events!=='undefined'&&Array.isArray(events)?events:[];
+ if(!utilDate){var yesterday=new Date();yesterday.setDate(yesterday.getDate()-1);utilDate=uDateValue(yesterday);}
+ if(!eqs.length){host.innerHTML='<div class="ut-empty">Техникийн мэдээлэл ачаалагдаагүй байна.</div>';return;}
+ var rows=uBuild(uParseDay(utilDate),eqs,evs);
+ rows.forEach(function(r){r.dayStart=uParseDay(utilDate).getTime();});
+ if(utilEquipmentId==null||!rows.some(function(r){return String(r.equipment.id)===String(utilEquipmentId);}))utilEquipmentId=rows[0]?String(rows[0].equipment.id):null;
+ var selected=rows.find(function(r){return String(r.equipment.id)===String(utilEquipmentId);})||rows[0];
+ var withData=rows.filter(function(r){return r.tracked>0;});
+ var totalProd=rows.reduce(function(n,r){return n+r.productive;},0);
+ var avgUtil=withData.length?withData.reduce(function(n,r){return n+r.utilization;},0)/withData.length:0;
+ var avgCoverage=withData.length?withData.reduce(function(n,r){return n+r.coverage;},0)/withData.length:0;
+ var barRows=rows.map(function(r){
+  var name=uEsc(r.equipment.name||('Техник '+r.equipment.id));
+  return '<div class="ut-bar-row"><div class="ut-bar-name" title="'+name+'">'+name+'</div><div class="ut-bar-track"><i style="width:'+Math.max(0,Math.min(100,r.utilization))+'%"></i></div><div class="ut-bar-value">'+uFmt(r.utilization,1)+'%</div><div class="ut-bar-hours">'+uFmt(r.productive/60,1)+' ц</div></div>';
+ }).join('');
+ var legend=Object.keys(UTIL_LABELS).filter(function(k){return k!=='unlogged';}).map(function(k){return '<span><i style="background:'+UTIL_COLORS[k]+'"></i>'+UTIL_LABELS[k]+'</span>';}).join('');
+ var statusTotals=selected?Object.keys(selected.byStatus).map(function(k){return {name:k,minutes:selected.byStatus[k],category:uCategory(k)};}).sort(function(a,b){return b.minutes-a.minutes;}):[];
+ var statusRows=statusTotals.map(function(x){return '<div class="ut-status-row"><span class="ut-dot" style="background:'+UTIL_COLORS[x.category]+'"></span><span class="ut-status-name">'+uEsc(x.name)+'</span><b>'+uFmt(x.minutes/60,1)+' ц</b><small>'+uFmt(x.minutes/1440*100,1)+'%</small></div>';}).join('');
+ var overlapNote=selected&&selected.overlap>0?'<p class="ut-warning">Анхаар: '+uFmt(selected.overlap,1)+' минутын давхардсан бүртгэл илэрсэн. Давхцсан хэсэгт хамгийн сүүлд эхэлсэн төлөвийг графикт харууллаа.</p>':'';
+ host.innerHTML=
+ '<div class="ut-heading"><div><span class="ut-kicker">OPERATIONS ANALYTICS</span><h2>Техник ашиглалт & цагийн шинжилгээ</h2><p>Төлөвийн бүртгэлд тулгуурласан 24 цагийн ашиглалтын зураглал</p></div><div class="ut-date"><label for="utDate">Тайлангийн огноо</label><input id="utDate" type="date" value="'+uEsc(utilDate)+'"></div></div>'+
+ '<div class="ut-kpis"><article><span>Дундаж бүтээлтэй ашиглалт</span><strong>'+uFmt(avgUtil,1)+'<small>%</small></strong><em>'+withData.length+' техник · бүртгэлтэй</em></article><article><span>Нийт бүтээлтэй цаг</span><strong>'+uFmt(totalProd/60,1)+'<small>цаг</small></strong><em>Бүх техникийн нийлбэр</em></article><article><span>Бүртгэлийн хамрах хүрээ</span><strong>'+uFmt(avgCoverage,1)+'<small>%</small></strong><em>Дундаж 24 цагийн хамралт</em></article><article><span>Бүртгэлтэй техник</span><strong>'+withData.length+'<small>/ '+rows.length+'</small></strong><em>Сонгосон өдөр</em></article></div>'+
+ '<div class="ut-panel"><div class="ut-panel-head"><div><span class="ut-kicker">01 / UTILIZATION</span><h3>Техник ашиглалт</h3><p>Бүтээлтэй төлөвт байсан хугацаа ÷ 24 цаг</p></div><span class="ut-pill">Өдөр · 24 цаг</span></div>'+
+ '<div class="ut-chart-legend"><span><i></i>Бүтээлтэй цаг</span><span class="ut-muted">Хувь · цаг</span></div>'+
+ '<div class="ut-bars">'+(rows.length?barRows:'<div class="ut-empty">Энэ өдөр бүртгэл олдсонгүй.</div>')+'</div></div>'+
+ '<div class="ut-panel"><div class="ut-panel-head ut-time-head"><div><span class="ut-kicker">02 / TIME UTILIZATION</span><h3>Цаг ашиглалт · 24 цагийн задаргаа</h3><p>Техник сонгоод өдөрт бүртгэгдсэн төлөвүүдийн цагийн хуваарилалтыг харна.</p></div><label class="ut-equipment-select">Техник<select id="utEquipment">'+rows.map(function(r){return '<option value="'+uEsc(r.equipment.id)+'"'+(String(r.equipment.id)===String(utilEquipmentId)?' selected':'')+'>'+uEsc(r.equipment.name)+'</option>';}).join('')+'</select></label></div>'+
+ (selected?'<div class="ut-selected-summary"><div><span>Сонгосон техник</span><b>'+uEsc(selected.equipment.name)+'</b></div><div><span>Бүтээлтэй</span><b>'+uFmt(selected.productive/60,1)+' цаг</b></div><div><span>Ашиглалт</span><b>'+uFmt(selected.utilization,1)+'%</b></div><div><span>Бүртгэл хамралт</span><b>'+uFmt(selected.coverage,1)+'%</b></div></div>'+
+ '<div class="ut-timeline">'+uTimeline(selected)+'</div><div class="ut-legend">'+legend+'<span><i style="background:'+UTIL_COLORS.unlogged+'"></i>Бүртгэлгүй</span></div>'+
+ '<div class="ut-status-list">'+(statusRows||'<div class="ut-empty">Сонгосон өдөр төлөвийн бүртгэл алга.</div>')+'</div>'+overlapNote+
+ '<p class="ut-footnote">Бүтээлтэй хувь нь 24 цагт харьцуулсан үзүүлэлт. Бүртгэлгүй хугацааг бүтээлтэй эсвэл сул зогсолт гэж таамаглаагүй. Давхардсан интервал байвал хамгийн сүүлд эхэлсэн төлөвийг timeline-д харуулна.</p>':'')+
+ '</div>';
+ var dateInput=host.querySelector('#utDate');if(dateInput)dateInput.addEventListener('change',function(){if(!this.value)return;utilDate=this.value;uRender();});
+ var eqSelect=host.querySelector('#utEquipment');if(eqSelect)eqSelect.addEventListener('change',function(){utilEquipmentId=this.value;uRender();});
+}
+function mountEquipmentUtilization(){
+ var dash=document.getElementById('dash');if(!dash)return;
+ var host=document.getElementById('equipmentUtilizationDashboard');
+ if(!host){host=document.createElement('section');host.id='equipmentUtilizationDashboard';dash.appendChild(host);}
+ uRender();
+}
+var style=document.createElement('style');
+style.textContent=
+'#equipmentUtilizationDashboard{--ut-panel:#222630;--ut-line:#3a414d;--ut-muted:#aeb7c4;color:#edf1f6;margin:14px 0 28px;font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}'+
+'#equipmentUtilizationDashboard .ut-heading{display:flex;align-items:end;justify-content:space-between;gap:18px;margin:8px 0 16px}'+
+'#equipmentUtilizationDashboard .ut-kicker{display:block;color:#a98be8;font-size:10px;font-weight:800;letter-spacing:1.2px;margin-bottom:5px}'+
+'#equipmentUtilizationDashboard h2{margin:0;color:#f4f1fa;font-size:clamp(21px,2.3vw,29px);letter-spacing:-.6px}'+
+'#equipmentUtilizationDashboard h3{margin:0;color:#f4f1fa;font-size:17px;letter-spacing:-.2px}'+
+'#equipmentUtilizationDashboard p{margin:4px 0 0;color:var(--ut-muted);font-size:11px}'+
+'#equipmentUtilizationDashboard .ut-date,#equipmentUtilizationDashboard .ut-equipment-select{display:grid;gap:6px;min-width:155px;color:#c2cad5;font-size:11px;font-weight:700}'+
+'#equipmentUtilizationDashboard input,#equipmentUtilizationDashboard select{min-height:39px;padding:8px 10px;border:1px solid #48505e;border-radius:9px;background:#191d25;color:#f4f6fa;font:inherit}'+
+'#equipmentUtilizationDashboard .ut-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}'+
+'#equipmentUtilizationDashboard .ut-kpis article{min-width:0;padding:14px 15px;border:1px solid #3b414d;border-radius:13px;background:linear-gradient(145deg,#282d37,#20242c);box-shadow:0 7px 18px #0002}'+
+'#equipmentUtilizationDashboard .ut-kpis span{display:block;color:#aeb7c4;font-size:11px}'+
+'#equipmentUtilizationDashboard .ut-kpis strong{display:block;margin:7px 0 3px;color:#f2a66e;font-size:clamp(22px,2.3vw,29px);font-variant-numeric:tabular-nums;letter-spacing:-.6px}'+
+'#equipmentUtilizationDashboard .ut-kpis strong small{font-size:12px;color:#c8cdd6;margin-left:4px}'+
+'#equipmentUtilizationDashboard .ut-kpis em{display:block;color:#8e99a8;font-size:10px;font-style:normal}'+
+'#equipmentUtilizationDashboard .ut-panel{margin:13px 0;padding:17px;border:1px solid #3a414d;border-radius:15px;background:linear-gradient(145deg,#252a33,#1e222a);box-shadow:0 10px 26px #0002}'+
+'#equipmentUtilizationDashboard .ut-panel-head{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:14px}'+
+'#equipmentUtilizationDashboard .ut-panel-head p{margin-top:4px}'+
+'#equipmentUtilizationDashboard .ut-pill{padding:6px 10px;border:1px solid #4a5260;border-radius:99px;color:#cbd3df;font-size:10px;white-space:nowrap}'+
+'#equipmentUtilizationDashboard .ut-chart-legend{display:flex;align-items:center;justify-content:space-between;margin:0 0 9px;color:#cbd3df;font-size:10px}'+
+'#equipmentUtilizationDashboard .ut-chart-legend span:first-child{display:flex;align-items:center;gap:7px}'+
+'#equipmentUtilizationDashboard .ut-chart-legend i{width:9px;height:9px;border-radius:3px;background:#35c98a}'+
+'#equipmentUtilizationDashboard .ut-muted{color:#84909e}'+
+'#equipmentUtilizationDashboard .ut-bars{display:grid;gap:8px}'+
+'#equipmentUtilizationDashboard .ut-bar-row{display:grid;grid-template-columns:minmax(110px,190px) minmax(70px,1fr) 52px 48px;align-items:center;gap:10px;min-height:23px}'+
+'#equipmentUtilizationDashboard .ut-bar-name{overflow:hidden;color:#dce2ea;font-size:11px;text-overflow:ellipsis;white-space:nowrap}'+
+'#equipmentUtilizationDashboard .ut-bar-track{height:10px;overflow:hidden;border-radius:99px;background:#11151b;box-shadow:inset 0 1px 3px #0008}'+
+'#equipmentUtilizationDashboard .ut-bar-track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#28b985,#8be0ae);box-shadow:0 0 12px #35c98a33}'+
+'#equipmentUtilizationDashboard .ut-bar-value,#equipmentUtilizationDashboard .ut-bar-hours{color:#e8edf3;text-align:right;font-size:10px;font-variant-numeric:tabular-nums}'+
+'#equipmentUtilizationDashboard .ut-bar-hours{color:#9da8b6}'+
+'#equipmentUtilizationDashboard .ut-selected-summary{display:grid;grid-template-columns:2fr repeat(3,1fr);gap:8px;margin:12px 0;padding:12px;border:1px solid #3a414d;border-radius:11px;background:#191d25}'+
+'#equipmentUtilizationDashboard .ut-selected-summary div{min-width:0;display:grid;gap:4px}'+
+'#equipmentUtilizationDashboard .ut-selected-summary span{color:#8f9aa9;font-size:10px}'+
+'#equipmentUtilizationDashboard .ut-selected-summary b{overflow:hidden;color:#f0f3f8;font-size:13px;text-overflow:ellipsis;white-space:nowrap}'+
+'#equipmentUtilizationDashboard .ut-timeline{margin:14px 0 7px;padding:12px 10px 5px;border:1px solid #353c48;border-radius:10px;background:#171b22}'+
+'#equipmentUtilizationDashboard .ut-legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin:10px 0 15px}'+
+'#equipmentUtilizationDashboard .ut-legend span{display:flex;align-items:center;gap:5px;color:#aeb7c4;font-size:10px}'+
+'#equipmentUtilizationDashboard .ut-legend i{width:8px;height:8px;border-radius:2px}'+
+'#equipmentUtilizationDashboard .ut-status-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}'+
+'#equipmentUtilizationDashboard .ut-status-row{display:grid;grid-template-columns:8px minmax(0,1fr) auto 42px;align-items:center;gap:8px;padding:8px 10px;border:1px solid #353c48;border-radius:8px;background:#1b2028}'+
+'#equipmentUtilizationDashboard .ut-dot{width:8px;height:8px;border-radius:50%}'+
+'#equipmentUtilizationDashboard .ut-status-name{overflow:hidden;color:#cdd4de;font-size:10px;text-overflow:ellipsis;white-space:nowrap}'+
+'#equipmentUtilizationDashboard .ut-status-row b{color:#f0f3f8;font-size:11px;font-variant-numeric:tabular-nums}'+
+'#equipmentUtilizationDashboard .ut-status-row small{color:#8e99a8;text-align:right;font-size:10px}'+
+'#equipmentUtilizationDashboard .ut-warning{margin-top:12px;padding:9px 11px;border:1px solid #805d36;border-radius:8px;background:#30271c;color:#f4c58e;font-size:11px}'+
+'#equipmentUtilizationDashboard .ut-footnote{margin-top:13px!important;padding-top:10px;border-top:1px solid #343b46;color:#929dab!important;line-height:1.6}'+
+'#equipmentUtilizationDashboard .ut-empty{padding:18px;border:1px dashed #4b5361;border-radius:10px;color:#aeb7c4;text-align:center}'+
+'@media(max-width:760px){#equipmentUtilizationDashboard .ut-heading{align-items:stretch;flex-direction:column}#equipmentUtilizationDashboard .ut-date{max-width:240px}#equipmentUtilizationDashboard .ut-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#equipmentUtilizationDashboard .ut-selected-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}'+
+'@media(max-width:520px){#equipmentUtilizationDashboard .ut-panel{padding:13px}#equipmentUtilizationDashboard .ut-bar-row{grid-template-columns:minmax(90px,120px) minmax(35px,1fr) 42px 35px;gap:6px}#equipmentUtilizationDashboard .ut-bar-name{font-size:10px}#equipmentUtilizationDashboard .ut-status-list{grid-template-columns:1fr}#equipmentUtilizationDashboard .ut-time-head{align-items:stretch;flex-direction:column}#equipmentUtilizationDashboard .ut-equipment-select{max-width:100%}}';
+document.head.appendChild(style);
+window.mountEquipmentUtilization=mountEquipmentUtilization;
+})();
+</script>
+
 </body>
 </html>
