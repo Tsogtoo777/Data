@@ -1068,11 +1068,13 @@ function renderProduction(){
  renderProductionRows();renderProductionHistory();
 }
 function renderProductionHistory(){
-  const host=document.getElementById("productionHistory");if(!host)return;
-  const day=document.getElementById("productionDate").value,hour=Number(document.getElementById("productionHour").value);
-  const filtered=productionLogs.filter(x=>x.production_date===day&&Number(x.hour_slot)===hour);
-  host.innerHTML='<b>'+esc(day)+' · '+String(hour).padStart(2,"0")+':00 цагийн бүртгэл</b>'+
-    (filtered.length ? filtered.map(x=>{const eq=equipment.find(e=>String(e.id)===String(x.equipment_id)); const dump=equipment.find(e=>String(e.id)===String(x.dump_equipment_id)); return '<div class="log"><b>'+esc(eq?eq.name:x.equipment_id)+'</b><span>'+esc(x.amount)+' '+esc(x.measure_type)+'</span><span>'+esc(x.operator_name||"-")+'</span><span>'+(x.material_type?'Материал: '+esc(x.material_type)+' · ':'')+(dump?'Ачуулсан экскаватор: '+esc(dump.name)+' · ':'')+esc(x.comment||"")+'</span></div>';}).join("") : '<p><small>Энэ цагт бүтээлийн бүртгэл алга.</small></p>');
+ const host=document.getElementById("productionHistory");if(!host)return;
+ const day=document.getElementById("productionDate")?.value||localDateValue();
+ const hours=productionShiftHours(),night=activeProductionShift==='night';
+ const nextDay=localDateValue(new Date(new Date(day+'T12:00:00+08:00').getTime()+86400000));
+ const filtered=productionLogs.filter(x=>hours.some(h=>x.production_date===(night&&h<7?nextDay:day)&&Number(x.hour_slot)===h));
+ host.innerHTML='<b>'+esc(day)+' · '+(night?'Шөнийн':'Өдрийн')+' ээлжийн өмнөх бүртгэл</b>'+
+ (filtered.length?filtered.sort((x,y)=>Number(x.hour_slot)-Number(y.hour_slot)).map(x=>{const eq=equipment.find(e=>String(e.id)===String(x.equipment_id));return '<div class="log"><b>'+esc(eq?eq.name:x.equipment_id)+'</b><span>'+String(x.hour_slot).padStart(2,'0')+':00 · '+esc(x.amount)+' '+esc(x.measure_type)+'</span><span>'+esc(x.operator_name||'—')+'</span><span>'+esc(x.material_type||'')+'</span></div>';}).join(''):'<p><small>Энэ ээлжид өмнө хадгалсан бүтээл алга.</small></p>');
 }
 async function saveProductionOnce(){
  captureProductionRows();
@@ -1354,16 +1356,16 @@ document.addEventListener("change", async function(event) {
 
 document.addEventListener("change", function(event) {
   if (event.target.id === "hourSelect" || event.target.id === "hourDate") renderHour();
-  if (event.target.id === "productionDate" || event.target.id === "productionHour") renderProduction();
+  if (event.target.id === "productionDate" || event.target.id === "productionShift") renderProduction();
   const productionField=event.target.closest('.production-entry-row [data-field]');
   if(productionField&&(productionField.dataset.field==='equipmentId'||productionField.dataset.field==='dumpId')){
     captureProductionRows();
     const rowEl=productionField.closest('.production-entry-row'),index=Number(rowEl.dataset.rowIndex);
     const drafts=productionDraftRowsByGroup[activeProductionGroup],prior=drafts[index]||{};
     if(productionField.dataset.field==='equipmentId'){
-      drafts[index]={equipmentId:productionField.value,amount:prior.amount,comment:prior.comment};
+      drafts[index]={...prior,equipmentId:productionField.value};
     }else{
-      drafts[index]={...prior,dumpId:productionField.value,block:undefined,level:undefined};
+      drafts[index]={...prior,dumpId:productionField.value};
     }
     renderProductionRows();
   }
