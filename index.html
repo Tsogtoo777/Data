@@ -1181,7 +1181,7 @@ function hydrateProductionDraftRows(day,group){
    :JSON.stringify([String(record.equipment_id),record.material_type||'',String(record.dump_equipment_id||''),record.hole_count??'',record.production_type||'',record.comment||'']);
   let row=byKey.get(key);
   if(!row){
-   row={equipmentId:String(record.equipment_id),material:record.material_type||'',dumpId:record.dump_equipment_id?String(record.dump_equipment_id):'',holeCount:record.hole_count==null?'':String(record.hole_count),blockCode:record.block_code||'',productionType:record.production_type||(isDrillRow?'Өрөмдсөн цооног':'Өрмийн бүтээл'),comment:record.comment||'',hours:{},holesByHour:{},_savedByHour:{},_recordMetaByHour:{}};
+   row={equipmentId:String(record.equipment_id),material:record.material_type||'',dumpId:record.dump_equipment_id?String(record.dump_equipment_id):'',holeCount:record.hole_count==null?'':String(record.hole_count),blockCode:record.block_code||'',productionType:isDrillRow?(record.production_type==='Сэргээлт'||record.production_type==='Сэргээлсэн цооног'?'Сэргээлсэн цооног':'Өрөмдсөн цооног'):(record.production_type||'Өрмийн бүтээл'),comment:record.comment||'',hours:{},holesByHour:{},_savedByHour:{},_recordMetaByHour:{}};
    byKey.set(key,row);
   }
   const h=Number(record.hour_slot);
@@ -1238,11 +1238,11 @@ function productionRowHtml(state,index){
    '<div class="production-fixed-cell row-number">'+(index+1)+'</div>'+
    '<div class="production-fixed-cell"><select data-field="equipmentId">'+productionEquipmentOptions(state.equipmentId)+'</select></div>'+
    '<div class="production-fixed-cell"><span class="production-operator-value">'+esc(op||'Оператор оноогоогүй')+'</span></div>'+
-   '<div class="production-fixed-cell"><input data-field="blockCode" list="productionDrillBlocks" value="'+esc(state.blockCode||'')+'" placeholder="BL61" aria-label="Байршлын блок"></div>'+
+   '<div class="production-fixed-cell"><input data-field="blockCode" list="productionDrillBlocks" value="'+esc(state.blockCode||locationFor(item?.id)?.block_code||'')+'" placeholder="BL61" aria-label="Байршлын блок"></div>'+
    '<div class="production-fixed-cell"><select data-field="productionType">'+typeOptions+'</select></div>'+
    '<div class="production-hour-cells drill-hour-cells">'+hourCells+'</div>'+
    '<div class="production-fixed-cell drill-total">'+totalHoles+'</div>'+
-   '<div class="production-fixed-cell drill-total">'+(totalMeters?totalMeters.toFixed(1).replace(/\\.0$/,''): '0')+'</div>'+
+   '<div class="production-fixed-cell drill-total">'+(totalMeters?totalMeters.toFixed(1).replace(/\.0$/,''): '0')+'</div>'+
    '<div class="production-fixed-cell"><input data-field="comment" value="'+esc(state.comment||'')+'" placeholder="Тайлбар"></div>'+
    remove+
   '</div>';
@@ -1293,7 +1293,7 @@ function renderProduction(){
 async function saveProductionOnce(){
  captureProductionRows();
  const shiftDate=document.getElementById('productionDate')?.value||localDateValue();
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(shiftDate))throw Error('Ээлжийн огноо сонгоно уу.');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(shiftDate))throw Error('Ээлжийн огноо сонгоно уу.');
  if(navigator.onLine&&activeSession?.access_token&&activeSession.access_token!=='offline-only'){
   const latest=await api('equipment_operator_names?select=equipment_id,operator_name');
   sharedOperators=Object.fromEntries(latest.map(x=>[String(x.equipment_id),String(x.operator_name||'')]));
