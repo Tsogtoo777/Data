@@ -1008,6 +1008,10 @@ async function saveProduction(){
 
 let productionDraftRowsByGroup={truck:[{}],drill:[{}]};
 let activeProductionShift='day';
+function productionEquipmentOptions(selected){
+ const allowed=equipment.filter(x=>productionGroup(x)===activeProductionGroup);
+ return '<option value="">Техник сонгох</option>'+allowed.map(x=>'<option value="'+esc(x.id)+'"'+(String(x.id)===String(selected)?' selected':'')+'>'+esc(x.name)+'</option>').join('');
+}
 function productionShiftHours(){
  const start=activeProductionShift==='day'?7:19;
  return Array.from({length:12},(_,i)=>(start+i)%24);
