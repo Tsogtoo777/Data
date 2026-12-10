@@ -3049,7 +3049,7 @@ function init(){
     '<button class="primary" type="button" id="drAllExport">Бүртгэлтэй мэдээллээр 3 sheet татах</button> '+
     '<button type="button" id="drStopsExport">Зөвхөн 2 зогсолтын sheet татах</button>'+
     '<p id="drStopsMsg" role="status" aria-live="polite"></p>';
-  report.parentNode.insertBefore(sec,report);
+  report.parentNode.insertBefore(sec,report.nextSibling);
   const sync=()=>{sec.style.display=(report.style.display==='none')?'none':'block';};
   new MutationObserver(sync).observe(report,{attributes:true,attributeFilter:['style']});
   sync();
@@ -3255,17 +3255,14 @@ document.addEventListener('click',e=>{if(e.target.closest?.('nav button[data-pag
 <script id="removeUnusedPanelsD5Script">
 (function(){
  'use strict';
- // The Daily Report · 3 sheet panel is the only report UI retained.
- // Keep the report host available for navigation, but clear every legacy
- // report card/table whenever renderReport() repopulates it.
- function keepOnlyDailyReport(){
-  const report=document.getElementById('report');
-  if(report&&report.childElementCount)report.replaceChildren();
+ // Keep the production dashboard inside #report and the existing 3-sheet
+ // Excel export as a separate sibling panel. Only remove the retired weekly export.
+ function removeRetiredWeeklyExport(){
   const weekly=document.getElementById('weekly24Export');
   if(weekly)weekly.remove();
  }
- keepOnlyDailyReport();
- new MutationObserver(keepOnlyDailyReport).observe(document.body,{childList:true,subtree:true});
+ removeRetiredWeeklyExport();
+ new MutationObserver(removeRetiredWeeklyExport).observe(document.body,{childList:true,subtree:true});
 })();
 </script>
 <style id="modernWorkspaceV7">
