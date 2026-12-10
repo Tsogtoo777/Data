@@ -983,6 +983,10 @@ function syncProductionLocation(){
 }
 document.addEventListener('change',event=>{if(event.target.id==='productionDump')syncProductionLocation();});
 
+function productionOperatorHint(equipmentId,label,attr='data-production-operator-for'){
+ const name=getOperator(equipmentId);
+ return '<small class="production-operator-hint" '+attr+'="'+esc(equipmentId)+'">'+esc(label)+': <b>'+esc(name||'Оператор оноогоогүй')+'</b></small>';
+}
 function historicalProductionLocation(block,level){
  block=String(block||'').trim().toUpperCase();level=String(level||'').trim();
  if(block&&(!/^BL[0-9]+[A-ZА-ЯӨҮ0-9-]*$/i.test(block)||block.length>40))throw Error('Блок бөглөсөн бол BL42 хэлбэрээр оруулна уу.');
@@ -1019,11 +1023,11 @@ function renderProduction() {
     '<button type="button" data-production-group="drill" class="'+(activeProductionGroup==='drill'?'primary':'')+'">Өрөм</button></div>'+
     '<div class="form-grid"><label>Огноо<input id="productionDate" type="date" value="'+esc(day)+'"></label>'+
     '<label>Цаг<select id="productionHour">'+Array.from({length:24},(_,i)=>'<option value="'+i+'"'+(i===hour?' selected':'')+'>'+String(i).padStart(2,"0")+':00–'+String((i+1)%24).padStart(2,"0")+':00</option>').join("")+'</select></label>'+
-    '<label>Техник<select id="productionEquipment">'+itemOptions+'</select></label>'+
+    '<label>Техник<select id="productionEquipment">'+itemOptions+'</select>'+productionOperatorHint(selected,'Оператор')+'</label>'+
     '<label>Бүтээлийн хэмжээ ('+esc(equipmentMeasure(currentItem)||"Бүтээл")+')<input id="productionAmount" type="number" min="0" step="0.1" placeholder="'+esc(equipmentMeasure(currentItem)||"Бүтээл")+'"></label>'+
     (isDrill(currentItem) ? '<label>Цооногийн тоо<input id="productionHoleCount" type="number" min="0" step="1" placeholder="Жишээ: 3"></label><label>Өрмийн ажлын төрөл<select id="productionType"><option value="Өрмийн бүтээл">Өрмийн бүтээл</option><option value="Сэргээлт">Сэргээлт</option></select></label>' : '')+
     (is830(currentItem) ? '<label>Материалын төрөл<select id="productionMaterial" required>'+materialOptions+'</select></label>' : '')+
-    (is830(currentItem) ? '<label>Ачуулсан экскаватор<select id="productionDump">'+dumpOptions+'</select></label>' : '')+'</div>'+
+    (is830(currentItem) ? '<label>Ачуулсан экскаватор<select id="productionDump">'+dumpOptions+'</select>'+productionOperatorHint(priorDump,'Экскаваторын оператор','data-production-dump-operator')+'</label>' : '')+'</div>'+
     historicalProductionFields(day,hour,locationTarget)+
     '<label style="display:block;margin-top:8px">Тайлбар<input id="productionComment" placeholder="Нэмэлт тайлбар (заавал биш)"></label>'+
     '<button class="primary" id="saveProduction" style="margin-top:10px">Бүтээл хадгалах</button></div>'+
@@ -1050,7 +1054,11 @@ async function saveProductionOnce() {
   const holeInput = document.getElementById("productionHoleCount");
   const holeCount = holeInput && holeInput.value !== "" ? Number(holeInput.value) : null;
   if (isDrill(item) && (holeCount === null || !Number.isInteger(holeCount) || holeCount < 0)) return toast("Цооногийн тоог бүхэл тоогоор оруулна уу.");
-  const locTarget=is830(item)?equipment.find(x=>String(x.id)===String(document.getElementById('productionDump')?.value)):item;
+  const operatorName=getOperator(item.id);
+  if(!operatorName)return toast('Эхлээд техник бүртгэлийн хэсэгт энэ техникийн операторыг онооно уу.');
+  const dumpId=is830(item)?(document.getElementById("productionDump")?.value||null):null;
+  const dumpOperatorName=dumpId?getOperator(dumpId):"";
+  const locTarget=is830(item)?equipment.find(x=>String(x.id)===String(dumpId)):item;
   if(is830(item)&&!locTarget)return toast('Ачуулсан экскаваторыг заавал сонгоно уу.');
   const mode=productionSlotMode(day,hour);
   if(!locationEquipment(locTarget))return toast('Байршилтай экскаватор эсвэл өрөм сонгоно уу.');
@@ -1068,8 +1076,9 @@ async function saveProductionOnce() {
     measure_type: equipmentMeasure(item), amount: amount,
     hole_count: isDrill(item) ? holeCount : null,
     production_type: isDrill(item) ? (document.getElementById("productionType")?.value || "Өрмийн бүтээл") : null,
-    operator_name: null,
-    dump_equipment_id: is830(item) ? (document.getElementById("productionDump")?.value || null) : null,
+    operator_name: operatorName,
+    dump_equipment_id: dumpId,
+    dump_operator_name: dumpId ? (dumpOperatorName || null) : null,
     material_type: is830(item) ? (document.getElementById("productionMaterial")?.value || null) : null,
     comment: document.getElementById("productionComment").value.trim() || null
   };
@@ -1322,6 +1331,10 @@ document.addEventListener("change", async function(event) {
 document.addEventListener("change", function(event) {
   if (event.target.id === "hourSelect" || event.target.id === "hourDate") renderHour();
   if (event.target.id === "productionDate" || event.target.id === "productionHour" || event.target.id === "productionEquipment") renderProduction();
+  if (event.target.id === "productionDump") {
+    const hint=document.querySelector('#production [data-production-dump-operator]');
+    if(hint)hint.innerHTML='Экскаваторын оператор: <b>'+esc(getOperator(event.target.value)||'Оператор оноогоогүй')+'</b>';
+  }
   if (event.target.id === "reportDate") renderReport();
 });
 
