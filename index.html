@@ -1144,7 +1144,7 @@ function renderProduction(){
  captureProductionRows();
  const day=document.getElementById('productionDate')?.value||localDateValue();
  document.getElementById('production').innerHTML=
- '<div class="card production-entry-card"><b>Ээлжийн бүтээлийн бүртгэл</b><p><small>Нэг мөрөнд нэг техник, оператор, чиглэл. Цагийн нүднүүдэд бүтээлийн хэмжээг оруулаад нэг дор хадгална.</small></p>'+
+ '<div class="card production-entry-card"><b>Ээлжийн бүтээлийн бүртгэл</b><p><small>Нэг мөрөнд нэг техник, оператор, чиглэл. Хадгалсан бүтээл цагийн нүдэндээ харагдана. Хоосон нүд өмнөх утгаа хэвээр хадгална; 0 гэж оруулбал тэгээр шинэчилнэ.</small></p>'+
  '<div class="production-tabs"><button type="button" data-production-group="truck" class="'+(activeProductionGroup==='truck'?'primary':'')+'">Дамп</button><button type="button" data-production-group="drill" class="'+(activeProductionGroup==='drill'?'primary':'')+'">Өрөм</button></div>'+
  '<div class="form-grid"><label>Ээлжийн огноо<input id="productionDate" type="date" value="'+esc(day)+'"></label><label>Ээлж<select id="productionShift"><option value="day"'+(activeProductionShift==='day'?' selected':'')+'>Өдрийн ээлж · 07:00–19:00</option><option value="night"'+(activeProductionShift==='night'?' selected':'')+'>Шөнийн ээлж · 19:00–07:00</option></select></label></div>'+
  '<div class="production-grid-scroll"><div class="production-excel-grid">'+
@@ -1160,7 +1160,7 @@ function renderProduction(){
 async function saveProductionOnce(){
  captureProductionRows();
  const shiftDate=document.getElementById('productionDate')?.value||localDateValue();
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(shiftDate))throw Error('Ээлжийн огноо сонгоно уу.');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(shiftDate))throw Error('Ээлжийн огноо сонгоно уу.');
  if(navigator.onLine&&activeSession?.access_token&&activeSession.access_token!=='offline-only'){
   const latest=await api('equipment_operator_names?select=equipment_id,operator_name');
   sharedOperators=Object.fromEntries(latest.map(x=>[String(x.equipment_id),String(x.operator_name||'')]));
@@ -1215,6 +1215,7 @@ async function saveProductionOnce(){
  productionDraftLoadedKeys[activeProductionGroup]=null;
  try{
   productionLogs=await api('production_logs?select=*&order=created_at.desc&limit=2000');
+  document.getElementById('productionRows')?.replaceChildren();
   renderProduction();
   renderReportProductionHistory();
  }catch(e){
@@ -1445,7 +1446,7 @@ document.addEventListener("click", async function(event) {
   if (changeLocation) { changeBlock(changeLocation.dataset.changeBlock); return; }
   if (event.target.id === "confirmBlockChange") { changeBlock(); return; }
   const prodGroup = event.target.closest("[data-production-group]");
-  if (prodGroup) { captureProductionRows(); activeProductionGroup=prodGroup.dataset.productionGroup; renderProduction(); return; }
+  if (prodGroup) { captureProductionRows(); activeProductionGroup=prodGroup.dataset.productionGroup; document.getElementById('productionRows')?.replaceChildren(); renderProduction(); return; }
   if (event.target.id === "addProductionRow") { captureProductionRows(); productionDraftRowsByGroup[activeProductionGroup].push({}); renderProductionRows(); return; }
   const removeProductionRow=event.target.closest('[data-remove-production-row]');
   if(removeProductionRow){captureProductionRows();productionDraftRowsByGroup[activeProductionGroup].splice(Number(removeProductionRow.dataset.removeProductionRow),1);renderProductionRows();return;}
@@ -1473,7 +1474,7 @@ document.addEventListener("change", function(event) {
     const rowEl=productionField.closest('.production-entry-row'),index=Number(rowEl.dataset.rowIndex);
     const drafts=productionDraftRowsByGroup[activeProductionGroup],prior=drafts[index]||{};
     if(productionField.dataset.field==='equipmentId'){
-      drafts[index]={...prior,equipmentId:productionField.value};
+      drafts[index]={...prior,equipmentId:productionField.value,_savedByHour:{},_recordMetaByHour:{},operator_name:'',dump_operator_name:''};
     }else{
       drafts[index]={...prior,dumpId:productionField.value};
     }
