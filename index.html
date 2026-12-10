@@ -1036,9 +1036,9 @@ function productionRowHtml(state,index){
   productionRowCell('#','<b>'+(index+1)+'</b>','row-number')+
   productionRowCell('Техник','<select data-field="equipmentId">'+productionEquipmentOptions(state.equipmentId)+'</select>')+
   productionRowCell('Оператор','<span class="production-operator-value">'+esc(op||'Оператор оноогоогүй')+'</span>')+
-  productionRowCell('Бүтээл','<input data-field="amount" type="number" min="0" step="'+(truck?'1':'0.1')+'" value="'+esc(state.amount||'')+'" placeholder="0">')+
+  productionRowCell('Бүтээл','<input data-field="amount" type="number" min="0" step="'+(truck?'1':'0.1')+'" value="'+esc(state.amount??'')+'" placeholder="0">')+
   productionRowCell('Нэгж','<span>'+esc(item?equipmentMeasure(item):'—')+'</span>')+
-  productionRowCell('Цооног',''+(drill?'<input data-field="holeCount" type="number" min="0" step="1" value="'+esc(state.holeCount||'')+'" placeholder="0">':'<span>—</span>'))+
+  productionRowCell('Цооног',''+(drill?'<input data-field="holeCount" type="number" min="0" step="1" value="'+esc(state.holeCount??'')+'" placeholder="0">':'<span>—</span>'))+
   productionRowCell('Ажлын төрөл',drill?'<select data-field="productionType">'+typeOptions+'</select>':'<span>—</span>')+
   productionRowCell('Материал',truck?'<select data-field="material">'+materialOptions+'</select>':'<span>—</span>')+
   productionRowCell('Ачуулсан экскаватор',truck?'<select data-field="dumpId">'+dumpOptions+'</select>':'<span>—</span>')+
@@ -1344,7 +1344,10 @@ document.addEventListener("click", async function(event) {
   if (changeLocation) { changeBlock(changeLocation.dataset.changeBlock); return; }
   if (event.target.id === "confirmBlockChange") { changeBlock(); return; }
   const prodGroup = event.target.closest("[data-production-group]");
-  if (prodGroup) { activeProductionGroup=prodGroup.dataset.productionGroup; renderProduction(); return; }
+  if (prodGroup) { captureProductionRows(); activeProductionGroup=prodGroup.dataset.productionGroup; renderProduction(); return; }
+  if (event.target.id === "addProductionRow") { captureProductionRows(); productionDraftRowsByGroup[activeProductionGroup].push({}); renderProductionRows(); return; }
+  const removeProductionRow=event.target.closest('[data-remove-production-row]');
+  if(removeProductionRow){captureProductionRows();productionDraftRowsByGroup[activeProductionGroup].splice(Number(removeProductionRow.dataset.removeProductionRow),1);renderProductionRows();return;}
   if (event.target.id === "saveProduction") { saveProduction(); return; }
   if (event.target.id === "exportDailyReport") { exportDailyReport(); return; }
 });
@@ -1358,10 +1361,18 @@ document.addEventListener("change", async function(event) {
 
 document.addEventListener("change", function(event) {
   if (event.target.id === "hourSelect" || event.target.id === "hourDate") renderHour();
-  if (event.target.id === "productionDate" || event.target.id === "productionHour" || event.target.id === "productionEquipment") renderProduction();
-  if (event.target.id === "productionDump") {
-    const hint=document.querySelector('#production [data-production-dump-operator]');
-    if(hint)hint.innerHTML='Экскаваторын оператор: <b>'+esc(getOperator(event.target.value)||'Оператор оноогоогүй')+'</b>';
+  if (event.target.id === "productionDate" || event.target.id === "productionHour") renderProduction();
+  const productionField=event.target.closest('.production-entry-row [data-field]');
+  if(productionField&&(productionField.dataset.field==='equipmentId'||productionField.dataset.field==='dumpId')){
+    captureProductionRows();
+    const rowEl=productionField.closest('.production-entry-row'),index=Number(rowEl.dataset.rowIndex);
+    const drafts=productionDraftRowsByGroup[activeProductionGroup],prior=drafts[index]||{};
+    if(productionField.dataset.field==='equipmentId'){
+      drafts[index]={equipmentId:productionField.value,amount:prior.amount,comment:prior.comment};
+    }else{
+      drafts[index]={...prior,dumpId:productionField.value,block:undefined,level:undefined};
+    }
+    renderProductionRows();
   }
   if (event.target.id === "reportDate") renderReport();
 });
