@@ -437,9 +437,7 @@ nav{top:100px!important}
 <small id="meterToolbarMsgQ6" role="status"></small>
 </div>
 
-<div id="meterReportControlsQ7" class="card" style="display:none"><b>Моточаг / Км — ээлжийн заалтын Excel</b><div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap"><label>Заалтын огноо<input id="meterDayQ6" type="date"></label>
-<label>Ээлж<select id="meterShiftQ6"><option value="өдөр">Өдөр 07:00–19:00</option><option value="шөнө">Шөнө 19:00–07:00</option></select></label>
-<button id="meterDownloadQ6" type="button">Моточаг / Км Excel</button></div></div>
+</div>
 
 <main>
 <section id="dash"></section>
@@ -2203,22 +2201,7 @@ document.addEventListener('click',e=>{if(e.target.closest('nav button[data-page=
 if(typeof applySession==='function'){const previous=applySession;applySession=async function(session){readToken++;rows=[];editing=null;requestId=null;$('hvList').innerHTML='';$('hvForm').style.display='none';message('');return previous.apply(this,arguments);};}
 })();
 </script>
-<script>
-// Keep the optional reading export on the Report page, away from registration.
-(function(){
- const controls=document.getElementById('meterReportControlsQ7');
- const previous=renderReport;
- renderReport=function(){
-  controls.remove();
-  const result=previous.apply(this,arguments);
-  if(statusEditorU5()){
-   const report=document.getElementById('report');
-   report.append(controls);controls.style.display='block';
-  }
-  return result;
- };
-})();
-</script>
+
 <script id="menuD2Script">
 (function(){
  'use strict';
@@ -3267,7 +3250,7 @@ table td{border-color:#343147}
  nav #logoutButton{margin-top:auto!important;width:100%;justify-content:center}
  main{margin-left:218px!important;width:calc(100% - 218px)!important;max-width:none!important;padding:22px 26px 38px!important}
  #quickToolbarQ6{margin-left:218px!important;max-width:none!important;padding-left:26px!important}
- #meterReportControlsQ7{margin-left:244px!important;margin-right:26px!important;max-width:none!important}
+
 }
 @media(max-width:999px){
  header{position:sticky;top:0;z-index:30}
