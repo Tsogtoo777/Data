@@ -85,10 +85,20 @@ select option{background:#101010;color:var(--mak-orange)}
 
 /* Compact Excel-like production entry */
 .production-excel-grid{min-width:1450px;font-size:10px}
-.production-excel-head,.production-entry-row{grid-template-columns:30px 118px 100px 128px 105px 112px 62px 92px minmax(504px,1fr) 100px 30px}
+.production-excel-head,.production-entry-row{grid-template-columns:30px 154px 100px 128px 105px 112px 62px 92px minmax(504px,1fr) 100px 30px}
 .production-excel-head>span,.production-fixed-cell{padding:2px 3px;min-height:38px;line-height:1.15}
 .production-excel-head{font-size:10px}
 .production-fixed-cell select,.production-fixed-cell input{font-size:10px;padding:3px 4px;height:27px;min-height:27px;line-height:1.1}
+/* Keep the selected equipment fleet number fully visible without opening the dropdown */
+.production-entry-row>.production-fixed-cell:nth-child(2) select{
+  width:100%;max-width:100%;min-width:0;box-sizing:border-box;
+  padding:3px 15px 3px 5px;font-size:9px;font-weight:800;
+  color:#fff!important;background:#171522!important;
+  text-overflow:clip;white-space:nowrap;
+}
+.production-entry-row>.production-fixed-cell:nth-child(2) select option{
+  color:#171522;background:#fff;
+}
 .production-operator-value,.production-dump-operator{font-size:10px;line-height:1.15}
 .production-hour-head,.production-hour-cells{grid-template-columns:repeat(12,minmax(42px,1fr))}
 .production-hour-head span,.production-hour-cell{padding:2px 1px}
@@ -102,13 +112,13 @@ select option{background:#101010;color:var(--mak-orange)}
 .production-entry-card>p{margin:4px 0 7px;font-size:10px}
 .production-tabs{margin:6px 0;gap:5px}
 .production-tabs button{padding:5px 9px;font-size:10px}
-@media(max-width:900px){.production-excel-grid{min-width:1320px}.production-excel-head,.production-entry-row{grid-template-columns:28px 108px 92px 118px 96px 102px 58px 86px minmax(504px,1fr) 92px 28px}}
+@media(max-width:900px){.production-excel-grid{min-width:1356px}.production-excel-head,.production-entry-row{grid-template-columns:28px 140px 92px 118px 96px 102px 58px 86px minmax(504px,1fr) 92px 28px}}
 
 /* Align production table header and entry rows to identical grid tracks */
 .production-excel-head,
 .production-entry-row{
   display:grid;
-  grid-template-columns:30px 118px 100px 128px 105px 112px 62px 92px minmax(504px,1fr) 100px 30px;
+  grid-template-columns:30px 154px 100px 128px 105px 112px 62px 92px minmax(504px,1fr) 100px 30px;
   gap:0!important;
   padding:0!important;
   margin:0!important;
