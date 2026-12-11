@@ -3667,7 +3667,7 @@ window.renderDrillReport=function(){
  const rig=rigs.find(x=>String(x.id)===(host.querySelector('#drRig')?.value||String(rigs[0].id)))||rigs[0],hours=Array.from({length:12},(_,i)=>((shift==='day'?7:19)+i)%24);
  const records=(productionLogs||[]).filter(x=>String(x.equipment_id)===String(rig.id)&&hours.includes(+x.hour_slot)&&String(x.production_date)===((shift==='night'&&+x.hour_slot<7)?add(day,1):day));
  const hourlyPlanRate=30;
- const p=hours.map((h,i)=>{const a=records.filter(x=>+x.hour_slot===h),m=a.reduce((v,x)=>v+n(x.amount),0),c=a.reduce((v,x)=>v+n(x.hole_count),0),hourPlan=i===11?hourlyPlanRate/2:hourlyPlanRate;return {h,m,c,hourPlan}});
+ const p=hours.map((h,i)=>{const a=records.filter(x=>+x.hour_slot===h),m=a.reduce((v,x)=>v+n(x.amount),0),c=a.reduce((v,x)=>v+n(x.hole_count),0),hourPlan=hourlyPlanRate;return {h,m,c,hourPlan}});
  let cm=0,cc=0,shiftPlan=0;p.forEach(x=>{cm+=x.m;cc+=x.c;shiftPlan+=x.hourPlan;x.cm=cm;x.cc=cc;x.shiftPlan=shiftPlan});
  const niceMax=(v,step)=>Math.max(step,Math.ceil(Math.max(0,v)*1.1/step)*step),leftMax=niceMax(Math.max(hourlyPlanRate,...p.map(x=>x.m)),10),rightMax=niceMax(Math.max(...p.map(x=>x.cm),...p.map(x=>x.shiftPlan)),50);
  const W=1200,H=330,L=66,R=72,T=28,B=48,PW=W-L-R,PH=H-T-B,X=i=>L+(i+.5)*PW/12,YL=v=>T+PH-v/leftMax*PH,YR=v=>T+PH-v/rightMax*PH;
@@ -3677,7 +3677,7 @@ window.renderDrillReport=function(){
  const hourLine=line('hourPlan',YL,'#d8b638',false),shiftPlanLine=line('shiftPlan',YR,'#df2028',false),actualLine=line('cm',YR,'#79a65a',true);
  const hourDots=p.map((x,i)=>'<circle cx="'+X(i)+'" cy="'+YL(x.hourPlan)+'" r="3" fill="#d8b638"><title>Цагийн төлөвлөгөө '+x.hourPlan.toFixed(1)+' м</title></circle>').join('');
  const totalLabels=p.map((x,i)=>'<circle cx="'+X(i)+'" cy="'+YR(x.shiftPlan)+'" r="3" fill="#df2028"/><text x="'+X(i)+'" y="'+(YR(x.shiftPlan)-9)+'" text-anchor="middle" font-size="10" fill="#b91c1c">'+x.shiftPlan.toFixed(0)+'</text><circle cx="'+X(i)+'" cy="'+YR(x.cm)+'" r="3.5" fill="#79a65a"/><text x="'+X(i)+'" y="'+(YR(x.cm)+15)+'" text-anchor="middle" font-size="10" fill="#527b37">'+x.cm.toFixed(0)+'</text>').join('');
- const endLabel=h=>String(h).padStart(2,'0')+':30';
+ const endLabel=h=>String((h+1)%24).padStart(2,'0')+':00';
  const labels=p.map((x,i)=>'<text x="'+X(i)+'" y="'+(H-25)+'" text-anchor="middle" font-size="11" fill="#182235">'+String(x.h).padStart(2,'0')+':00</text><text x="'+X(i)+'" y="'+(H-10)+'" text-anchor="middle" font-size="9" fill="#64748b">'+(i===11?endLabel(x.h):String((x.h+1)%24).padStart(2,'0')+':00')+'</text>').join('');
  const svg='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Цагийн гүйцэтгэл, цагийн төлөвлөгөө, ээлжийн төлөвлөгөө, ээлжийн нийт гүйцэтгэл" style="width:100%;height:auto;display:block;background:white">'+grid+bars+hourLine+hourDots+shiftPlanLine+actualLine+totalLabels+labels+'</svg>';
  const th=p.map((x,i)=>'<th>'+String(x.h).padStart(2,'0')+':00–'+(i===11?endLabel(x.h):String((x.h+1)%24).padStart(2,'0')+':00')+'</th>').join('');
