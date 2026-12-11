@@ -232,6 +232,25 @@ select option{background:#101010;color:var(--mak-orange)}
   grid-template-columns:30px 160px 110px 130px 110px 120px 64px 100px minmax(540px,1fr) 105px 32px!important;
  }
 }
+
+/* Focused drill report: clear hierarchy and compact information */
+#drillNews .dn-kpis-primary{grid-template-columns:repeat(5,minmax(0,1fr));}
+#drillNews .dn-kpis-primary article{min-height:76px;}
+#drillNews .dn-kpis-primary article:nth-child(1){border-top:2px solid #d6ad32;}
+#drillNews .dn-kpis-primary article:nth-child(2){border-top:2px solid #f28a36;}
+#drillNews .dn-kpis-primary article:nth-child(3){border-top:2px solid #e6bd35;}
+#drillNews .dn-kpis-primary article:nth-child(4){border-top:2px solid #8d79d6;}
+#drillNews .dn-kpis-primary article:nth-child(5){border-top:2px solid #718096;}
+#drillNews .dn-note{margin:3px 2px 9px;color:#9da5b4;font-size:10px;line-height:1.5;}
+#drillNews .dn-panel-title{margin-bottom:3px;}
+#drillNews .dn-hourly{margin-top:10px;padding:9px;border:1px solid #3a3d49;border-radius:9px;background:#1b1f27;}
+#drillNews .dn-hourly>b{display:block;font-size:11px;margin-bottom:4px;}
+#drillNews .dn-hourly table{font-size:10px;}
+#drillNews .dn-hourly th,#drillNews .dn-hourly td{padding:6px 5px;}
+#drillNews .dn-chart-wrap svg{max-height:330px;min-width:680px;}
+#drillNews .dn-legend{gap:8px 14px;}
+@media(max-width:1000px){#drillNews .dn-kpis-primary{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(max-width:600px){#drillNews .dn-kpis-primary{grid-template-columns:repeat(2,minmax(0,1fr));}}
 </style>
 <style>
 /* Shared status colors: Equipment, selectors and Dashboard timeline */
@@ -1543,7 +1562,7 @@ function renderDrillNews(){
  const holes=rows.reduce((n,x)=>n+(Number(x.hole_count)||0),0),plan=scope.shiftDrillingPlan;
  const achievement=scope.hasPlan&&plan>0?drilledMeters/plan*100:null;
  const eqOptions=equipment.filter(isDrill).map(e=>'<option value="'+esc(e.id)+'"'+(prior.eq===String(e.id)?' selected':'')+'>'+esc(e.name)+'</option>').join('');
- const details=slots.flatMap(s=>s.rows.map(x=>({hour:s.hour,row:x}))).sort((a,b)=>a.hour-b.hour).map(({hour,row})=>{
+ const details=slots.flatMap(s=>s.rows.map(x=>({hour:s.hour,row:x}))).map(({hour,row})=>{
   const location=[row.block_code,row.level_name].filter(Boolean).join(' / ')||'—';
   return '<tr><td>'+String(hour).padStart(2,'0')+':00</td><td>'+esc(equipment.find(e=>String(e.id)===String(row.equipment_id))?.name||row.equipment_name||row.equipment_id)+'</td><td>'+esc(row.operator_name||'—')+'</td><td>'+esc(location)+'</td><td>'+esc(row.production_type||'—')+'</td><td class="num">'+(Number(row.hole_count)||0)+'</td><td class="num">'+(Number(row.amount)||0).toFixed(1)+' м</td></tr>';
  }).join('');
