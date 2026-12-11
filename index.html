@@ -730,12 +730,9 @@ async function loadData() {
     }
     try {
       const importedPlanRows = await apiAll('ets_production_plan_daily_v1?select=plan_date,metric_code,metric_name,planned_value,unit,equipment_name&order=plan_date.asc');
-      // Annual company-wide plan rows have no equipment_name. Machine-level
-      // imports are not substituted for the company total.
-      drillPlanRows = importedPlanRows.filter(row =>
-        !String(row.equipment_name||'').trim() &&
-        String(row.metric_code)==='drilling'
-      );
+      // Keep both company-wide annual rows and machine-level monthly rows.
+      // Drill news prefers machine-level plans whenever they exist for the date.
+      drillPlanRows = importedPlanRows.filter(row => String(row.metric_code)==='drilling');
     } catch (planError) {
       drillPlanRows = [];
       console.warn('Equipment-level drill plan data unavailable:', planError);
@@ -1486,21 +1483,25 @@ function drillNewsScopeSafe(prior){
   const h=Number(x.hour_slot);if(!Number.isInteger(h)||h<0||h>23)return false;
   return shift==='өдөр'?(x.production_date===day&&h>=7&&h<19):((x.production_date===day&&h>=19)||(x.production_date===next&&h<7));
  });
- const normalizeEquipmentName=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/sandvik\s*dr(?=410ie)/g,'sandvik').replace(/mm$/,'').replace(/[^a-z0-9\u0400-\u04ff]/g,'');
+ const normalizeEquipmentName=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/sandvik\\s*dr(?=410ie)/g,'sandvik').replace(/mm$/,'').replace(/[^a-z0-9\\u0400-\\u04ff]/g,'');
  const selectedEquipment=equipmentId==='all'?null:equipment.find(e=>String(e.id)===String(equipmentId));
  const selectedEquipmentKey=normalizeEquipmentName(selectedEquipment?.name);
- const planRows=drillPlanRows.filter(x=>x.plan_date===day&&String(x.metric_code)==='drilling');
- const drillingPlan=planRows.filter(x=>x.metric_code==='drilling').reduce((n,x)=>n+(Number(x.planned_value)||0),0);
- const recoveryPlan=0;
- const hasPlan=planRows.some(x=>x.metric_code==='drilling');
- const hasRecoveryPlan=false;
+ const datePlanRows=drillPlanRows.filter(x=>x.plan_date===day&&String(x.metric_code)==='drilling');
+ const machinePlanRows=datePlanRows.filter(x=>String(x.equipment_name||'').trim());
+ const companyPlanRows=datePlanRows.filter(x=>!String(x.equipment_name||'').trim());
+ const hasMachinePlan=machinePlanRows.length>0;
+ const matchedMachineRows=equipmentId==='all'?machinePlanRows:machinePlanRows.filter(x=>normalizeEquipmentName(x.equipment_name)===selectedEquipmentKey);
+ const planRows=hasMachinePlan?matchedMachineRows:(equipmentId==='all'?companyPlanRows:[]);
+ const drillingPlan=planRows.reduce((n,x)=>n+(Number(x.planned_value)||0),0);
+ const hasPlan=planRows.length>0;
+ const companyDrillingPlan=companyPlanRows.reduce((n,x)=>n+(Number(x.planned_value)||0),0);
  const shiftDrillingPlan=drillingPlan/2,shiftRecoveryPlan=0;
- return {day:day,shift:shift,equipmentId:equipmentId,rows:rows,hasPlan:hasPlan,planRows:planRows,drillingPlan:drillingPlan,recoveryPlan:recoveryPlan,hasRecoveryPlan:hasRecoveryPlan,shiftDrillingPlan:shiftDrillingPlan,shiftRecoveryPlan:shiftRecoveryPlan,slots:hours.map(function(hour,i){
+ return {day:day,shift:shift,equipmentId:equipmentId,rows:rows,hasPlan:hasPlan,planRows:planRows,drillingPlan:drillingPlan,companyDrillingPlan:companyDrillingPlan,hasMachinePlan:hasMachinePlan,shiftDrillingPlan:shiftDrillingPlan,shiftRecoveryPlan:shiftRecoveryPlan,slots:hours.map(function(hour){
   const date=shift==='шөнө'&&hour<7?next:day,list=rows.filter(x=>Number(x.hour_slot)===hour&&x.production_date===date);
   const drilled=list.filter(x=>!/сэргээл/i.test(String(x.production_type||''))),recovery=list.filter(x=>/сэргээл/i.test(String(x.production_type||'')));
   const drilledMeters=drilled.reduce((n,x)=>n+(Number(x.amount)||0),0),recoveryMeters=recovery.reduce((n,x)=>n+(Number(x.amount)||0),0);
-  const drilledPlan=shiftDrillingPlan/12,recoveryPlan=shiftRecoveryPlan/12;
-  return {hour:hour,rows:list,drilledMeters:drilledMeters,recoveryMeters:recoveryMeters,totalMeters:drilledMeters+recoveryMeters,holes:list.reduce((n,x)=>n+(Number(x.hole_count)||0),0),drilledPlan:drilledPlan,recoveryPlan:recoveryPlan,targetMeters:drilledPlan+recoveryPlan};
+  const drilledPlan=shiftDrillingPlan/12;
+  return {hour:hour,rows:list,drilledMeters:drilledMeters,recoveryMeters:recoveryMeters,totalMeters:drilledMeters+recoveryMeters,holes:list.reduce((n,x)=>n+(Number(x.hole_count)||0),0),drilledPlan:drilledPlan,recoveryPlan:0,targetMeters:drilledPlan};
  })};
 }
 function renderDrillNews(){
@@ -1518,25 +1519,28 @@ function renderDrillNews(){
  const eqOptions=equipment.filter(isDrill).map(e=>'<option value="'+esc(e.id)+'"'+(prior.eq===String(e.id)?' selected':'')+'>'+esc(e.name)+'</option>').join('');
  const details=slots.flatMap(s=>s.rows.map(x=>({hour:s.hour,row:x}))).sort((a,b)=>a.hour-b.hour).map(({hour,row})=>'<tr><td>'+String(hour).padStart(2,'0')+':00</td><td>'+esc(equipment.find(e=>String(e.id)===String(row.equipment_id))?.name||row.equipment_name||row.equipment_id)+'</td><td>'+esc(row.operator_name||'—')+'</td><td>'+esc(row.block_code||row.level_name||'—')+'</td><td>'+esc(row.production_type||'—')+'</td><td class="num">'+(Number(row.hole_count)||0)+'</td><td class="num">'+(Number(row.amount)||0).toFixed(1)+'</td></tr>').join('');
  const breakdown=map=>Array.from(map.entries()).sort((a,b)=>b[1].meters-a[1].meters).map(([name,v])=>'<tr><td>'+esc(name)+'</td><td class="num">'+v.holes+'</td><td class="num">'+v.meters.toFixed(1)+' м</td></tr>').join('')||'<tr><td colspan="3">Мэдээлэл алга</td></tr>';
- const equipmentBreakdown=equipment.filter(isDrill).map(e=>{
+ const normalizePlanName=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/sandvik\\s*dr(?=410ie)/g,'sandvik').replace(/mm$/,'').replace(/[^a-z0-9\\u0400-\\u04ff]/g,'');
+ const equipmentBreakdown=equipment.filter(isDrill).filter(e=>prior.eq==='all'||String(e.id)===String(prior.eq)).map(e=>{
   const erows=rows.filter(x=>String(x.equipment_id)===String(e.id));
+  const planMatch=drillPlanRows.filter(x=>x.plan_date===prior.day&&String(x.metric_code)==='drilling'&&normalizePlanName(x.equipment_name)===normalizePlanName(e.name));
+  const dailyPlan=planMatch.reduce((n,x)=>n+(Number(x.planned_value)||0),0),hasEquipmentPlan=planMatch.length>0,shiftPlan=dailyPlan/2;
   const drilled=erows.filter(x=>!/сэргээл/i.test(String(x.production_type||''))).reduce((n,x)=>n+(Number(x.amount)||0),0);
   const recovered=erows.filter(x=>/сэргээл/i.test(String(x.production_type||''))).reduce((n,x)=>n+(Number(x.amount)||0),0);
   const count=erows.reduce((n,x)=>n+(Number(x.hole_count)||0),0);
-  return {id:e.id,name:e.name,drilled:drilled,recovered:recovered,total:drilled+recovered,holes:count};
- }).filter(e=>prior.eq==='all'||String(e.id)===String(prior.eq));
- const equipmentRows=equipmentBreakdown.map(e=>'<tr><td>'+esc(e.name)+'</td><td class="num">Хуваарилаагүй</td><td class="num">'+e.drilled.toFixed(1)+'</td><td class="num">'+e.recovered.toFixed(1)+'</td><td class="num">'+e.total.toFixed(1)+'</td><td class="num">'+e.holes+'</td></tr>').join('')||'<tr><td colspan="6" class="dn-empty">Техникийн бүртгэл алга.</td></tr>';
+  return {id:e.id,name:e.name,dailyPlan:dailyPlan,shiftPlan:shiftPlan,hasPlan:hasEquipmentPlan,achievement:hasEquipmentPlan&&shiftPlan>0?drilled/shiftPlan*100:null,drilled:drilled,recovered:recovered,total:drilled+recovered,holes:count};
+ });
+ const equipmentRows=equipmentBreakdown.map(e=>'<tr><td>'+esc(e.name)+'</td><td class="num">'+(e.hasPlan?e.dailyPlan.toFixed(1)+' м':'—')+'</td><td class="num">'+(e.hasPlan?e.shiftPlan.toFixed(1)+' м':'—')+'</td><td class="num">'+e.drilled.toFixed(1)+'</td><td class="num">'+e.recovered.toFixed(1)+'</td><td class="num">'+e.total.toFixed(1)+'</td><td class="num">'+(e.achievement===null?'—':e.achievement.toFixed(1)+'%')+'</td><td class="num">'+e.holes+'</td></tr>').join('')||'<tr><td colspan="8" class="dn-empty">Техникийн бүртгэл алга.</td></tr>';
 
  const slotSummary=slots.map(s=>{const loc=[...new Set(s.rows.map(x=>[x.block_code,x.level_name].filter(Boolean).join(' / ')).filter(Boolean))].join(', ')||'—';return '<tr><td>'+String(s.hour).padStart(2,'0')+':00–'+String((s.hour+1)%24).padStart(2,'0')+':00</td><td class="num">'+s.drilledMeters.toFixed(1)+'</td><td class="num">'+s.recoveryMeters.toFixed(1)+'</td><td class="num">'+s.targetMeters.toFixed(1)+'</td><td class="num">'+s.cumulativeTarget.toFixed(1)+'</td><td class="num">'+s.cumulativeActual.toFixed(1)+'</td><td>'+esc(loc)+'</td></tr>';}).join('');
  host.innerHTML='<div class="dn-head"><div><span class="dn-kicker">DRILL PRODUCTION ANALYTICS</span><h2>Өрмийн мэдээ</h2><p>Жилийн төлөвлөгөөний өдрийн нормоос тооцсон ээлжийн төлөвлөгөө · 07:00–19:00 / 19:00–07:00</p></div><div class="dn-actions"><button type="button" id="exportDrillNews">Excel татах</button><button type="button" id="printDrillNews">PDF / Хэвлэх</button></div></div>'+
  '<div class="dn-filters"><label>Огноо<input id="drillNewsDate" type="date" value="'+esc(prior.day)+'"></label><label>Ээлж<select id="drillNewsShift"><option value="өдөр" '+(prior.shift==='өдөр'?'selected':'')+'>Өдөр · 07:00–19:00</option><option value="шөнө" '+(prior.shift==='шөнө'?'selected':'')+'>Шөнө · 19:00–07:00</option></select></label><label>Өрмийн техник<select id="drillNewsEquipment"><option value="all">Бүх өрөм</option>'+eqOptions+'</select></label></div>'+
- '<div class="dn-kpis"><article><small>Бүх өрмийн өдрийн өрөмдлөгийн төлөвлөгөө</small><strong>'+ (scope.hasPlan?scope.drillingPlan.toFixed(1):'—')+' <em>м</em></strong></article><article><small>Ээлжийн өрөмдлөгийн төлөвлөгөө</small><strong>'+ (scope.hasPlan?scope.shiftDrillingPlan.toFixed(1):'—')+' <em>м</em></strong></article><article><small>Ээлжийн биелэлт</small><strong>'+ (achievement===null?'—':achievement.toFixed(1)+'%')+'</strong></article><article><small>Өрмийн техникийн тоо</small><strong>'+equipment.filter(isDrill).length+' <em>ш</em></strong></article></div>'+
+ '<div class="dn-kpis"><article><small>Өдрийн өрөмдлөгийн төлөвлөгөө</small><strong>'+ (scope.hasPlan?scope.drillingPlan.toFixed(1):'—')+' <em>м</em></strong></article><article><small>Сонгосон хүрээний ээлжийн төлөвлөгөө</small><strong>'+ (scope.hasPlan?scope.shiftDrillingPlan.toFixed(1):'—')+' <em>м</em></strong></article><article><small>Ээлжийн биелэлт</small><strong>'+ (achievement===null?'—':achievement.toFixed(1)+'%')+'</strong></article><article><small>Өрмийн техникийн тоо</small><strong>'+equipment.filter(isDrill).length+' <em>ш</em></strong></article></div>'+
  '<div class="dn-kpis dn-kpis-secondary"><article><small>Өрөмдсөн метр</small><strong>'+drilledMeters.toFixed(1)+' <em>м</em></strong></article><article><small>Сэргээсэн метр</small><strong>'+recoveryMeters.toFixed(1)+' <em>м</em></strong></article><article><small>Нийт гүйцэтгэл</small><strong>'+meters.toFixed(1)+' <em>м</em></strong></article><article><small>Нийт цооног</small><strong>'+holes+' <em>ш</em></strong></article></div>'+
- '<section class="dn-panel"><div class="dn-panel-title"><b>Техник тус бүрийн ээлжийн гүйцэтгэл</b><small>Төлөвлөгөөний хуваарилалт тусдаа эх үүсвэрээр баталгаажаагүй тул нормыг зохиомлоор хуваагаагүй.</small></div><div class="dn-table-wrap"><table><thead><tr><th>Техник</th><th>Ээлжийн норм</th><th>Өрөмдсөн м</th><th>Сэргээсэн м</th><th>Нийт м</th><th>Цооног</th></tr></thead><tbody>'+equipmentRows+'</tbody></table></div></section>'+ '<section class="dn-panel"><div class="dn-panel-title"><div><b>Ээлжийн төлөвлөгөө ба нийт гүйцэтгэлийн график</b><small>'+esc(prior.day)+' · '+(prior.shift==='өдөр'?'Өдрийн ээлж':'Шөнийн ээлж')+' · '+(scope.hasPlan?'Техник тус бүрийн жилийн төлөвлөгөө':'Техник тус бүрийн төлөвлөгөө импортлогдоогүй')+'</small></div></div>'+drillNewsChart(slots)+'<div class="dn-legend"><span><i style="background:#f28a36"></i>Өрөмдсөн метр</span><span><i style="background:#e6bd35"></i>Сэргээлтийн метр</span><span><i style="background:#d6ad32"></i>Цагийн төлөвлөгөө</span><span><i style="background:#8d79d6"></i>Ээлжийн төлөвлөгөө · хуримтлал</span><span><i style="background:#e64c4c"></i>Нийт гүйцэтгэл · хуримтлал</span></div></section>'+
+ '<section class="dn-panel"><div class="dn-panel-title"><b>Техник тус бүрийн ээлжийн гүйцэтгэл</b><small>Сарын төлөвлөгөөний sheet-ээс техник тус бүрийн нормыг авсан.</small></div><div class="dn-table-wrap"><table><thead><tr><th>Техник</th><th>Өдрийн норм</th><th>Ээлжийн норм</th><th>Өрөмдсөн м</th><th>Сэргээсэн м</th><th>Нийт м</th><th>Биелэлт</th><th>Цооног</th></tr></thead><tbody>'+equipmentRows+'</tbody></table></div></section>'+ '<section class="dn-panel"><div class="dn-panel-title"><div><b>Ээлжийн төлөвлөгөө ба нийт гүйцэтгэлийн график</b><small>'+esc(prior.day)+' · '+(prior.shift==='өдөр'?'Өдрийн ээлж':'Шөнийн ээлж')+' · '+(scope.hasPlan?'Техник тус бүрийн жилийн төлөвлөгөө':'Техник тус бүрийн төлөвлөгөө импортлогдоогүй')+'</small></div></div>'+drillNewsChart(slots)+'<div class="dn-legend"><span><i style="background:#f28a36"></i>Өрөмдсөн метр</span><span><i style="background:#e6bd35"></i>Сэргээлтийн метр</span><span><i style="background:#d6ad32"></i>Цагийн төлөвлөгөө</span><span><i style="background:#8d79d6"></i>Ээлжийн төлөвлөгөө · хуримтлал</span><span><i style="background:#e64c4c"></i>Нийт гүйцэтгэл · хуримтлал</span></div></section>'+
  '<section class="dn-panel"><div class="dn-panel-title"><b>Цагийн төлөвлөгөө ба гүйцэтгэл</b><small>Метрээр · ээлжийн төлөвлөгөөг 12 цагт жигд хуваарилав</small></div><div class="dn-table-wrap"><table><thead><tr><th>Цаг</th><th>Өрөмдсөн</th><th>Сэргээлт</th><th>Цагийн төлөвлөгөө</th><th>Ээлжийн төлөвлөгөө · хуримтлал</th><th>Нийт гүйцэтгэл · хуримтлал</th><th>Байршил</th></tr></thead><tbody>'+slotSummary+'</tbody></table></div></section>'+
  '<div class="dn-breakdowns"><section class="dn-panel"><b>Блокийн задаргаа</b><table><thead><tr><th>Блок</th><th>Цооног</th><th>Метр</th></tr></thead><tbody>'+breakdown(blocks)+'</tbody></table></section><section class="dn-panel"><b>Ажлын төрлийн задаргаа</b><table><thead><tr><th>Төрөл</th><th>Цооног</th><th>Метр</th></tr></thead><tbody>'+breakdown(types)+'</tbody></table></section></div>'+
  '<section class="dn-panel"><div class="dn-panel-title"><b>Цагийн дэлгэрэнгүй бүртгэл</b><small>'+rows.length+' мөр</small></div><div class="dn-table-wrap"><table><thead><tr><th>Цаг</th><th>Техник</th><th>Оператор</th><th>Байршил</th><th>Ажлын төрөл</th><th>Цооног</th><th>Метр</th></tr></thead><tbody>'+(details||'<tr><td colspan="7" class="dn-empty">Сонгосон өдөр, ээлжид өрмийн бүтээлийн бүртгэл алга.</td></tr>')+'</tbody></table></div></section>'+
- '<p class="dn-footnote">Эх үүсвэр: нуусан “2026 Төлөвлөгөө” sheet-ийн компанийн нийт өдрийн өрөмдлөгийн төлөвлөгөө болон production_logs. Төлөвлөгөөг өдөр, шөнийн ээлжид 50:50 хуваана. Сэргээлт нь төлөвлөгөөгүй, зөвхөн бодит гүйцэтгэлээр бүртгэгдэнэ.</p>';
+ '<p class="dn-footnote">Эх үүсвэр: “2026 Төлөвлөгөө САР” sheet-ийн техник тус бүрийн өдрийн норм; ээлжийн нормыг 50:50 хуваав. Компанийн жилийн sheet-ийн нийт төлөвлөгөө нь сарын техникийн нормын нийлбэрээс зөрж болох тул тусдаа эх үүсвэр гэж үзнэ. Сэргээлт зөвхөн бодит гүйцэтгэлээр бүртгэгдэнэ.</p>';
  ['drillNewsDate','drillNewsShift','drillNewsEquipment'].forEach(id=>host.querySelector('#'+id).addEventListener('change',renderDrillNews));
  host.querySelector('#exportDrillNews').addEventListener('click',function(){
   if(typeof XLSX==='undefined')return toast('Excel модуль ачаалагдаагүй байна.');
@@ -1544,7 +1548,7 @@ function renderDrillNews(){
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(detail.length?detail:[{'Мэдээлэл':'Сонгосон ээлжид бүртгэл алга'}]),'Өрмийн бүртгэл');
   const summary=slots.map(s=>({'Цаг':String(s.hour).padStart(2,'0')+':00','Өрөмдсөн метр':s.drilledMeters,'Сэргээлтийн метр':s.recoveryMeters,'Цагийн төлөвлөгөө':s.targetMeters,'Ээлжийн төлөвлөгөө хуримтлал':s.cumulativeTarget,'Нийт гүйцэтгэл хуримтлал':s.cumulativeActual,'Байршил':[...new Set(s.rows.map(x=>[x.block_code,x.level_name].filter(Boolean).join(' / ')).filter(Boolean))].join(', ')}));
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(summary),'Ээлжийн график');
-  const perEquipment=equipmentBreakdown.map(e=>({'Техник':e.name,'Ээлжийн норм':'Тусгайлан хуваарилаагүй','Өрөмдсөн метр':e.drilled,'Сэргээсэн метр':e.recovered,'Нийт метр':e.total,'Цооног':e.holes}));
+  const perEquipment=equipmentBreakdown.map(e=>({'Техник':e.name,'Өдрийн норм':e.hasPlan?e.dailyPlan:null,'Ээлжийн норм':e.hasPlan?e.shiftPlan:null,'Өрөмдсөн метр':e.drilled,'Сэргээсэн метр':e.recovered,'Нийт метр':e.total,'Биелэлт':e.achievement,'Цооног':e.holes}));
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(perEquipment.length?perEquipment:[{'Мэдээлэл':'Техникийн бүртгэл алга'}]),'Техник тус бүрээр');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet([{'Өдрийн өрөмдлөгийн төлөвлөгөө':scope.drillingPlan,'Ээлжийн өрөмдлөгийн төлөвлөгөө':scope.shiftDrillingPlan,'Өрөмдсөн метр':drilledMeters,'Сэргээсэн метр':recoveryMeters,'Нийт гүйцэтгэл':meters}]),'Төлөвлөгөө ба дүн');
   XLSX.writeFile(wb,'Urmii_medee_'+scope.day+'_'+(scope.shift==='өдөр'?'DAY':'NIGHT')+'.xlsx');
