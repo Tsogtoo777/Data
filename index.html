@@ -3431,16 +3431,19 @@ function uRenderTime(){
  var selected=rows.find(function(r){return String(r.equipment.id)===String(utilEquipmentId);})||rows[0];
  var legend=Object.keys(UTIL_LABELS).filter(function(k){return k!=='unlogged';}).map(function(k){return '<span><i style="background:'+UTIL_COLORS[k]+'"></i>'+UTIL_LABELS[k]+'</span>';}).join('');
  var statusTotals=selected?Object.keys(selected.byStatus).map(function(k){return {name:k,minutes:selected.byStatus[k],category:uCategory(k)};}).sort(function(a,b){return b.minutes-a.minutes;}):[];
- var statusRows=statusTotals.map(function(x){return '<div class="ut-status-row"><span class="ut-dot" style="background:'+UTIL_COLORS[x.category]+'"></span><span class="ut-status-name">'+uEsc(x.name)+'</span><b>'+uFmt(x.minutes/60,1)+' ц</b><small>'+uFmt(x.minutes/1440*100,1)+'%</small></div>';}).join('');
+ var statusTotal=statusTotals.reduce(function(n,x){return n+x.minutes;},0)||1;
+ var statusRows=statusTotals.map(function(x){var pct=x.minutes/statusTotal*100;return '<div class="ut-time-status"><span><i style="background:'+UTIL_COLORS[x.category]+'"></i>'+uEsc(x.name)+'</span><b>'+uFmt(x.minutes/60,1)+' ц</b><small>'+uFmt(pct,1)+'%</small><div><i style="width:'+pct.toFixed(1)+'%;background:'+UTIL_COLORS[x.category]+'"></i></div></div>';}).join('');
+ var workPct=selected?Math.max(0,Math.min(100,selected.utilization)):0;
+ var gaugeColor=selected&&selected.utilization>100?'#f0a34b':'#31c58e';
  var overlapNote=selected&&selected.overlap>0?'<p class="ut-warning">Анхаар: '+uFmt(selected.overlap,1)+' минутын давхардсан бүртгэл илэрсэн. Давхцсан хэсэгт хамгийн сүүлд эхэлсэн төлөвийг графикт харууллаа.</p>':'';
  host.innerHTML=
- '<div class="ut-heading"><div><span class="ut-kicker">OPERATIONS ANALYTICS</span><h2>Цаг ашиглалт</h2><p>Техник тус бүрийн 24 цагийн төлөвийн хуваарилалт ба бүртгэлийн задаргаа</p></div><div class="ut-date"><label for="utTimeDate">Тайлангийн огноо</label><input id="utTimeDate" type="date" value="'+uEsc(utilDate)+'"></div></div>'+
- '<div class="ut-panel"><div class="ut-panel-head ut-time-head"><div><span class="ut-kicker">24-HOUR TIME BREAKDOWN</span><h3>Техникийн цагийн хуваарь</h3><p>Сонгосон өдөр бүртгэгдсэн төлөвүүдийг цагийн шугамаар харуулна.</p></div><label class="ut-equipment-select">Техник<select id="utTimeEquipment">'+rows.map(function(r){return '<option value="'+uEsc(r.equipment.id)+'"'+(String(r.equipment.id)===String(utilEquipmentId)?' selected':'')+'>'+uEsc(r.equipment.name)+'</option>';}).join('')+'</select></label></div>'+
- (selected?'<div class="ut-selected-summary"><div><span>Цэвэр тооцооны суурь</span><b>21.0 цаг</b></div><div><span>Норматив хасалт</span><b>3.0 цаг</b></div><div><span>Бүртгэлтэй норматив</span><b>'+uFmt(selected.normative/60,1)+' цаг</b></div><div><span>Бүтээлтэй</span><b>'+uFmt(selected.productive/60,1)+' цаг · '+uFmt(selected.utilization,1)+'%</b></div></div>'+
- '<div class="ut-timeline">'+uTimeline(selected)+'</div><div class="ut-legend">'+legend+'<span><i style="background:'+UTIL_COLORS.unlogged+'"></i>Бүртгэлгүй</span></div>'+
- '<div class="ut-status-list">'+(statusRows||'<div class="ut-empty">Сонгосон өдөр төлөвийн бүртгэл алга.</div>')+'</div>'+overlapNote+
- '<p class="ut-footnote">Төлөвийн үргэлжилсэн хугацааг календарийн 24 цагаар харуулна. KPI-ийн цэвэр суурь нь хоёр ээлжийн 21 цаг. Бүртгэлгүй хугацааг сул зогсолт гэж автоматаар ангилаагүй. Давхардсан бүртгэлтэй үед хамгийн сүүлд эхэлсэн төлөвийг цагийн шугамд харуулна.</p>':'')+
- '</div>';
+ '<div class="ut-heading"><div><span class="ut-kicker">TIME ANALYTICS</span><h2>Цаг ашиглалт</h2><p>Сонгосон техникийн цагийн бүтэц, төлөвийн задаргаа</p></div><div class="ut-date"><label for="utTimeDate">Тайлангийн огноо</label><input id="utTimeDate" type="date" value="'+uEsc(utilDate)+'"></div></div>'+
+ '<div class="ut-time-kpis"><article><span>Бүтээлтэй хугацаа</span><strong>'+uFmt(selected.productive/60,1)+' <small>цаг</small></strong><em>Нийт 24 цагт</em></article><article><span>Ашиглалтын түвшин</span><strong>'+uFmt(selected.utilization,1)+' <small>%</small></strong><em>21 цагийн цэвэр суурь</em></article><article><span>Бүртгэлтэй хугацаа</span><strong>'+uFmt(selected.tracked/60,1)+' <small>цаг</small></strong><em>Норматив орсон</em></article><article><span>Бүртгэлгүй хугацаа</span><strong>'+uFmt(Math.max(0,1440-selected.tracked)/60,1)+' <small>цаг</small></strong><em>Ангилагдаагүй хугацаа</em></article></div>'+
+ '<div class="ut-time-grid"><section class="ut-panel ut-time-focus"><div class="ut-panel-head"><div><span class="ut-kicker">EQUIPMENT TIME PROFILE</span><h3>Техникийн цагийн бүтэц</h3><p>Техник сонгож тухайн өдрийн бүртгэлийг харна.</p></div><label class="ut-equipment-select">Техник<select id="utTimeEquipment">'+rows.map(function(r){return '<option value="'+uEsc(r.equipment.id)+'"'+(String(r.equipment.id)===String(utilEquipmentId)?' selected':'')+'>'+uEsc(r.equipment.name)+'</option>';}).join('')+'</select></label></div>'+
+ '<div class="ut-time-focus-inner"><div class="ut-time-gauge" style="--time-gauge:'+workPct+'%;--time-color:'+gaugeColor+'"><div><strong>'+uFmt(selected.utilization,1)+'%</strong><small>Ашиглалт</small></div></div><div class="ut-time-facts"><div><span>Цэвэр тооцооны суурь</span><b>21.0 цаг</b></div><div><span>Норматив хасалт</span><b>3.0 цаг</b></div><div><span>Бүртгэсэн норматив</span><b>'+uFmt(selected.normative/60,1)+' цаг</b></div><div><span>Давхардсан хугацаа</span><b class="'+(selected.overlap>0?'ut-alert':'')+'">'+uFmt(selected.overlap,1)+' мин</b></div></div></div>'+
+ '<div class="ut-time-section-title"><b>24 цагийн төлөвийн зураглал</b><span>00:00 — 24:00</span></div><div class="ut-timeline">'+uTimeline(selected)+'</div><div class="ut-legend">'+legend+'<span><i style="background:'+UTIL_COLORS.unlogged+'"></i>Бүртгэлгүй</span></div></section>'+
+ '<section class="ut-panel ut-time-breakdown"><div class="ut-panel-head"><div><span class="ut-kicker">STATUS DISTRIBUTION</span><h3>Төлөвийн задаргаа</h3><p>Бүртгэгдсэн 24 цагийн эзлэх хувь</p></div></div><div class="ut-time-status-list">'+(statusRows||'<div class="ut-empty">Сонгосон өдөр төлөвийн бүртгэл алга.</div>')+'</div></section></div>'+overlapNote+
+ '<p class="ut-footnote">Timeline нь календарийн 24 цагийг харуулна. Ашиглалтын хувь = бүтээлтэй минут ÷ 1,260 минут × 100. Норматив хугацаа 3 цагийн суурьт багтсан. Бүртгэлгүй хугацааг сул зогсолт гэж автоматаар ангилахгүй.</p>';
  var dateInput=host.querySelector('#utTimeDate');if(dateInput)dateInput.addEventListener('change',function(){if(!this.value)return;utilDate=this.value;uRenderTime();});
  var eqSelect=host.querySelector('#utTimeEquipment');if(eqSelect)eqSelect.addEventListener('change',function(){utilEquipmentId=this.value;uRenderTime();});
 }
@@ -3554,6 +3557,41 @@ style.textContent+=
 '#equipmentUtilizationDashboard .ut-modern-rank b{color:#7de0b0;font-size:12px;text-align:right}'+
 '#equipmentUtilizationDashboard .ut-modern-rank small{color:#aeb8c6;text-align:right;font-size:10px}'+
 '@media(max-width:760px){#equipmentUtilizationDashboard .ut-modern-grid{grid-template-columns:1fr}#equipmentUtilizationDashboard .ut-modern-grid .ut-wide{grid-column:auto}#equipmentUtilizationDashboard .ut-gauge-wrap{gap:14px}#equipmentUtilizationDashboard .ut-modern-rank{grid-template-columns:22px minmax(0,1fr) 52px;gap:7px}#equipmentUtilizationDashboard .ut-modern-name{grid-column:2}#equipmentUtilizationDashboard .ut-modern-track{grid-column:2/4;grid-row:2}#equipmentUtilizationDashboard .ut-modern-rank b{grid-column:3;grid-row:1}#equipmentUtilizationDashboard .ut-modern-rank small{display:none}}';
+
+
+style.textContent+=
+'#timeUtilizationDashboard{color:#edf1f6;font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;margin:14px 0 28px}'+
+'#timeUtilizationDashboard .ut-time-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}'+
+'#timeUtilizationDashboard .ut-time-kpis article{padding:14px 15px;border:1px solid #3b414d;border-radius:13px;background:linear-gradient(145deg,#282d37,#20242c);box-shadow:0 7px 18px #0002;min-width:0}'+
+'#timeUtilizationDashboard .ut-time-kpis span{display:block;color:#aeb7c4;font-size:11px}'+
+'#timeUtilizationDashboard .ut-time-kpis strong{display:block;margin:7px 0 3px;color:#f2a66e;font-size:clamp(20px,2vw,27px);font-variant-numeric:tabular-nums}'+
+'#timeUtilizationDashboard .ut-time-kpis strong small{font-size:11px;color:#c8cdd6}'+
+'#timeUtilizationDashboard .ut-time-kpis em{color:#8e99a8;font-size:10px;font-style:normal}'+
+'#timeUtilizationDashboard .ut-time-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,.9fr);gap:13px;align-items:stretch}'+
+'#timeUtilizationDashboard .ut-time-grid .ut-panel{margin:13px 0;padding:17px;border:1px solid #3a414d;border-radius:15px;background:linear-gradient(145deg,#252a33,#1e222a);box-shadow:0 10px 26px #0002;min-width:0}'+
+'#timeUtilizationDashboard .ut-time-focus-inner{display:flex;align-items:center;gap:26px;padding:13px 10px 18px;border-bottom:1px solid #3a414d}'+
+'#timeUtilizationDashboard .ut-time-gauge{width:142px;height:142px;flex:0 0 142px;border-radius:50%;display:grid;place-items:center;position:relative;background:conic-gradient(var(--time-color) var(--time-gauge),#394352 0)}'+
+'#timeUtilizationDashboard .ut-time-gauge:before{content:"";position:absolute;inset:11px;border-radius:50%;background:#202630}'+
+'#timeUtilizationDashboard .ut-time-gauge>div{position:relative;display:grid;text-align:center;gap:3px}'+
+'#timeUtilizationDashboard .ut-time-gauge strong{font-size:25px;color:#f5f7fb}'+
+'#timeUtilizationDashboard .ut-time-gauge small{font-size:10px;color:#aeb8c6}'+
+'#timeUtilizationDashboard .ut-time-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px;flex:1}'+
+'#timeUtilizationDashboard .ut-time-facts div{display:grid;gap:4px}'+
+'#timeUtilizationDashboard .ut-time-facts span{font-size:10px;color:#929eae}'+
+'#timeUtilizationDashboard .ut-time-facts b{font-size:13px;color:#eef2f7}'+
+'#timeUtilizationDashboard .ut-time-facts b.ut-alert{color:#f2a66e}'+
+'#timeUtilizationDashboard .ut-time-section-title{display:flex;justify-content:space-between;align-items:center;margin:16px 0 8px;color:#e8edf4;font-size:11px}'+
+'#timeUtilizationDashboard .ut-time-section-title span{color:#8e99a8;font-size:10px}'+
+'#timeUtilizationDashboard .ut-time-status-list{display:grid;gap:13px;margin-top:16px}'+
+'#timeUtilizationDashboard .ut-time-status{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;font-size:11px}'+
+'#timeUtilizationDashboard .ut-time-status span{display:flex;align-items:center;gap:7px;color:#d9e0e9;min-width:0}'+
+'#timeUtilizationDashboard .ut-time-status span i{width:8px;height:8px;border-radius:3px;flex:none}'+
+'#timeUtilizationDashboard .ut-time-status b{color:#f1f4f8;font-variant-numeric:tabular-nums}'+
+'#timeUtilizationDashboard .ut-time-status small{grid-column:2;color:#8e99a8;text-align:right;font-size:10px}'+
+'#timeUtilizationDashboard .ut-time-status>div{grid-column:1/-1;height:7px;border-radius:20px;background:#151a22;overflow:hidden}'+
+'#timeUtilizationDashboard .ut-time-status>div i{display:block;height:100%;border-radius:20px}'+
+'@media(max-width:850px){#timeUtilizationDashboard .ut-time-grid{grid-template-columns:1fr}}'+
+'@media(max-width:600px){#timeUtilizationDashboard .ut-time-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#timeUtilizationDashboard .ut-time-focus-inner{align-items:flex-start;gap:14px;flex-direction:column}#timeUtilizationDashboard .ut-time-facts{width:100%}#timeUtilizationDashboard .ut-time-grid .ut-panel{padding:13px}}';
 
 document.head.appendChild(style);
 window.mountEquipmentUtilization=mountEquipmentUtilization;
