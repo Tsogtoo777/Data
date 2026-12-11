@@ -3333,6 +3333,7 @@ function uEsc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){retu
 function uFmt(n,d){return Number(n||0).toLocaleString('mn-MN',{minimumFractionDigits:d==null?1:d,maximumFractionDigits:d==null?1:d});}
 function uDateValue(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 function uParseDay(value){var a=String(value||'').split('-').map(Number);return new Date(a[0],a[1]-1,a[2],0,0,0,0);}
+function uOpenShiftEnd(timestamp){var d=new Date(timestamp),h=d.getHours();if(h>=19){d.setDate(d.getDate()+1);d.setHours(7,0,0,0);}else if(h>=7){d.setHours(19,0,0,0);}else{d.setHours(7,0,0,0);}return d.getTime();}
 function uCategory(status){
  var s=String(status||'').toLowerCase();
  if(s.indexOf('б бүтээлтэй')>=0)return 'work';
@@ -3350,7 +3351,7 @@ function uBuild(day,equipmentRows,eventRows){
  var source=(Array.isArray(eventRows)?eventRows:[]);
  source.forEach(function(ev){
   var id=String(ev.equipment_id),item=byEquipment.get(id);if(!item)return;
-  var s=new Date(ev.start_time).getTime(),e=ev.end_time?new Date(ev.end_time).getTime():end;
+  var s=new Date(ev.start_time).getTime(),e=ev.end_time?new Date(ev.end_time).getTime():Math.min(end,uOpenShiftEnd(s),Date.now());
   if(!Number.isFinite(s)||!Number.isFinite(e))return;
   s=Math.max(s,start);e=Math.min(e,end);if(e<=s)return;
   item.events++;item.segments.push({s:s,e:e,status:String(ev.status||'Төлөв тодорхойгүй'),category:uCategory(ev.status)});
