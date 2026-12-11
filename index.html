@@ -1493,7 +1493,7 @@ function drillNewsScopeSafe(prior){
   const h=Number(x.hour_slot);if(!Number.isInteger(h)||h<0||h>23)return false;
   return shift==='өдөр'?(x.production_date===day&&h>=7&&h<19):((x.production_date===day&&h>=19)||(x.production_date===next&&h<7));
  });
- const normalizeEquipmentName=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[^a-z0-9\u0400-\u04ff]/g,'');
+ const normalizeEquipmentName=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/sandvik\s*dr(?=410ie)/g,'sandvik').replace(/mm$/,'').replace(/[^a-z0-9\u0400-\u04ff]/g,'');
  const selectedEquipment=equipmentId==='all'?null:equipment.find(e=>String(e.id)===String(equipmentId));
  const selectedEquipmentKey=normalizeEquipmentName(selectedEquipment?.name);
  const planRows=drillPlanRows.filter(x=>{
