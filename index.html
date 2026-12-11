@@ -1483,7 +1483,7 @@ function drillNewsScopeSafe(prior){
   const h=Number(x.hour_slot);if(!Number.isInteger(h)||h<0||h>23)return false;
   return shift==='өдөр'?(x.production_date===day&&h>=7&&h<19):((x.production_date===day&&h>=19)||(x.production_date===next&&h<7));
  });
- const normalizeEquipmentName=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/sandvik\\s*dr(?=410ie)/g,'sandvik').replace(/mm$/,'').replace(/[^a-z0-9\\u0400-\\u04ff]/g,'');
+ const normalizeEquipmentName=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/sandvik\s*dr(?=410ie)/g,'sandvik').replace(/mm$/,'').replace(/[^a-z0-9\u0400-\u04ff]/g,'');
  const selectedEquipment=equipmentId==='all'?null:equipment.find(e=>String(e.id)===String(equipmentId));
  const selectedEquipmentKey=normalizeEquipmentName(selectedEquipment?.name);
  const datePlanRows=drillPlanRows.filter(x=>x.plan_date===day&&String(x.metric_code)==='drilling');
@@ -1519,7 +1519,7 @@ function renderDrillNews(){
  const eqOptions=equipment.filter(isDrill).map(e=>'<option value="'+esc(e.id)+'"'+(prior.eq===String(e.id)?' selected':'')+'>'+esc(e.name)+'</option>').join('');
  const details=slots.flatMap(s=>s.rows.map(x=>({hour:s.hour,row:x}))).sort((a,b)=>a.hour-b.hour).map(({hour,row})=>'<tr><td>'+String(hour).padStart(2,'0')+':00</td><td>'+esc(equipment.find(e=>String(e.id)===String(row.equipment_id))?.name||row.equipment_name||row.equipment_id)+'</td><td>'+esc(row.operator_name||'—')+'</td><td>'+esc(row.block_code||row.level_name||'—')+'</td><td>'+esc(row.production_type||'—')+'</td><td class="num">'+(Number(row.hole_count)||0)+'</td><td class="num">'+(Number(row.amount)||0).toFixed(1)+'</td></tr>').join('');
  const breakdown=map=>Array.from(map.entries()).sort((a,b)=>b[1].meters-a[1].meters).map(([name,v])=>'<tr><td>'+esc(name)+'</td><td class="num">'+v.holes+'</td><td class="num">'+v.meters.toFixed(1)+' м</td></tr>').join('')||'<tr><td colspan="3">Мэдээлэл алга</td></tr>';
- const normalizePlanName=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/sandvik\\s*dr(?=410ie)/g,'sandvik').replace(/mm$/,'').replace(/[^a-z0-9\\u0400-\\u04ff]/g,'');
+ const normalizePlanName=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/sandvik\s*dr(?=410ie)/g,'sandvik').replace(/mm$/,'').replace(/[^a-z0-9\u0400-\u04ff]/g,'');
  const equipmentBreakdown=equipment.filter(isDrill).filter(e=>prior.eq==='all'||String(e.id)===String(prior.eq)).map(e=>{
   const erows=rows.filter(x=>String(x.equipment_id)===String(e.id));
   const planMatch=drillPlanRows.filter(x=>x.plan_date===prior.day&&String(x.metric_code)==='drilling'&&normalizePlanName(x.equipment_name)===normalizePlanName(e.name));
@@ -1534,7 +1534,7 @@ function renderDrillNews(){
  const slotSummary=slots.map(s=>{const loc=[...new Set(s.rows.map(x=>[x.block_code,x.level_name].filter(Boolean).join(' / ')).filter(Boolean))].join(', ')||'—';return '<tr><td>'+String(s.hour).padStart(2,'0')+':00–'+String((s.hour+1)%24).padStart(2,'0')+':00</td><td class="num">'+s.drilledMeters.toFixed(1)+'</td><td class="num">'+s.recoveryMeters.toFixed(1)+'</td><td class="num">'+s.targetMeters.toFixed(1)+'</td><td class="num">'+s.cumulativeTarget.toFixed(1)+'</td><td class="num">'+s.cumulativeActual.toFixed(1)+'</td><td>'+esc(loc)+'</td></tr>';}).join('');
  host.innerHTML='<div class="dn-head"><div><span class="dn-kicker">DRILL PRODUCTION ANALYTICS</span><h2>Өрмийн мэдээ</h2><p>Жилийн төлөвлөгөөний өдрийн нормоос тооцсон ээлжийн төлөвлөгөө · 07:00–19:00 / 19:00–07:00</p></div><div class="dn-actions"><button type="button" id="exportDrillNews">Excel татах</button><button type="button" id="printDrillNews">PDF / Хэвлэх</button></div></div>'+
  '<div class="dn-filters"><label>Огноо<input id="drillNewsDate" type="date" value="'+esc(prior.day)+'"></label><label>Ээлж<select id="drillNewsShift"><option value="өдөр" '+(prior.shift==='өдөр'?'selected':'')+'>Өдөр · 07:00–19:00</option><option value="шөнө" '+(prior.shift==='шөнө'?'selected':'')+'>Шөнө · 19:00–07:00</option></select></label><label>Өрмийн техник<select id="drillNewsEquipment"><option value="all">Бүх өрөм</option>'+eqOptions+'</select></label></div>'+
- '<div class="dn-kpis"><article><small>Өдрийн өрөмдлөгийн төлөвлөгөө</small><strong>'+ (scope.hasPlan?scope.drillingPlan.toFixed(1):'—')+' <em>м</em></strong></article><article><small>Сонгосон хүрээний ээлжийн төлөвлөгөө</small><strong>'+ (scope.hasPlan?scope.shiftDrillingPlan.toFixed(1):'—')+' <em>м</em></strong></article><article><small>Ээлжийн биелэлт</small><strong>'+ (achievement===null?'—':achievement.toFixed(1)+'%')+'</strong></article><article><small>Өрмийн техникийн тоо</small><strong>'+equipment.filter(isDrill).length+' <em>ш</em></strong></article></div>'+
+ '<div class="dn-kpis"><article><small>Өдрийн өрөмдлөгийн төлөвлөгөө</small><strong>'+ (scope.hasPlan?scope.drillingPlan.toFixed(1):'—')+' <em>м</em></strong></article><article><small>Сонгосон хүрээний ээлжийн төлөвлөгөө</small><strong>'+ (scope.hasPlan?scope.shiftDrillingPlan.toFixed(1):'—')+' <em>м</em></strong></article><article><small>Ээлжийн биелэлт</small><strong>'+ (achievement===null?'—':achievement.toFixed(1)+'%')+'</strong></article><article><small>Өрмийн техникийн тоо</small><strong>'+equipment.filter(isDrill).length+' <em>ш</em></strong></article></div>'+(scope.hasMachinePlan&&scope.companyDrillingPlan>0&&Math.abs(scope.drillingPlan-scope.companyDrillingPlan)>0.01?'<p class="dn-footnote">Анхаар: техник тус бүрийн сарын төлөвлөгөөний нийлбэр '+scope.drillingPlan.toFixed(1)+' м; компанийн жилийн төлөвлөгөө '+scope.companyDrillingPlan.toFixed(1)+' м. Эх Excel-ийн хоёр sheet-ийн дүн зөрүүтэй тул техник тус бүрийн үзүүлэлтэд сарын төлөвлөгөөг ашиглав.</p>':'')+
  '<div class="dn-kpis dn-kpis-secondary"><article><small>Өрөмдсөн метр</small><strong>'+drilledMeters.toFixed(1)+' <em>м</em></strong></article><article><small>Сэргээсэн метр</small><strong>'+recoveryMeters.toFixed(1)+' <em>м</em></strong></article><article><small>Нийт гүйцэтгэл</small><strong>'+meters.toFixed(1)+' <em>м</em></strong></article><article><small>Нийт цооног</small><strong>'+holes+' <em>ш</em></strong></article></div>'+
  '<section class="dn-panel"><div class="dn-panel-title"><b>Техник тус бүрийн ээлжийн гүйцэтгэл</b><small>Сарын төлөвлөгөөний sheet-ээс техник тус бүрийн нормыг авсан.</small></div><div class="dn-table-wrap"><table><thead><tr><th>Техник</th><th>Өдрийн норм</th><th>Ээлжийн норм</th><th>Өрөмдсөн м</th><th>Сэргээсэн м</th><th>Нийт м</th><th>Биелэлт</th><th>Цооног</th></tr></thead><tbody>'+equipmentRows+'</tbody></table></div></section>'+ '<section class="dn-panel"><div class="dn-panel-title"><div><b>Ээлжийн төлөвлөгөө ба нийт гүйцэтгэлийн график</b><small>'+esc(prior.day)+' · '+(prior.shift==='өдөр'?'Өдрийн ээлж':'Шөнийн ээлж')+' · '+(scope.hasPlan?'Техник тус бүрийн жилийн төлөвлөгөө':'Техник тус бүрийн төлөвлөгөө импортлогдоогүй')+'</small></div></div>'+drillNewsChart(slots)+'<div class="dn-legend"><span><i style="background:#f28a36"></i>Өрөмдсөн метр</span><span><i style="background:#e6bd35"></i>Сэргээлтийн метр</span><span><i style="background:#d6ad32"></i>Цагийн төлөвлөгөө</span><span><i style="background:#8d79d6"></i>Ээлжийн төлөвлөгөө · хуримтлал</span><span><i style="background:#e64c4c"></i>Нийт гүйцэтгэл · хуримтлал</span></div></section>'+
  '<section class="dn-panel"><div class="dn-panel-title"><b>Цагийн төлөвлөгөө ба гүйцэтгэл</b><small>Метрээр · ээлжийн төлөвлөгөөг 12 цагт жигд хуваарилав</small></div><div class="dn-table-wrap"><table><thead><tr><th>Цаг</th><th>Өрөмдсөн</th><th>Сэргээлт</th><th>Цагийн төлөвлөгөө</th><th>Ээлжийн төлөвлөгөө · хуримтлал</th><th>Нийт гүйцэтгэл · хуримтлал</th><th>Байршил</th></tr></thead><tbody>'+slotSummary+'</tbody></table></div></section>'+
@@ -2450,9 +2450,9 @@ function cell(address,value,style,formula){
  return base+' t="inlineStr"><is><t xml:space="preserve">'+escape(value)+'</t></is></c>';
 }
 function replaceCell(xml,address,value,formula){
- const re=new RegExp('<c\\b([^>]*\\br="'+address+'"[^>]*?)(?:\\/>|>[\\s\\S]*?<\\/c>)'),m=xml.match(re);
+ const re=new RegExp('<c\\b([^>]*\\br="'+address+'"[^>]*?)(?:\\/>|>[\s\\S]*?<\\/c>)'),m=xml.match(re);
  if(m)return xml.replace(re,()=>cell(address,value,m[1].match(/\bs="([^"]+)"/)?.[1],formula));
- const row=address.match(/\d+$/)[0],rr=new RegExp('(<row\\b[^>]*\\br="'+row+'"[^>]*>)([\\s\\S]*?)(</row>)'),rm=xml.match(rr);
+ const row=address.match(/\d+$/)[0],rr=new RegExp('(<row\\b[^>]*\\br="'+row+'"[^>]*>)([\s\\S]*?)(</row>)'),rm=xml.match(rr);
  if(!rm)throw Error('Excel загварт мөр алга: '+row);
  const col=a=>[...a.replace(/\d+$/,'')].reduce((n,c)=>n*26+c.charCodeAt(0)-64,0),next=[...rm[2].matchAll(/<c\b[^>]*\br="([A-Z]+\d+)"/g)].find(x=>col(x[1])>col(address)),at=next?next.index:rm[2].length;
  return xml.replace(rr,()=>rm[1]+rm[2].slice(0,at)+cell(address,value,null,formula)+rm[2].slice(at)+rm[3]);
@@ -2567,7 +2567,7 @@ window.Weekly24Export={makeWorkbook,replaceCell,mount};mount();
    s=s.replace(/^[A-Za-zА-ЯӨҮа-яөү0-9]{1,5}\s+/, '');
    return normalizeERP(s);
  }
- function textCell(row,col,shared){const m=row.match(new RegExp('<c\\b(?=[^>]*\\br="'+col+'\\d+\")[^>]*>[\\s\\S]*?<\\/c>'));if(!m)return '';const c=m[0],v=/<v>([^<]*)<\/v>/.exec(c),inline=/<is>[\s\S]*?<t[^>]*>([\s\S]*?)<\/t>[\s\S]*?<\/is>/.exec(c),typ=/\bt="([^"]+)"/.exec(c);return typ?.[1]==='s'&&v?shared[Number(v[1])]??'':inline?new DOMParser().parseFromString('<r>'+inline[1]+'</r>','text/xml').documentElement.textContent:v?v[1]:'';}
+ function textCell(row,col,shared){const m=row.match(new RegExp('<c\\b(?=[^>]*\\br="'+col+'\\d+\")[^>]*>[\s\\S]*?<\\/c>'));if(!m)return '';const c=m[0],v=/<v>([^<]*)<\/v>/.exec(c),inline=/<is>[\s\S]*?<t[^>]*>([\s\S]*?)<\/t>[\s\S]*?<\/is>/.exec(c),typ=/\bt="([^"]+)"/.exec(c);return typ?.[1]==='s'&&v?shared[Number(v[1])]??'':inline?new DOMParser().parseFromString('<r>'+inline[1]+'</r>','text/xml').documentElement.textContent:v?v[1]:'';}
  function excelDay(day){return Date.parse(day+'T00:00:00Z')/86400000+25569;}
  function erpStatus(v){return normalizeERP(String(v).replace(/\s*\|\s*ЭЦС.*$/i,'').replace(/^[^ ]+\s+/,'').trim());}
  function putNumeric(row,col,num){
@@ -2575,9 +2575,9 @@ window.Weekly24Export={makeWorkbook,replaceCell,mount};mount();
   const rowNumber=(/\br="(\d+)"/.exec(row)||[])[1];
   if(!rowNumber)throw Error('Мөрийн дугаар алга');
   const ref=col+rowNumber;
-  const head='<c\\b(?=[^>]*\\br="'+ref+'"(?=\\s|\\/|>))[^>]*';
+  const head='<c\\b(?=[^>]*\\br="'+ref+'"(?=\s|\\/|>))[^>]*';
   const singleton=new RegExp(head+'\\/\\>');
-  const pair=new RegExp(head+'>[\\s\\S]*?<\\/c>');
+  const pair=new RegExp(head+'>[\s\\S]*?<\\/c>');
   const match=row.match(singleton)||row.match(pair);
   const result='<v>'+num+'</v></c>';
   if(match){
@@ -2768,7 +2768,7 @@ window.Weekly24Export={makeWorkbook,replaceCell,mount};mount();
  }
  const drNewsKnown=new Set(DR_NEWS_EQUIPMENT.map(drNewsKey));
  function drExactCell(row,col,r){
-   return new RegExp('<c\\b(?=[^>]*\\br="'+col+r+'")([^>]*?)(?:\\/\\s*>|>([\\s\\S]*?)<\\/c>)').exec(row);
+   return new RegExp('<c\\b(?=[^>]*\\br="'+col+r+'")([^>]*?)(?:\\/\s*>|>([\s\\S]*?)<\\/c>)').exec(row);
  }
  function drReadName(row,r,strings){
    const m=drExactCell(row,'B',r);if(!m)return '';
@@ -2888,7 +2888,7 @@ const serial=ms=>ms/86400000+25569;
 // The old regex crossed self-closing <c .../> elements and mistakenly treated every blank row as occupied.
 function exactCell(row,col,n){
  const r=col+n;
- const re=new RegExp('<c\\b(?=[^>]*\\br="'+r+'")[^>]*?(?:\\/\\s*>|>[\\s\\S]*?<\\/c>)');
+ const re=new RegExp('<c\\b(?=[^>]*\\br="'+r+'")[^>]*?(?:\\/\s*>|>[\s\\S]*?<\\/c>)');
  return re.exec(row)?.[0]||'';
 }
 function occupiedCell(token){
