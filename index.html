@@ -729,7 +729,15 @@ async function loadData() {
       productionLogs = [];
     }
     try {
-      drillPlanRows = await apiAll('ets_production_plan_daily_v1?select=plan_date,metric_code,metric_name,planned_value,unit,equipment_name&order=plan_date.asc');
+      const planImports = await apiAll('ets_plan_imports_v1?select=id,plan_year,source_filename,source_sheet,imported_at&order=imported_at.desc');
+      const annualImportIds = new Set(planImports.filter(function(item){
+        const year=String(item.plan_year||'');
+        const sheet=String(item.source_sheet||'').replace(/\s+/g,' ').trim();
+        const file=String(item.source_filename||'').replace(/\s+/g,' ').trim().toLowerCase();
+        return sheet===year+' Төлөвлөгөө' || file===(year+' төлөвлөгөө.xlsx').toLowerCase();
+      }).map(item=>String(item.id)));
+      const importedPlanRows = await apiAll('ets_production_plan_daily_v1?select=import_id,plan_date,metric_code,metric_name,planned_value,unit,equipment_name&order=plan_date.asc');
+      drillPlanRows = importedPlanRows.filter(row=>annualImportIds.has(String(row.import_id)));
     } catch (planError) {
       drillPlanRows = [];
       console.warn('Drill annual-plan data unavailable:', planError);
