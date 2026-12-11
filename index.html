@@ -3399,18 +3399,24 @@ function uRender(){
  var totalProd=rows.reduce(function(n,r){return n+r.productive;},0);
  var avgUtil=withData.length?withData.reduce(function(n,r){return n+r.utilization;},0)/withData.length:0;
  var avgCoverage=withData.length?withData.reduce(function(n,r){return n+r.coverage;},0)/withData.length:0;
- var barRows=rows.map(function(r,index){
+ var barRows=rows.slice().sort(function(a,b){return b.utilization-a.utilization;}).map(function(r,index){
   var name=uEsc(r.equipment.name||('Техник '+r.equipment.id));
   var pct=Math.max(0,Math.min(100,r.utilization));
-  return '<div class="ut-bar-row"><span class="ut-rank">'+String(index+1).padStart(2,'0')+'</span><div class="ut-bar-name" title="'+name+'">'+name+'</div><div class="ut-bar-main"><div class="ut-bar-track"><i style="width:'+pct.toFixed(2)+'%"></i></div><div class="ut-bar-scale"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div></div><strong class="ut-bar-value">'+uFmt(r.utilization,1)+'%</strong><span class="ut-bar-hours">'+uFmt(r.productive/60,1)+' <small>цаг</small></span></div>';
+  return '<div class="ut-modern-rank"><span class="ut-rank">'+String(index+1).padStart(2,'0')+'</span><div class="ut-modern-name">'+name+'</div><div class="ut-modern-track"><i style="width:'+pct.toFixed(2)+'%"></i></div><b>'+uFmt(r.utilization,1)+'%</b><small>'+uFmt(r.productive/60,1)+' ц</small></div>';
  }).join('');
+ var statusAgg={};rows.forEach(function(r){Object.keys(r.byStatus||{}).forEach(function(k){statusAgg[k]=(statusAgg[k]||0)+r.byStatus[k];});});
+ var statusList=Object.keys(statusAgg).map(function(k){return {name:k,minutes:statusAgg[k],cat:uCategory(k)};}).sort(function(a,b){return b.minutes-a.minutes;});
+ var statusTotal=statusList.reduce(function(n,x){return n+x.minutes;},0)||1;
+ var statusBars=statusList.slice(0,6).map(function(x){return '<div class="ut-modern-status"><span><i style="background:'+UTIL_COLORS[x.cat]+'"></i>'+uEsc(x.name)+'</span><b>'+uFmt(x.minutes/60,1)+' ц</b><div><i style="width:'+Math.min(100,x.minutes/statusTotal*100).toFixed(1)+'%;background:'+UTIL_COLORS[x.cat]+'"></i></div></div>';}).join('');
+ var gauge=Math.max(0,Math.min(100,avgUtil));
  host.innerHTML=
- '<div class="ut-heading"><div><span class="ut-kicker">OPERATIONS ANALYTICS</span><h2>Техник ашиглалт</h2><p>Сонгосон өдрийн бүтээлтэй төлөвт байсан хугацааны харьцуулалт</p></div><div class="ut-date"><label for="utDate">Тайлангийн огноо</label><input id="utDate" type="date" value="'+uEsc(utilDate)+'"></div></div>'+
- '<div class="ut-kpis"><article><span>Дундаж бүтээлтэй ашиглалт</span><strong>'+uFmt(avgUtil,1)+'<small>%</small></strong><em>'+withData.length+' техник · бүртгэлтэй</em></article><article><span>Нийт бүтээлтэй цаг</span><strong>'+uFmt(totalProd/60,1)+'<small>цаг</small></strong><em>Бүх техникийн нийлбэр</em></article><article><span>Цэвэр цагийн бүртгэлийн хамралт</span><strong>'+uFmt(avgCoverage,1)+'<small>%</small></strong><em>Дундаж 24 цагийн хамралт</em></article><article><span>Бүртгэлтэй техник</span><strong>'+withData.length+'<small>/ '+rows.length+'</small></strong><em>Сонгосон өдөр</em></article></div>'+
- '<div class="ut-panel"><div class="ut-panel-head"><div><span class="ut-kicker">PRODUCTIVE UTILIZATION</span><h3>Техник тус бүрийн бүтээлтэй ашиглалт</h3><p>Бүтээлтэй цаг ÷ норматив хассан 21 цаг</p></div><span class="ut-pill">Өдөр · 21 цагийн цэвэр суурь</span></div>'+
- '<div class="ut-chart-legend"><span><i></i>Бүтээлтэй ашиглалт</span><span class="ut-muted">0–100% · 21 цагийн цэвэр суурь</span></div>'+
- '<div class="ut-bars">'+(rows.length?barRows:'<div class="ut-empty">Энэ өдөр бүртгэл олдсонгүй.</div>')+'</div></div>'+
- '<p class="ut-footnote"><b>Тооцоолол:</b> бүтээлтэй минут ÷ 1,260 минут × 100. Нэг өдөрт 24 цагаас ээлж солилцоо, цай/амралтын нийт 3 цагийг хасаж 21 цагийн цэвэр суурь хэрэглэнэ. Бүртгэлгүй хугацааг сул зогсолт гэж тооцохгүй.</p>';
+ '<div class="ut-heading"><div><span class="ut-kicker">OPERATIONS ANALYTICS</span><h2>Техник ашиглалт</h2><p>Техникийн бүтээлтэй цаг, ашиглалт болон төлөвийн нэгтгэл</p></div><div class="ut-date"><label for="utDate">Тайлангийн огноо</label><input id="utDate" type="date" value="'+uEsc(utilDate)+'"></div></div>'+
+ '<div class="ut-kpis"><article><span>Дундаж ашиглалт</span><strong>'+uFmt(avgUtil,1)+'<small>%</small></strong><em>'+withData.length+' техник · бүртгэлтэй</em></article><article><span>Нийт бүтээлтэй цаг</span><strong>'+uFmt(totalProd/60,1)+'<small>цаг</small></strong><em>Бүх техникийн нийлбэр</em></article><article><span>Бүртгэлийн хамралт</span><strong>'+uFmt(avgCoverage,1)+'<small>%</small></strong><em>21 цагийн цэвэр суурь</em></article><article><span>Бүртгэлтэй техник</span><strong>'+withData.length+'<small>/ '+rows.length+'</small></strong><em>Сонгосон өдөр</em></article></div>'+
+ '<div class="ut-modern-grid">'+
+ '<section class="ut-panel ut-overview-card"><div class="ut-panel-head"><div><span class="ut-kicker">FLEET OVERVIEW</span><h3>Нийт ашиглалтын түвшин</h3><p>Техникүүдийн дундаж бүтээлтэй ашиглалт</p></div></div><div class="ut-gauge-wrap"><div class="ut-gauge" style="--gauge:'+gauge+'%"><div><strong>'+uFmt(avgUtil,1)+'%</strong><small>дундаж ашиглалт</small></div></div><div class="ut-gauge-meta"><b>'+withData.length+' техник</b><span>Норматив суурь: 21 цаг / өдөр</span><span>Нийт бүтээлтэй: '+uFmt(totalProd/60,1)+' цаг</span></div></div></section>'+
+ '<section class="ut-panel"><div class="ut-panel-head"><div><span class="ut-kicker">STATUS BREAKDOWN</span><h3>Төлөвийн хуваарилалт</h3><p>Бүх техникийн бүртгэгдсэн хугацаа</p></div></div><div class="ut-modern-status-list">'+(statusBars||'<div class="ut-empty">Бүртгэл олдсонгүй.</div>')+'</div></section>'+
+ '<section class="ut-panel ut-wide"><div class="ut-panel-head"><div><span class="ut-kicker">EQUIPMENT COMPARISON</span><h3>Техник тус бүрийн ашиглалт</h3><p>Бүтээлтэй цаг ÷ 1,260 минут × 100 · 100%-ийн дээд хязгаартай дүрслэл</p></div><span class="ut-pill">Өдөр · 21 цагийн цэвэр суурь</span></div><div class="ut-modern-ranks">'+(barRows||'<div class="ut-empty">Энэ өдөр бүртгэл олдсонгүй.</div>')+'</div></section></div>'+
+ '<p class="ut-footnote"><b>Тооцоолол:</b> бүтээлтэй минут ÷ 1,260 минут × 100. 24 цагаас норматив 3 цагийг хасаж 21 цагийн цэвэр суурь хэрэглэнэ. Бүртгэлгүй хугацааг сул зогсолт гэж тооцохгүй.</p>';
  var dateInput=host.querySelector('#utDate');if(dateInput)dateInput.addEventListener('change',function(){if(!this.value)return;utilDate=this.value;uRender();});
 }
 function uRenderTime(){
@@ -3518,6 +3524,36 @@ style.textContent+=
 '#equipmentUtilizationDashboard .ut-status-row small,#timeUtilizationDashboard .ut-status-row small{font-size:10px}'+
 '@media(max-width:680px){#equipmentUtilizationDashboard .ut-bar-row,#timeUtilizationDashboard .ut-bar-row{grid-template-columns:22px minmax(0,1fr) 48px 44px;gap:7px;padding:8px}#equipmentUtilizationDashboard .ut-bar-main,#timeUtilizationDashboard .ut-bar-main{grid-column:2/5;grid-row:2}#equipmentUtilizationDashboard .ut-bar-name,#timeUtilizationDashboard .ut-bar-name{grid-column:2/4}#equipmentUtilizationDashboard .ut-bar-value,#timeUtilizationDashboard .ut-bar-value{grid-column:4;grid-row:1;text-align:right}#equipmentUtilizationDashboard .ut-bar-hours,#timeUtilizationDashboard .ut-bar-hours{display:none}}';
 style.textContent+=style.textContent.replaceAll('#equipmentUtilizationDashboard','#timeUtilizationDashboard');
+
+
+style.textContent+=
+'#equipmentUtilizationDashboard .ut-modern-grid{display:grid;grid-template-columns:minmax(260px,.85fr) minmax(340px,1.15fr);gap:14px}'+
+'#equipmentUtilizationDashboard .ut-modern-grid .ut-panel{min-width:0}'+
+'#equipmentUtilizationDashboard .ut-modern-grid .ut-wide{grid-column:1/-1}'+
+'#equipmentUtilizationDashboard .ut-gauge-wrap{display:flex;align-items:center;justify-content:center;gap:24px;padding:18px 8px 10px}'+
+'#equipmentUtilizationDashboard .ut-gauge{width:158px;height:158px;flex:0 0 158px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#28bd89 var(--gauge),#394352 0);position:relative}'+
+'#equipmentUtilizationDashboard .ut-gauge:before{content:"";position:absolute;inset:12px;border-radius:50%;background:#202630}'+
+'#equipmentUtilizationDashboard .ut-gauge>div{position:relative;display:grid;text-align:center;gap:3px}'+
+'#equipmentUtilizationDashboard .ut-gauge strong{font-size:27px;color:#f5f7fb;letter-spacing:-1px}'+
+'#equipmentUtilizationDashboard .ut-gauge small{font-size:10px;color:#aeb8c6}'+
+'#equipmentUtilizationDashboard .ut-gauge-meta{display:grid;gap:8px;color:#aeb8c6;font-size:11px}'+
+'#equipmentUtilizationDashboard .ut-gauge-meta b{color:#e8edf4;font-size:14px}'+
+'#equipmentUtilizationDashboard .ut-modern-status-list{display:grid;gap:12px;margin-top:12px}'+
+'#equipmentUtilizationDashboard .ut-modern-status{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;font-size:11px}'+
+'#equipmentUtilizationDashboard .ut-modern-status span{display:flex;align-items:center;gap:7px;color:#d9e0e9}'+
+'#equipmentUtilizationDashboard .ut-modern-status span i{width:8px;height:8px;border-radius:3px;flex:none}'+
+'#equipmentUtilizationDashboard .ut-modern-status b{color:#f1f4f8;font-variant-numeric:tabular-nums}'+
+'#equipmentUtilizationDashboard .ut-modern-status>div{grid-column:1/-1;height:7px;border-radius:20px;background:#151a22;overflow:hidden}'+
+'#equipmentUtilizationDashboard .ut-modern-status>div i{display:block;height:100%;border-radius:20px}'+
+'#equipmentUtilizationDashboard .ut-modern-ranks{display:grid;gap:8px;margin-top:12px}'+
+'#equipmentUtilizationDashboard .ut-modern-rank{display:grid;grid-template-columns:28px minmax(125px,190px) minmax(90px,1fr) 62px 55px;align-items:center;gap:12px;padding:11px 12px;border:1px solid #394250;border-radius:10px;background:linear-gradient(100deg,#262d38,#1d232d)}'+
+'#equipmentUtilizationDashboard .ut-modern-rank .ut-rank{color:#8290a2;font-size:10px;font-weight:800}'+
+'#equipmentUtilizationDashboard .ut-modern-name{font-size:12px;font-weight:700;color:#edf2f8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+'#equipmentUtilizationDashboard .ut-modern-track{height:11px;background:#131922;border-radius:20px;overflow:hidden}'+
+'#equipmentUtilizationDashboard .ut-modern-track i{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#168e70,#4bd5a0)}'+
+'#equipmentUtilizationDashboard .ut-modern-rank b{color:#7de0b0;font-size:12px;text-align:right}'+
+'#equipmentUtilizationDashboard .ut-modern-rank small{color:#aeb8c6;text-align:right;font-size:10px}'+
+'@media(max-width:760px){#equipmentUtilizationDashboard .ut-modern-grid{grid-template-columns:1fr}#equipmentUtilizationDashboard .ut-modern-grid .ut-wide{grid-column:auto}#equipmentUtilizationDashboard .ut-gauge-wrap{gap:14px}#equipmentUtilizationDashboard .ut-modern-rank{grid-template-columns:22px minmax(0,1fr) 52px;gap:7px}#equipmentUtilizationDashboard .ut-modern-name{grid-column:2}#equipmentUtilizationDashboard .ut-modern-track{grid-column:2/4;grid-row:2}#equipmentUtilizationDashboard .ut-modern-rank b{grid-column:3;grid-row:1}#equipmentUtilizationDashboard .ut-modern-rank small{display:none}}';
 
 document.head.appendChild(style);
 window.mountEquipmentUtilization=mountEquipmentUtilization;
