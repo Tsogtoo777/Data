@@ -253,6 +253,15 @@ select option{background:#101010;color:var(--mak-orange)}
 @media(max-width:600px){#drillNews .dn-kpis-primary{grid-template-columns:repeat(2,minmax(0,1fr));}}
 </style>
 <style>
+/* Drill report final visual overrides */
+#drillNews .dn-kpis.dn-kpis-primary{grid-template-columns:repeat(5,minmax(0,1fr))!important;align-items:stretch;}
+#drillNews .dn-kpis.dn-kpis-primary article{min-width:0;min-height:78px;}
+#drillNews .dn-panel-title>div{display:flex;flex-direction:column;align-items:flex-start;gap:3px;}
+#drillNews .dn-panel-title>div>b{display:block;line-height:1.4;}
+#drillNews .dn-panel-title>div>small{display:block;line-height:1.4;color:#aeb1bf;}
+#drillNews .dn-chart-wrap{margin-top:10px;}
+@media(max-width:1000px){#drillNews .dn-kpis.dn-kpis-primary{grid-template-columns:repeat(3,minmax(0,1fr))!important;}}
+@media(max-width:600px){#drillNews .dn-kpis.dn-kpis-primary{grid-template-columns:repeat(2,minmax(0,1fr))!important;}}
 /* Shared status colors: Equipment, selectors and Dashboard timeline */
 body .status-cat0{background:#2DAA70!important;color:#071D12!important;border-color:#2DAA70!important;font-weight:700} body #truckTimeline .tl-work{color:#071D12!important}
 body .status-cat1{background:#A9D6EF!important;color:#102534!important;border-color:#A9D6EF!important;font-weight:700} body #truckTimeline .tl-ready{color:#102534!important}
@@ -1509,7 +1518,7 @@ function renderReportProductionHistory(){
 }
 function drillNewsChart(slots){
  const ceil=v=>{if(!(v>0))return 1;const p=Math.pow(10,Math.floor(Math.log10(v))),n=v/p;return (n<=1?1:n<=2?2:n<=5?5:10)*p;};
- const maxHour=ceil(Math.max(1,...slots.map(x=>Math.max(x.targetMeters,x.drilledMeters,x.recoveryMeters))));
+ const maxHour=ceil(Math.max(1,...slots.map(x=>Math.max(x.targetMeters,x.drilledMeters,x.recoveryMeters)))*1.2);
  const cumulativePlan=[],cumulativeActual=[];let p=0,a=0;
  slots.forEach(s=>{p+=s.targetMeters;a+=s.drilledMeters;cumulativePlan.push(p);cumulativeActual.push(a);});
  const maxCum=ceil(Math.max(1,p,a)),W=1200,H=330,L=62,R=72,T=30,B=58,PW=W-L-R,PH=H-T-B;
@@ -1518,8 +1527,8 @@ function drillNewsChart(slots){
  const bars=slots.map((s,i)=>{const bw=PW/slots.length*.25,g=4,h1=PH*s.drilledMeters/maxHour,h2=PH*s.recoveryMeters/maxHour;const labels=(s.drilledMeters>0?'<text x="'+(x(i)-bw/2-2)+'" y="'+Math.max(T+12,T+PH-h1-7)+'" text-anchor="middle" fill="#f6b47e" font-size="10" font-weight="700">'+s.drilledMeters.toFixed(1)+'</text>':'')+(s.recoveryMeters>0?'<text x="'+(x(i)+bw/2+2)+'" y="'+Math.max(T+12,T+PH-h2-7)+'" text-anchor="middle" fill="#e6bd35" font-size="10" font-weight="700">'+s.recoveryMeters.toFixed(1)+'</text>':'');return '<rect x="'+(x(i)-bw-g/2)+'" y="'+(T+PH-h1)+'" width="'+bw+'" height="'+h1+'" rx="3" fill="#f28a36"><title>'+String(s.hour).padStart(2,'0')+':00 · Өрөмдсөн '+s.drilledMeters.toFixed(1)+' м</title></rect><rect x="'+(x(i)+g/2)+'" y="'+(T+PH-h2)+'" width="'+bw+'" height="'+h2+'" rx="3" fill="#e6bd35"><title>'+String(s.hour).padStart(2,'0')+':00 · Сэргээсэн '+s.recoveryMeters.toFixed(1)+' м</title></rect>'+labels+'<text x="'+x(i)+'" y="'+(H-38)+'" text-anchor="middle" fill="#d7d8df" font-size="12">'+String(s.hour).padStart(2,'0')+':00</text><text x="'+x(i)+'" y="'+(H-21)+'" text-anchor="middle" fill="#8f93a2" font-size="10">'+String((s.hour+1)%24).padStart(2,'0')+':00</text>';}).join('');
  const hourlyPlan=slots.map((s,i)=>x(i)+','+yh(s.targetMeters)).join(' '),planLine=cumulativePlan.map((v,i)=>x(i)+','+yc(v)).join(' '),actualLine=cumulativeActual.map((v,i)=>x(i)+','+yc(v)).join(' ');
  const dots=(values,color)=>values.map((v,i)=>'<circle cx="'+x(i)+'" cy="'+yc(v)+'" r="3.5" fill="'+color+'"><title>'+String(slots[i].hour).padStart(2,'0')+':00 · '+v.toFixed(1)+' м</title></circle>').join('');
- const last=slots.length-1,pl='<text x="'+(x(last)-5)+'" y="'+(yc(cumulativePlan[last])-9)+'" text-anchor="end" fill="#a997f0" font-size="11" font-weight="700">'+cumulativePlan[last].toFixed(1)+' м</text>',al='<text x="'+(x(last)-5)+'" y="'+(yc(cumulativeActual[last])+16)+'" text-anchor="end" fill="#f08080" font-size="11" font-weight="700">'+cumulativeActual[last].toFixed(1)+' м</text>';
- return '<div class="dn-chart-wrap"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Цагийн өрөмдлөг, сэргэлт, төлөвлөгөө, ээлжийн нийт гүйцэтгэл">'+grid+bars+'<polyline points="'+hourlyPlan+'" fill="none" stroke="#d6ad32" stroke-width="2.5"/><polyline points="'+planLine+'" fill="none" stroke="#8d79d6" stroke-width="3" stroke-dasharray="8 6"/>'+dots(cumulativePlan,'#8d79d6')+pl+'<polyline points="'+actualLine+'" fill="none" stroke="#e64c4c" stroke-width="3"/>'+dots(cumulativeActual,'#e64c4c')+al+'<text x="'+L+'" y="17" fill="#c4c6d0" font-size="11">Цагийн метр (м)</text><text x="'+(W-R)+'" y="17" text-anchor="end" fill="#c4c6d0" font-size="11">Ээлжийн нийт гүйцэтгэл (м)</text></svg></div>';
+ const hasProduction=slots.some(s=>s.drilledMeters>0||s.recoveryMeters>0),emptyNotice=hasProduction?'':'<text x=\"'+(L+PW/2)+'\" y=\"'+(T+PH*.68)+'\" text-anchor=\"middle\" fill=\"#858b9a\" font-size=\"13\">Сонгосон ээлжид бүртгэл алга</text>',last=slots.length-1,pl='<text x="'+(x(last)-5)+'" y="'+(yc(cumulativePlan[last])-9)+'" text-anchor="end" fill="#a997f0" font-size="11" font-weight="700">'+cumulativePlan[last].toFixed(1)+' м</text>',al='<text x="'+(x(last)-5)+'" y="'+(yc(cumulativeActual[last])-(cumulativeActual[last]===0?10:-0+0))+'" text-anchor="end" fill="#f08080" font-size="11" font-weight="700">'+cumulativeActual[last].toFixed(1)+' м</text>';
+ return '<div class="dn-chart-wrap"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Цагийн өрөмдлөг, сэргэлт, төлөвлөгөө, ээлжийн нийт гүйцэтгэл">'+grid+bars+emptyNotice+'<polyline points="'+hourlyPlan+'" fill="none" stroke="#d6ad32" stroke-width="2.5"/><polyline points="'+planLine+'" fill="none" stroke="#8d79d6" stroke-width="3" stroke-dasharray="8 6"/>'+dots(cumulativePlan,'#8d79d6')+pl+'<polyline points="'+actualLine+'" fill="none" stroke="#e64c4c" stroke-width="3"/>'+dots(cumulativeActual,'#e64c4c')+al+'<text x="'+L+'" y="17" fill="#c4c6d0" font-size="11">Цагийн метр (м)</text><text x="'+(W-R)+'" y="17" text-anchor="end" fill="#c4c6d0" font-size="11">Ээлжийн нийт гүйцэтгэл (м)</text></svg></div>';
 }
 function drillNewsScopeSafe(prior){
  const day=prior.day||localDateValue(),shift=prior.shift||'өдөр',equipmentId=prior.eq||'all',next=productionNextDate(day);
