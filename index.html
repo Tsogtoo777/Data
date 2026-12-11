@@ -3420,6 +3420,7 @@ function uRender(){
  var dateInput=host.querySelector('#utDate');if(dateInput)dateInput.addEventListener('change',function(){if(!this.value)return;utilDate=this.value;uRender();});
 }
 function uRenderTime(){
+ var timeView=window.__dataEventTimeView||'single';
  var host=document.getElementById('timeUtilizationDashboard');if(!host)return;
  var eqs=typeof equipment!=='undefined'&&Array.isArray(equipment)?equipment:[];
  var evs=typeof events!=='undefined'&&Array.isArray(events)?events:[];
@@ -3429,6 +3430,30 @@ function uRenderTime(){
  rows.forEach(function(r){r.dayStart=uParseDay(utilDate).getTime();});
  if(utilEquipmentId==null||!rows.some(function(r){return String(r.equipment.id)===String(utilEquipmentId);}))utilEquipmentId=rows[0]?String(rows[0].equipment.id):null;
  var selected=rows.find(function(r){return String(r.equipment.id)===String(utilEquipmentId);})||rows[0];
+ if(timeView==='fleet'){
+  var totalWork=rows.reduce(function(n,r){return n+r.productive;},0),activeCount=rows.filter(function(r){return r.productive>0;}).length,overlapCount=rows.filter(function(r){return r.overlap>0;}).length;
+  var fleetRows=rows.map(function(r){var seg=r.segments.map(function(p){var left=(p.s-r.dayStart)/86400000*100,width=(p.e-p.s)/86400000*100;return '<i title="'+uEsc(p.status)+'" style="left:'+left.toFixed(3)+'%;width:'+Math.max(.12,width).toFixed(3)+'%;background:'+UTIL_COLORS[p.category]+'"></i>';}).join('');return '<div class="ut-fleet-row"><b title="'+uEsc(r.equipment.name)+'">'+uEsc(r.equipment.name)+'</b><div class="ut-fleet-track">'+seg+'</div><strong>'+uFmt(r.utilization,1)+'%</strong><small>'+uFmt(r.productive/60,1)+' ц</small></div>';}).join('');
+  host.innerHTML='<div class="ut-heading"><div><span class="ut-kicker">FLEET TIME ANALYTICS</span><h2>Цаг ашиглалт · Нэгдсэн харагдац</h2><p>Бүх техникийн 24 цагийн төлөвийг нэг дор харьцуулна.</p></div><div class="ut-date"><label for="utTimeDate">Тайлангийн огноо</label><input id="utTimeDate" type="date" value="'+uEsc(utilDate)+'"></div></div>'+
+  '<div class="ut-view-switch"><button type="button" data-time-view="single">Нэг техник</button><button type="button" class="active" data-time-view="fleet">Бүх техник</button><button type="button" id="utFleetExcel">Excel татах</button><button type="button" id="utFleetPdf">PDF / Хэвлэх</button></div>'+
+  '<div class="ut-view-switch"><button type="button" class="active" data-time-view="single">Нэг техник</button><button type="button" data-time-view="fleet">Бүх техник</button></div>'+\n '<div class="ut-time-kpis"><article><span>Нийт техник</span><strong>'+rows.length+'</strong><em>Сонгосон өдөр</em></article><article><span>Бүтээлтэй техник</span><strong>'+activeCount+'</strong><em>Бүтээлтэй минуттай</em></article><article><span>Нийт бүтээлтэй цаг</span><strong>'+uFmt(totalWork/60,1)+' <small>цаг</small></strong><em>Бүх техникийн нийлбэр</em></article><article><span>Давхардалтай техник</span><strong>'+overlapCount+'</strong><em>Шалгах шаардлагатай</em></article></div>'+
+  '<section class="ut-panel ut-fleet-panel"><div class="ut-panel-head"><div><span class="ut-kicker">24-HOUR FLEET TIMELINE</span><h3>Техникүүдийн цагийн хуваарь</h3><p>Мөр бүр нэг техник · Өнгө бүр нэг төлөв · Дээр нь дарж дэлгэрэнгүйг нээнэ.</p></div><input id="utFleetSearch" placeholder="Техник хайх…" aria-label="Техник хайх"></div>'+
+  '<div class="ut-fleet-axis"><span>Техник</span><div>'+Array.from({length:7},function(_,i){return '<span>'+String(i*4).padStart(2,'0')+':00</span>';}).join('')+'</div><span>Ашиглалт</span><span>Бүтээлтэй</span></div>'+
+  '<div class="ut-fleet-rows">'+(fleetRows||'<div class="ut-empty">Мэдээлэл олдсонгүй.</div>')+'</div>'+
+  '<div class="ut-legend">'+Object.keys(UTIL_LABELS).map(function(k){return '<span><i style="background:'+UTIL_COLORS[k]+'"></i>'+UTIL_LABELS[k]+'</span>';}).join('')+'</div></section>'+
+  '<p class="ut-footnote">Хугацааны зурвас календарийн 24 цагийг харуулна. Ашиглалтын хувь нь бүтээлтэй минут ÷ 1,260 минут × 100. Бүртгэлгүй хугацааг сул зогсолт гэж үзэхгүй.</p>';
+  var di=host.querySelector('#utTimeDate');if(di)di.addEventListener('change',function(){if(this.value){utilDate=this.value;uRenderTime();}});
+  host.querySelectorAll('[data-time-view]').forEach(function(btn){btn.addEventListener('click',function(){window.__dataEventTimeView=btn.dataset.timeView;uRenderTime();});});
+  var search=host.querySelector('#utFleetSearch');if(search)search.addEventListener('input',function(){var q=this.value.toLowerCase();host.querySelectorAll('.ut-fleet-row').forEach(function(el){el.style.display=el.textContent.toLowerCase().includes(q)?'grid':'none';});});
+  host.querySelectorAll('.ut-fleet-row').forEach(function(el,i){el.style.cursor='pointer';el.addEventListener('click',function(){utilEquipmentId=String(rows[i].equipment.id);window.__dataEventTimeView='single';uRenderTime();});});
+  var excel=host.querySelector('#utFleetExcel');if(excel)excel.addEventListener('click',function(){
+   if(typeof XLSX==='undefined'){alert('Excel модуль ачаалагдаагүй байна.');return;}
+   var summary=rows.map(function(r){return {'Техник':r.equipment.name,'Бүтээлтэй цаг':+(r.productive/60).toFixed(2),'Ашиглалт %':+r.utilization.toFixed(2),'Бүртгэлтэй цаг':+(r.tracked/60).toFixed(2),'Норматив цаг':+(r.normative/60).toFixed(2),'Бүртгэлгүй цаг':+(Math.max(0,1440-r.tracked)/60).toFixed(2),'Давхардал минут':+r.overlap.toFixed(1)};});
+   var detail=[];rows.forEach(function(r){r.segments.forEach(function(p){detail.push({'Техник':r.equipment.name,'Эхлэх':new Date(p.s).toLocaleTimeString('mn-MN',{hour:'2-digit',minute:'2-digit'}),'Дуусах':new Date(p.e).toLocaleTimeString('mn-MN',{hour:'2-digit',minute:'2-digit'}),'Төлөв':p.status,'Хугацаа минут':+((p.e-p.s)/60000).toFixed(0)});});});
+   var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(summary),'Нэгдсэн тайлан');XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(detail),'Цагийн дэлгэрэнгүй');XLSX.writeFile(wb,'Tsag_Ashiglalt_Buh_Technik_'+utilDate+'.xlsx');
+  });
+  var pdf=host.querySelector('#utFleetPdf');if(pdf)pdf.addEventListener('click',function(){var w=window.open('','_blank');if(!w){alert('PDF хэвлэх цонхыг browser хаалаа. Pop-up зөвшөөрнө үү.');return;}w.document.write('<html><head><title>Цаг ашиглалт '+uEsc(utilDate)+'</title><style>body{font:12px Arial;padding:24px;color:#172033}h1{font-size:20px}table{width:100%;border-collapse:collapse}th,td{padding:7px;border:1px solid #ccd2da;text-align:left}th{background:#edf1f5}@media print{button{display:none}}</style></head><body><h1>Цаг ашиглалт — Бүх техник</h1><p>Огноо: '+uEsc(utilDate)+' · Цэвэр суурь: 21 цаг/техник</p><table><thead><tr><th>Техник</th><th>Бүтээлтэй цаг</th><th>Ашиглалт</th><th>Бүртгэлтэй цаг</th><th>Норматив</th><th>Давхардал (мин)</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td>'+uEsc(r.equipment.name)+'</td><td>'+uFmt(r.productive/60,1)+'</td><td>'+uFmt(r.utilization,1)+'%</td><td>'+uFmt(r.tracked/60,1)+'</td><td>'+uFmt(r.normative/60,1)+'</td><td>'+uFmt(r.overlap,1)+'</td></tr>';}).join('')+'</tbody></table><p>Бүртгэлгүй хугацааг сул зогсолт гэж автоматаар тооцоогүй.</p><script>window.onload=function(){window.print();};<\/script></body></html>');w.document.close();});
+  return;
+ }
  var legend=Object.keys(UTIL_LABELS).filter(function(k){return k!=='unlogged';}).map(function(k){return '<span><i style="background:'+UTIL_COLORS[k]+'"></i>'+UTIL_LABELS[k]+'</span>';}).join('');
  var statusTotals=selected?Object.keys(selected.byStatus).map(function(k){return {name:k,minutes:selected.byStatus[k],category:uCategory(k)};}).sort(function(a,b){return b.minutes-a.minutes;}):[];
  var statusTotal=statusTotals.reduce(function(n,x){return n+x.minutes;},0)||1;
@@ -3444,7 +3469,7 @@ function uRenderTime(){
  '<div class="ut-time-section-title"><b>24 цагийн төлөвийн зураглал</b><span>00:00 — 24:00</span></div><div class="ut-timeline">'+uTimeline(selected)+'</div><div class="ut-legend">'+legend+'<span><i style="background:'+UTIL_COLORS.unlogged+'"></i>Бүртгэлгүй</span></div></section>'+
  '<section class="ut-panel ut-time-breakdown"><div class="ut-panel-head"><div><span class="ut-kicker">STATUS DISTRIBUTION</span><h3>Төлөвийн задаргаа</h3><p>Бүртгэгдсэн 24 цагийн эзлэх хувь</p></div></div><div class="ut-time-status-list">'+(statusRows||'<div class="ut-empty">Сонгосон өдөр төлөвийн бүртгэл алга.</div>')+'</div></section></div>'+overlapNote+
  '<p class="ut-footnote">Timeline нь календарийн 24 цагийг харуулна. Ашиглалтын хувь = бүтээлтэй минут ÷ 1,260 минут × 100. Норматив хугацаа 3 цагийн суурьт багтсан. Бүртгэлгүй хугацааг сул зогсолт гэж автоматаар ангилахгүй.</p>';
- var dateInput=host.querySelector('#utTimeDate');if(dateInput)dateInput.addEventListener('change',function(){if(!this.value)return;utilDate=this.value;uRenderTime();});
+ host.querySelectorAll('[data-time-view]').forEach(function(btn){btn.addEventListener('click',function(){window.__dataEventTimeView=btn.dataset.timeView;uRenderTime();});});\n var dateInput=host.querySelector('#utTimeDate');if(dateInput)dateInput.addEventListener('change',function(){if(!this.value)return;utilDate=this.value;uRenderTime();});
  var eqSelect=host.querySelector('#utTimeEquipment');if(eqSelect)eqSelect.addEventListener('change',function(){utilEquipmentId=this.value;uRenderTime();});
 }
 function mountTimeUtilization(){var section=document.getElementById('timeUtilization');if(!section)return;uRenderTime();}
@@ -3592,6 +3617,24 @@ style.textContent+=
 '#timeUtilizationDashboard .ut-time-status>div i{display:block;height:100%;border-radius:20px}'+
 '@media(max-width:850px){#timeUtilizationDashboard .ut-time-grid{grid-template-columns:1fr}}'+
 '@media(max-width:600px){#timeUtilizationDashboard .ut-time-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#timeUtilizationDashboard .ut-time-focus-inner{align-items:flex-start;gap:14px;flex-direction:column}#timeUtilizationDashboard .ut-time-facts{width:100%}#timeUtilizationDashboard .ut-time-grid .ut-panel{padding:13px}}';
+
+style.textContent+=
+'#timeUtilizationDashboard .ut-view-switch{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}'+
+'#timeUtilizationDashboard .ut-view-switch button{border:1px solid #424b59;border-radius:9px;padding:9px 14px;background:#252b35;color:#dce3ec;font-weight:700;font-size:11px;cursor:pointer}'+
+'#timeUtilizationDashboard .ut-view-switch button.active{background:#4b3f6d;border-color:#8f78d5;color:#fff}'+
+'#timeUtilizationDashboard .ut-view-switch button[id]{margin-left:auto;background:#176b55;border-color:#258a6b}'+
+'#timeUtilizationDashboard .ut-fleet-panel{padding:17px;border:1px solid #3a414d;border-radius:15px;background:linear-gradient(145deg,#252a33,#1e222a)}'+
+'#timeUtilizationDashboard .ut-fleet-axis,#timeUtilizationDashboard .ut-fleet-row{display:grid;grid-template-columns:minmax(115px,180px) minmax(250px,1fr) 62px 58px;gap:10px;align-items:center}'+
+'#timeUtilizationDashboard .ut-fleet-axis{padding:10px 8px;color:#9ca8b7;font-size:9px;border-bottom:1px solid #414957}'+
+'#timeUtilizationDashboard .ut-fleet-axis>div{display:flex;justify-content:space-between}'+
+'#timeUtilizationDashboard .ut-fleet-row{padding:9px 8px;border-bottom:1px solid #343c48;cursor:pointer}'+
+'#timeUtilizationDashboard .ut-fleet-row:hover{background:#303846}'+
+'#timeUtilizationDashboard .ut-fleet-row>b{font-size:11px;color:#e8edf4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+'#timeUtilizationDashboard .ut-fleet-track{height:18px;position:relative;border-radius:5px;background:repeating-linear-gradient(90deg,#151a22 0,#151a22 calc(16.666% - 1px),#3a4350 calc(16.666% - 1px),#3a4350 16.666%);overflow:hidden}'+
+'#timeUtilizationDashboard .ut-fleet-track i{position:absolute;top:0;bottom:0;display:block;min-width:1px}'+
+'#timeUtilizationDashboard .ut-fleet-row strong{font-size:11px;color:#80dfb0;text-align:right}'+
+'#timeUtilizationDashboard .ut-fleet-row small{font-size:10px;color:#c4ccd7;text-align:right}'+
+'@media(max-width:650px){#timeUtilizationDashboard .ut-fleet-axis,#timeUtilizationDashboard .ut-fleet-row{grid-template-columns:82px minmax(140px,1fr) 46px}#timeUtilizationDashboard .ut-fleet-axis>span:last-child,#timeUtilizationDashboard .ut-fleet-row small{display:none}#timeUtilizationDashboard .ut-view-switch button[id]{margin-left:0}}';
 
 document.head.appendChild(style);
 window.mountEquipmentUtilization=mountEquipmentUtilization;
