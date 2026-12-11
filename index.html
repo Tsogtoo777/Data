@@ -3470,7 +3470,8 @@ function uRenderTime(){
  '<div class="ut-time-section-title"><b>24 цагийн төлөвийн зураглал</b><span>00:00 — 24:00</span></div><div class="ut-timeline">'+uTimeline(selected)+'</div><div class="ut-legend">'+legend+'<span><i style="background:'+UTIL_COLORS.unlogged+'"></i>Бүртгэлгүй</span></div></section>'+
  '<section class="ut-panel ut-time-breakdown"><div class="ut-panel-head"><div><span class="ut-kicker">STATUS DISTRIBUTION</span><h3>Төлөвийн задаргаа</h3><p>Бүртгэгдсэн 24 цагийн эзлэх хувь</p></div></div><div class="ut-time-status-list">'+(statusRows||'<div class="ut-empty">Сонгосон өдөр төлөвийн бүртгэл алга.</div>')+'</div></section></div>'+overlapNote+
  '<p class="ut-footnote">Timeline нь календарийн 24 цагийг харуулна. Ашиглалтын хувь = бүтээлтэй минут ÷ 1,260 минут × 100. Норматив хугацаа 3 цагийн суурьт багтсан. Бүртгэлгүй хугацааг сул зогсолт гэж автоматаар ангилахгүй.</p>';
- host.querySelectorAll('[data-time-view]').forEach(function(btn){btn.addEventListener('click',function(){window.__dataEventTimeView=btn.dataset.timeView;uRenderTime();});});\n var dateInput=host.querySelector('#utTimeDate');if(dateInput)dateInput.addEventListener('change',function(){if(!this.value)return;utilDate=this.value;uRenderTime();});
+ host.querySelectorAll('[data-time-view]').forEach(function(btn){btn.addEventListener('click',function(){window.__dataEventTimeView=btn.dataset.timeView;uRenderTime();});});
+ var dateInput=host.querySelector('#utTimeDate');if(dateInput)dateInput.addEventListener('change',function(){if(!this.value)return;utilDate=this.value;uRenderTime();});
  var eqSelect=host.querySelector('#utTimeEquipment');if(eqSelect)eqSelect.addEventListener('change',function(){utilEquipmentId=this.value;uRenderTime();});
 }
 function mountTimeUtilization(){var section=document.getElementById('timeUtilization');if(!section)return;uRenderTime();}
