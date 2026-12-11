@@ -1447,27 +1447,6 @@ function renderReportProductionHistory(){
   const prodRows=prod.sort((a,b)=>Number(a.hour_slot)-Number(b.hour_slot)).map(x=>{const eq=equipment.find(e=>String(e.id)===String(x.equipment_id)),dump=equipment.find(e=>String(e.id)===String(x.dump_equipment_id));const details=[x.production_type,x.block_code,x.level_name,x.material_type].filter(Boolean).map(esc).join(" · ");return '<tr><td>'+esc(String(x.hour_slot).padStart(2,"0")+":00")+'</td><td>'+esc(eq?.name||x.equipment_id)+'</td><td>'+esc(x.operator_name||"—")+'</td><td>'+esc(details||"—")+'</td><td style="text-align:right">'+esc(x.hole_count??"—")+'</td><td style="text-align:right">'+esc(x.amount??"—")+' '+esc(x.measure_type||"")+'</td><td>'+esc(dump?.name||"—")+'</td><td>'+esc(x.dump_operator_name||"—")+'</td></tr>';}).join("");
   host.innerHTML='<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>Бүтээлийн дэлгэрэнгүй</b><small>Нийт: '+prod.length+' мөр · Цооног: '+holes+' · Өрмийн метр: '+meters.toFixed(1)+' · Тоо/рейс: '+loads+'</small></div><div style="overflow:auto;margin-top:10px"><table style="width:100%;border-collapse:collapse;min-width:850px"><thead><tr><th>Цаг</th><th>Техник</th><th>Оператор</th><th>Ажлын төрөл / блок</th><th>Цооног</th><th>Бүтээл</th><th>Ачилтын техник</th><th>Ачилтын оператор</th></tr></thead><tbody>'+(prodRows||'<tr><td colspan="8">Сонгосон ээлжид бүтээлийн бүртгэл алга.</td></tr>')+'</tbody></table></div>';
 }
-function drillNewsScope(){
- const day=document.getElementById('drillNewsDate')?.value||localDateValue();
- const shift=document.getElementById('drillNewsShift')?.value||'өдөр';
- const equipmentId=document.getElementById('drillNewsEquipment')?.value||'all';
- const next=productionNextDate(day);
- const hours=Array.from({length:12},(_,i)=>(shift==='өдөр'?7:19)+i).map(h=>h%24);
- const rows=productionLogs.filter(function(x){
-  const item=equipment.find(e=>String(e.id)===String(x.equipment_id));
-  if(!item||!isDrill(item))return false;
-  if(equipmentId!=='all'&&String(x.equipment_id)!==equipmentId)return false;
-  const h=Number(x.hour_slot);if(!Number.isInteger(h)||h<0||h>23)return false;
-  const dateOK=shift==='өдөр'?(x.production_date===day&&h>=7&&h<19):((x.production_date===day&&h>=19)||(x.production_date===next&&h<7));
-  return dateOK;
- });
- const slotRows=hours.map(function(hour){
-  const date=shift==='шөнө'&&hour<7?next:day;
-  const list=rows.filter(x=>Number(x.hour_slot)===hour&&x.production_date===date);
-  return {hour:hour,rows:list,meters:list.reduce((n,x)=>n+(Number(x.amount)||0),0),holes:list.reduce((n,x)=>n+(Number(x.hole_count)||0),0)};
- });
- return {day:day,shift:shift,equipmentId:equipmentId,rows:rows,slots:slotRows};
-}
 function drillNewsChart(slots){
  const maxM=Math.max(1,...slots.map(x=>x.meters)),maxCM=Math.max(1,...slots.map((_,i)=>slots.slice(0,i+1).reduce((n,p)=>n+p.meters,0))),maxCH=Math.max(1,...slots.map((_,i)=>slots.slice(0,i+1).reduce((n,p)=>n+p.holes,0)));
  const W=1100,H=330,L=58,R=58,T=30,B=62,PW=W-L-R,PH=H-T-B;
