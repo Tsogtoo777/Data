@@ -433,7 +433,6 @@ nav{top:100px!important}
 <button data-page="equipmentUtilization">Техник ашиглалт</button>
 <button data-page="timeUtilization">Цаг ашиглалт</button>
 <button data-page="drillReport">Өрмийн мэдээ</button>
-<button data-page="drillReport">Өрмийн мэдээ</button>
 <button id="logoutButton" type="button" style="display:none">Гарах</button>
 </nav>
 <div id="quickToolbarQ6" style="display:none;gap:10px;align-items:end;flex-wrap:wrap;padding:12px 18px">
@@ -705,6 +704,8 @@ async function loadData() {
     render();
     renderProduction();
     renderReport();
+    if(document.getElementById("equipmentUtilization")?.style.display==="block") window.mountEquipmentUtilization?.();
+    if(document.getElementById("timeUtilization")?.style.display==="block") window.mountTimeUtilization?.();
   } catch (error) {
     if(await restoreOfflineSnapshot()){
       toast('Offline: хамгийн сүүлд хадгалсан техник, төлөвийг харуулж байна.');
@@ -3645,8 +3646,14 @@ style.textContent+=
 '@media(max-width:650px){#timeUtilizationDashboard .ut-fleet-axis,#timeUtilizationDashboard .ut-fleet-row{grid-template-columns:82px minmax(140px,1fr) 46px}#timeUtilizationDashboard .ut-fleet-axis>span:last-child,#timeUtilizationDashboard .ut-fleet-row small{display:none}#timeUtilizationDashboard .ut-view-switch button[id]{margin-left:0}}';
 
 document.head.appendChild(style);
-window.mountEquipmentUtilization=mountEquipmentUtilization;
- window.mountTimeUtilization=mountTimeUtilization;
+window.mountEquipmentUtilization=function(){
+ var host=document.getElementById('equipmentUtilizationDashboard');
+ try{uRender();}catch(error){console.error('Equipment utilization render failed:',error);if(host)host.innerHTML='<div class="ut-empty ut-error">Техник ашиглалтын самбар ачаалахад алдаа гарлаа: '+uEsc(error&&error.message||error)+'</div>';}
+};
+window.mountTimeUtilization=function(){
+ var host=document.getElementById('timeUtilizationDashboard');
+ try{uRenderTime();}catch(error){console.error('Time utilization render failed:',error);if(host)host.innerHTML='<div class="ut-empty ut-error">Цаг ашиглалтын самбар ачаалахад алдаа гарлаа: '+uEsc(error&&error.message||error)+'</div>';}
+};
  style.textContent+=style.textContent.replaceAll('#equipmentUtilizationDashboard','#timeUtilizationDashboard');
 })();
 </script>
