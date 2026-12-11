@@ -3399,17 +3399,18 @@ function uRender(){
  var totalProd=rows.reduce(function(n,r){return n+r.productive;},0);
  var avgUtil=withData.length?withData.reduce(function(n,r){return n+r.utilization;},0)/withData.length:0;
  var avgCoverage=withData.length?withData.reduce(function(n,r){return n+r.coverage;},0)/withData.length:0;
- var barRows=rows.map(function(r){
+ var barRows=rows.map(function(r,index){
   var name=uEsc(r.equipment.name||('Техник '+r.equipment.id));
-  return '<div class="ut-bar-row"><div class="ut-bar-name" title="'+name+'">'+name+'</div><div class="ut-bar-track"><i style="width:'+Math.max(0,Math.min(100,r.utilization))+'%"></i></div><div class="ut-bar-value">'+uFmt(r.utilization,1)+'%</div><div class="ut-bar-hours">'+uFmt(r.productive/60,1)+' ц</div></div>';
+  var pct=Math.max(0,Math.min(100,r.utilization));
+  return '<div class="ut-bar-row"><span class="ut-rank">'+String(index+1).padStart(2,'0')+'</span><div class="ut-bar-name" title="'+name+'">'+name+'</div><div class="ut-bar-main"><div class="ut-bar-track"><i style="width:'+pct.toFixed(2)+'%"></i></div><div class="ut-bar-scale"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div></div><strong class="ut-bar-value">'+uFmt(r.utilization,1)+'%</strong><span class="ut-bar-hours">'+uFmt(r.productive/60,1)+' <small>цаг</small></span></div>';
  }).join('');
  host.innerHTML=
  '<div class="ut-heading"><div><span class="ut-kicker">OPERATIONS ANALYTICS</span><h2>Техник ашиглалт</h2><p>Сонгосон өдрийн бүтээлтэй төлөвт байсан хугацааны харьцуулалт</p></div><div class="ut-date"><label for="utDate">Тайлангийн огноо</label><input id="utDate" type="date" value="'+uEsc(utilDate)+'"></div></div>'+
  '<div class="ut-kpis"><article><span>Дундаж бүтээлтэй ашиглалт</span><strong>'+uFmt(avgUtil,1)+'<small>%</small></strong><em>'+withData.length+' техник · бүртгэлтэй</em></article><article><span>Нийт бүтээлтэй цаг</span><strong>'+uFmt(totalProd/60,1)+'<small>цаг</small></strong><em>Бүх техникийн нийлбэр</em></article><article><span>Цэвэр цагийн бүртгэлийн хамралт</span><strong>'+uFmt(avgCoverage,1)+'<small>%</small></strong><em>Дундаж 24 цагийн хамралт</em></article><article><span>Бүртгэлтэй техник</span><strong>'+withData.length+'<small>/ '+rows.length+'</small></strong><em>Сонгосон өдөр</em></article></div>'+
  '<div class="ut-panel"><div class="ut-panel-head"><div><span class="ut-kicker">PRODUCTIVE UTILIZATION</span><h3>Техник тус бүрийн бүтээлтэй ашиглалт</h3><p>Бүтээлтэй цаг ÷ норматив хассан 21 цаг</p></div><span class="ut-pill">Өдөр · 21 цагийн цэвэр суурь</span></div>'+
- '<div class="ut-chart-legend"><span><i></i>Бүтээлтэй цаг</span><span class="ut-muted">Хувь · цаг</span></div>'+
+ '<div class="ut-chart-legend"><span><i></i>Бүтээлтэй ашиглалт</span><span class="ut-muted">0–100% · 21 цагийн цэвэр суурь</span></div>'+
  '<div class="ut-bars">'+(rows.length?barRows:'<div class="ut-empty">Энэ өдөр бүртгэл олдсонгүй.</div>')+'</div></div>'+
- '<p class="ut-footnote">Ашиглалтын хувь = бүтээлтэй минут ÷ 1,260 минут. 24 цаг тутамд хоёр ээлжийн 90+90 минутын нормативыг хассан. Бүртгэлгүй хугацааг бүтээлтэй эсвэл сул зогсолт гэж тооцоогүй.</p>';
+ '<p class="ut-footnote"><b>Тооцоолол:</b> бүтээлтэй минут ÷ 1,260 минут × 100. Нэг өдөрт 24 цагаас ээлж солилцоо, цай/амралтын нийт 3 цагийг хасаж 21 цагийн цэвэр суурь хэрэглэнэ. Бүртгэлгүй хугацааг сул зогсолт гэж тооцохгүй.</p>';
  var dateInput=host.querySelector('#utDate');if(dateInput)dateInput.addEventListener('change',function(){if(!this.value)return;utilDate=this.value;uRender();});
 }
 function uRenderTime(){
@@ -3495,6 +3496,29 @@ style.textContent=
 '#equipmentUtilizationDashboard .ut-empty{padding:18px;border:1px dashed #4b5361;border-radius:10px;color:#aeb7c4;text-align:center}'+
 '@media(max-width:760px){#equipmentUtilizationDashboard .ut-heading{align-items:stretch;flex-direction:column}#equipmentUtilizationDashboard .ut-date{max-width:240px}#equipmentUtilizationDashboard .ut-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#equipmentUtilizationDashboard .ut-selected-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}'+
 '@media(max-width:520px){#equipmentUtilizationDashboard .ut-panel{padding:13px}#equipmentUtilizationDashboard .ut-bar-row{grid-template-columns:minmax(90px,120px) minmax(35px,1fr) 42px 35px;gap:6px}#equipmentUtilizationDashboard .ut-bar-name{font-size:10px}#equipmentUtilizationDashboard .ut-status-list{grid-template-columns:1fr}#equipmentUtilizationDashboard .ut-time-head{align-items:stretch;flex-direction:column}#equipmentUtilizationDashboard .ut-equipment-select{max-width:100%}}';
+
+// Modern chart refinements — shared by both analytics pages
+style.textContent+=
+'#equipmentUtilizationDashboard .ut-bar-row,#timeUtilizationDashboard .ut-bar-row{display:grid;grid-template-columns:30px minmax(105px,170px) minmax(100px,1fr) 58px 58px;align-items:center;gap:11px;padding:9px 10px;border:1px solid #343b47;border-radius:11px;background:linear-gradient(110deg,#252b35,#1d222b);transition:border-color .18s,transform .18s}'+
+'#equipmentUtilizationDashboard .ut-bar-row:hover,#timeUtilizationDashboard .ut-bar-row:hover{border-color:#657386;transform:translateY(-1px)}'+
+'#equipmentUtilizationDashboard .ut-rank,#timeUtilizationDashboard .ut-rank{color:#788596;font-size:10px;font-weight:800;font-variant-numeric:tabular-nums}'+
+'#equipmentUtilizationDashboard .ut-bar-name,#timeUtilizationDashboard .ut-bar-name{font-size:12px;font-weight:750;color:#f0f3f8}'+
+'#equipmentUtilizationDashboard .ut-bar-main,#timeUtilizationDashboard .ut-bar-main{min-width:0;display:grid;gap:6px}'+
+'#equipmentUtilizationDashboard .ut-bar-track,#timeUtilizationDashboard .ut-bar-track{height:13px;background:repeating-linear-gradient(90deg,#111720 0,#111720 calc(25% - 1px),#394250 calc(25% - 1px),#394250 25%);border:1px solid #414b59;border-radius:99px}'+
+'#equipmentUtilizationDashboard .ut-bar-track i,#timeUtilizationDashboard .ut-bar-track i{background:linear-gradient(90deg,#20a879,#61d6a0);box-shadow:0 0 14px #38c88b35}'+
+'#equipmentUtilizationDashboard .ut-bar-scale,#timeUtilizationDashboard .ut-bar-scale{display:flex;justify-content:space-between;color:#7f8b9b;font-size:9px;font-variant-numeric:tabular-nums}'+
+'#equipmentUtilizationDashboard .ut-bar-value,#timeUtilizationDashboard .ut-bar-value{color:#83e2b1;font-size:13px;font-weight:850}'+
+'#equipmentUtilizationDashboard .ut-bar-hours,#timeUtilizationDashboard .ut-bar-hours{color:#d2dae4;font-size:12px;font-weight:750}'+
+'#equipmentUtilizationDashboard .ut-bar-hours small,#timeUtilizationDashboard .ut-bar-hours small{color:#8995a4;font-size:9px;font-weight:500}'+
+'#equipmentUtilizationDashboard .ut-bars,#timeUtilizationDashboard .ut-bars{gap:7px}'+
+'#equipmentUtilizationDashboard .ut-selected-summary div:first-child b,#timeUtilizationDashboard .ut-selected-summary div:first-child b{color:#f4ad75}'+
+'#equipmentUtilizationDashboard .ut-timeline svg,#timeUtilizationDashboard .ut-timeline svg{max-height:105px}'+
+'#equipmentUtilizationDashboard .ut-status-row,#timeUtilizationDashboard .ut-status-row{grid-template-columns:9px minmax(0,1fr) auto 48px;padding:10px 12px}'+
+'#equipmentUtilizationDashboard .ut-status-row b,#timeUtilizationDashboard .ut-status-row b{font-size:12px}'+
+'#equipmentUtilizationDashboard .ut-status-row small,#timeUtilizationDashboard .ut-status-row small{font-size:10px}'+
+'@media(max-width:680px){#equipmentUtilizationDashboard .ut-bar-row,#timeUtilizationDashboard .ut-bar-row{grid-template-columns:22px minmax(0,1fr) 48px 44px;gap:7px;padding:8px}#equipmentUtilizationDashboard .ut-bar-main,#timeUtilizationDashboard .ut-bar-main{grid-column:2/5;grid-row:2}#equipmentUtilizationDashboard .ut-bar-name,#timeUtilizationDashboard .ut-bar-name{grid-column:2/4}#equipmentUtilizationDashboard .ut-bar-value,#timeUtilizationDashboard .ut-bar-value{grid-column:4;grid-row:1;text-align:right}#equipmentUtilizationDashboard .ut-bar-hours,#timeUtilizationDashboard .ut-bar-hours{display:none}}';
+style.textContent+=style.textContent.replaceAll('#equipmentUtilizationDashboard','#timeUtilizationDashboard');
+
 document.head.appendChild(style);
 window.mountEquipmentUtilization=mountEquipmentUtilization;
  window.mountTimeUtilization=mountTimeUtilization;
