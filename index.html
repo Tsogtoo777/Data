@@ -433,6 +433,7 @@ nav{top:100px!important}
 <button data-page="equipmentUtilization">Техник ашиглалт</button>
 <button data-page="timeUtilization">Цаг ашиглалт</button>
 <button data-page="drillReport">Өрмийн мэдээ</button>
+<button data-page="drillReport">Өрмийн мэдээ</button>
 <button id="logoutButton" type="button" style="display:none">Гарах</button>
 </nav>
 <div id="quickToolbarQ6" style="display:none;gap:10px;align-items:end;flex-wrap:wrap;padding:12px 18px">
@@ -451,6 +452,7 @@ nav{top:100px!important}
 <section id="report" style="display:none"></section>
 <section id="equipmentUtilization" style="display:none"><div id="equipmentUtilizationDashboard"></div></section>
 <section id="timeUtilization" style="display:none"><div id="timeUtilizationDashboard"></div></section>
+<section id="drillReport" style="display:none"></section>
 <section id="drillReport" style="display:none"></section>
 </main>
 <div id="msg"></div>
@@ -970,6 +972,7 @@ function showPage(page) {
   if (page === "report") renderReport();
   if (page === "equipmentUtilization" && typeof mountEquipmentUtilization === "function") mountEquipmentUtilization();
   if (page === "timeUtilization" && typeof mountTimeUtilization === "function") mountTimeUtilization();
+  if (page === "drillReport") renderDrillReport();
   if (page === "drillReport") renderDrillReport();
 }
 
@@ -3533,6 +3536,39 @@ window.renderDrillReport=function(){
 })();
 </script>
 
+<script>
+(function(){
+const n=v=>Number.isFinite(Number(v))?Number(v):0,add=(d,k)=>{let x=new Date(d+'T12:00:00');x.setDate(x.getDate()+k);return x.toISOString().slice(0,10)};
+window.renderDrillReport=function(){
+ const host=document.getElementById('drillReport'),day=host.querySelector('#drDate')?.value||new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Ulaanbaatar'}),shift=host.querySelector('#drShift')?.value||'day';
+ const rigs=(equipment||[]).filter(isDrill);if(!rigs.length){host.innerHTML='<div class="card">Өрмийн техник бүртгэлээс олдсонгүй.</div>';return}
+ const rig=rigs.find(x=>String(x.id)===(host.querySelector('#drRig')?.value||String(rigs[0].id)))||rigs[0],hours=Array.from({length:12},(_,i)=>((shift==='day'?7:19)+i)%24);
+ const records=(productionLogs||[]).filter(x=>String(x.equipment_id)===String(rig.id)&&hours.includes(+x.hour_slot)&&String(x.production_date)===((shift==='night'&&+x.hour_slot<7)?add(day,1):day));
+ const p=hours.map(h=>{let a=records.filter(x=>+x.hour_slot===h);return {h,m:a.reduce((v,x)=>v+n(x.amount),0),c:a.reduce((v,x)=>v+n(x.hole_count),0)}});
+ let cm=0,cc=0;p.forEach(x=>{cm+=x.m;cc+=x.c;x.cm=cm;x.cc=cc});
+ const mx=Math.max(10,...p.map(x=>x.cm))*1.12,mh=Math.max(10,...p.map(x=>x.cc))*1.12,W=1200,H=400,L=65,R=65,T=25,B=50,PW=W-L-R,PH=H-T-B,X=i=>L+(i+.5)*PW/12,Y=v=>T+PH-v/mx*PH,Z=v=>T+PH-v/mh*PH;
+ const grid=Array.from({length:5},(_,i)=>{let y=T+i*PH/4;return '<line x1="'+L+'" y1="'+y+'" x2="'+(W-R)+'" y2="'+y+'" stroke="#d7dce2"/><text x="'+(L-9)+'" y="'+(y+4)+'" text-anchor="end" fill="#26364d">'+(mx*(4-i)/4).toFixed(0)+'</text><text x="'+(W-R+9)+'" y="'+(y+4)+'" fill="#26364d">'+(mh*(4-i)/4).toFixed(0)+'</text>'}).join('');
+ const bars=p.map((x,i)=>{let y=Y(x.m),w=PW/12*.46;return '<rect x="'+(X(i)-w/2)+'" y="'+y+'" width="'+w+'" height="'+(T+PH-y)+'" fill="#f28c28"/>'}).join('');
+ const path=(key,scale,color,dash)=>'<path d="'+p.map((x,i)=>(i?'L':'M')+X(i)+' '+scale(x[key])).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="3" '+(dash?'stroke-dasharray="7 5"':'')+'/>';
+ const dots=p.map((x,i)=>'<circle cx="'+X(i)+'" cy="'+Y(x.cm)+'" r="4" fill="#df2028"/><text x="'+X(i)+'" y="'+(Y(x.cm)-9)+'" text-anchor="middle" font-size="11" fill="#182235">'+x.cm.toFixed(0)+'</text>').join('');
+ const labels=p.map((x,i)=>'<text x="'+X(i)+'" y="'+(H-18)+'" text-anchor="middle" font-size="12" fill="#182235">'+String(x.h).padStart(2,'0')+':00</text>').join('');
+ const svg='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;min-width:900px;background:white">'+grid+bars+path('cm',Y,'#df2028',false)+dots+path('cc',Z,'#79a65a',true)+labels+'</svg>';
+ const th=p.map(x=>'<th>'+String(x.h).padStart(2,'0')+':00–'+String((x.h+1)%24).padStart(2,'0')+':00</th>').join(''),row=(label,key)=>'<tr><th>'+label+'</th>'+p.map(x=>'<td>'+x[key].toFixed(1)+'</td>').join('')+'</tr>';
+ const detail=records.slice().sort((a,b)=>+a.hour_slot- +b.hour_slot).map(x=>'<tr><td>'+String(x.hour_slot).padStart(2,'0')+':00</td><td>'+esc(x.block_code||'—')+'</td><td>'+esc(x.production_type||'—')+'</td><td>'+esc(x.operator_name||'—')+'</td><td>'+n(x.hole_count)+'</td><td>'+n(x.amount).toFixed(1)+'</td><td>'+esc(x.comment||'—')+'</td></tr>').join('');
+ const opts=rigs.map(x=>'<option value="'+esc(x.id)+'"'+(String(x.id)===String(rig.id)?' selected':'')+'>'+esc(x.name)+'</option>').join('');
+ host.innerHTML='<style>#drillReport{color:#eee}.drSheet{background:white;color:#182235;padding:18px;border:1px solid #bbc7d4;margin:10px 0}.drHead{display:grid;grid-template-columns:230px 1fr;gap:16px;align-items:center;border-bottom:2px solid #203c70;padding-bottom:12px}.drBrand{font-size:20px;font-weight:900;color:#263e75}.drMachine{text-align:center;color:#173765;font-size:20px;font-weight:900;margin-top:20px}.drTitle{text-align:center;color:#18345f;font-weight:900;font-size:17px}.drControls{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.drControls label{display:grid;gap:5px;min-width:160px}.drKpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}.drKpis div{background:#f2f5f9;border:1px solid #cbd4df;padding:10px}.drKpis small{display:block;color:#526174}.drKpis b{font-size:22px;color:#18345f}.drLegend{display:flex;gap:18px;flex-wrap:wrap;color:#26364d;font-size:12px;margin:8px 0}.drLegend i{display:inline-block;width:20px;height:4px;margin-right:5px}.drChart,.drTable{overflow:auto}.drTable table,.drDetail table{border-collapse:collapse;width:100%;min-width:1050px;color:#182235;font-size:11px}.drTable th,.drTable td,.drDetail th,.drDetail td{border:1px solid #cbd2dc;padding:6px;text-align:center;white-space:nowrap}.drTable th,.drDetail th{background:#e9eef5}.drTable tbody th{text-align:left}.drDetail{margin-top:18px}.drDetail table{min-width:800px;font-size:12px}.drDetail td{text-align:left}@media(max-width:700px){.drHead{grid-template-columns:1fr}.drBrand{text-align:center}.drKpis{grid-template-columns:1fr}}@media print{body *{visibility:hidden!important}#drillReport,#drillReport *{visibility:visible!important}#drillReport{position:absolute;left:0;top:0;width:100%;background:white!important}.drControls{display:none!important}.drSheet{border:0;padding:0}.drChart,.drTable{overflow:visible}.drTable table{min-width:0;font-size:8px}}</style>'+
+ '<div class="drControls"><label>Огноо<input id="drDate" type="date" value="'+esc(day)+'"></label><label>Ээлж<select id="drShift"><option value="day"'+(shift==='day'?' selected':'')+'>Өдрийн ээлж · 07:00–19:00</option><option value="night"'+(shift==='night'?' selected':'')+'>Шөнийн ээлж · 19:00–07:00</option></select></label><label>Өрмийн техник<select id="drRig">'+opts+'</select></label><button id="drPrint">PDF / Хэвлэх</button><button class="primary" id="drExcel">Excel татах</button></div>'+
+ '<div class="drSheet"><div class="drHead"><div><div class="drBrand">ЭРДЭНЭС ЦАГААН СУВАРГА</div><div class="drMachine">'+esc(rig.name)+'<br>'+(shift==='day'?'Day shift':'Night shift')+'</div></div><div class="drTitle">ЭЦС УУРХАЙН ГҮЙЦЭТГЭЛИЙН МЭДЭЭ - '+esc(rig.name)+' ЦАХИЛГААН ӨРМИЙН ЦАГИЙН МЭДЭЭ ('+(shift==='day'?'ӨДРИЙН':'ШӨНИЙН')+' ЭЭЛЖ)<div style="font-size:12px;margin-top:8px">'+esc(day)+'</div></div></div>'+
+ '<div class="drKpis"><div><small>Өрөмдсөн нийт метр</small><b>'+cm.toFixed(1)+' м</b></div><div><small>Өрөмдсөн нийт цооног</small><b>'+cc+' ш</b></div><div><small>Бүртгэлийн мөр</small><b>'+records.length+'</b></div></div>'+
+ '<div class="drLegend"><span><i style="background:#f28c28"></i>Цаг тутмын метр</span><span><i style="background:#df2028"></i>Хуримтлагдсан метр</span><span><i style="background:#79a65a"></i>Хуримтлагдсан цооног</span></div><div class="drChart">'+svg+'</div>'+
+ '<div class="drTable"><table><thead><tr><th>Үзүүлэлт</th>'+th+'</tr></thead><tbody>'+row('Цаг тутмын өрөмдсөн метр','m')+row('Цаг тутмын цооног','c')+row('Хуримтлагдсан метр','cm')+row('Хуримтлагдсан цооног','cc')+'</tbody></table></div>'+
+ '<div class="drDetail"><h3 style="color:#18345f">Бүртгэлийн дэлгэрэнгүй</h3><div style="overflow:auto"><table><thead><tr><th>Цаг</th><th>Блок</th><th>Цооногийн төрөл</th><th>Өрмийн мастер</th><th>Цооног</th><th>Метр</th><th>Тайлбар</th></tr></thead><tbody>'+(detail||'<tr><td colspan="7">Сонгосон ээлжид бүртгэл алга.</td></tr>')+'</tbody></table></div></div></div>';
+ ['drDate','drShift','drRig'].forEach(id=>host.querySelector('#'+id).addEventListener('change',renderDrillReport));
+ host.querySelector('#drPrint').onclick=()=>window.print();
+ host.querySelector('#drExcel').onclick=()=>{if(!window.XLSX)return toast('Excel сан ачаалагдаагүй байна.');const wb=XLSX.utils.book_new(),a=[['Цаг','Цаг тутмын метр','Цаг тутмын цооног','Хуримтлагдсан метр','Хуримтлагдсан цооног'],...p.map(x=>[x.h+':00',x.m,x.c,x.cm,x.cc])];XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),'Өрмийн цагийн мэдээ');XLSX.writeFile(wb,'Drill-'+day+'-'+shift+'.xlsx')};
+};
+})();
+</script>
 </body></html>');w.document.close();});
   return;
  }
