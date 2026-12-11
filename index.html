@@ -369,6 +369,41 @@ body #eq .current .status-chip{background:transparent!important;color:var(--ui-t
 <link rel="stylesheet" href="/ui-polish-v5.css?v=20261210-v6">
 <style id="hideUnusedD3">#erdNavButton,#erpDailySeparate{display:none!important}</style>
 <style id="removeUnusedPanelsD4">#weekly24Export{display:none!important}</style>
+
+<style id="drill-news-dashboard-style">
+#drillNews{color:#eee;padding:14px 0 28px}
+#drillNews .dn-head{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:4px 0 16px}
+#drillNews .dn-kicker{font-size:10px;letter-spacing:1.5px;color:#aa91ff;font-weight:900}
+#drillNews h2{font-size:27px;margin:5px 0}
+#drillNews p{color:#aeb0c0;margin:4px 0;font-size:12px}
+#drillNews .dn-actions{display:flex;gap:8px}
+#drillNews button{padding:9px 13px;border:1px solid #514b65;border-radius:8px;background:#292638;color:#eee;cursor:pointer}
+#drillNews .dn-filters{display:flex;gap:12px;align-items:end;flex-wrap:wrap;background:#1c1b28;border:1px solid #353345;border-radius:12px;padding:13px;margin-bottom:12px}
+#drillNews label{display:grid;gap:5px;font-size:12px;color:#c3c1d0;min-width:170px}
+#drillNews input,#drillNews select{background:#171522;color:#fff;border:1px solid #514b65;border-radius:7px;padding:9px;min-height:37px}
+#drillNews .dn-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+#drillNews .dn-kpis article,#drillNews .dn-panel{background:#20242d;border:1px solid #3a3d49;border-radius:12px;padding:15px;min-width:0}
+#drillNews .dn-kpis small{color:#aeb1bf;font-size:12px}
+#drillNews .dn-kpis strong{display:block;font-size:27px;color:#f2a15b;margin-top:7px}
+#drillNews .dn-kpis em{font-style:normal;font-size:12px;color:#c1c3ce}
+#drillNews .dn-panel{margin:12px 0}
+#drillNews .dn-panel-title{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+#drillNews .dn-panel-title small{color:#aeb1bf}
+#drillNews .dn-chart-wrap{width:100%;overflow-x:auto;margin-top:12px}
+#drillNews .dn-chart-wrap svg{display:block;width:100%;min-width:720px;height:auto}
+#drillNews .dn-legend{display:flex;gap:18px;flex-wrap:wrap;color:#bfc1cc;font-size:11px;margin-top:8px}
+#drillNews .dn-legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+#drillNews .dn-breakdowns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#drillNews table{width:100%;border-collapse:collapse;margin-top:9px;font-size:12px}
+#drillNews th,#drillNews td{padding:9px 8px;border-bottom:1px solid #3a3d49;text-align:left;white-space:nowrap}
+#drillNews th{color:#b7b2c9;font-weight:700}
+#drillNews .num{text-align:right}
+#drillNews .dn-table-wrap{overflow:auto}
+#drillNews .dn-empty{text-align:center;color:#aeb1bf;padding:22px}
+#drillNews .dn-footnote{font-size:11px;color:#9295a4;margin-top:10px}
+@media(max-width:850px){#drillNews .dn-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#drillNews .dn-breakdowns{grid-template-columns:1fr}}
+@media print{body *{visibility:hidden!important}#drillNews,#drillNews *{visibility:visible!important}#drillNews{position:absolute;left:0;top:0;width:100%;color:#222!important}#drillNews .dn-panel,#drillNews .dn-kpis article{background:#fff!important;color:#222!important;border-color:#bbb!important}#drillNews .dn-kpis strong{color:#222!important}}
+</style>
 </head>
 <style id="authGatePremiumD1">
 #authGate{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto;color:#eef2f7;background:radial-gradient(ellipse at 16% 18%,rgba(255,132,46,.17),transparent 34%),radial-gradient(ellipse at 88% 82%,rgba(91,111,148,.16),transparent 36%),linear-gradient(135deg,#10141b 0%,#090c11 52%,#11151d 100%)}
@@ -432,6 +467,7 @@ nav{top:100px!important}
 <button data-page="report">Тайлан</button>
 <button data-page="equipmentUtilization">Техник ашиглалт</button>
 <button data-page="timeUtilization">Цаг ашиглалт</button>
+<button data-page="drillNews">Өрмийн мэдээ</button>
 <button id="logoutButton" type="button" style="display:none">Гарах</button>
 </nav>
 <div id="quickToolbarQ6" style="display:none;gap:10px;align-items:end;flex-wrap:wrap;padding:12px 18px">
@@ -450,6 +486,7 @@ nav{top:100px!important}
 <section id="report" style="display:none"></section>
 <section id="equipmentUtilization" style="display:none"><div id="equipmentUtilizationDashboard"></div></section>
 <section id="timeUtilization" style="display:none"><div id="timeUtilizationDashboard"></div></section>
+<section id="drillNews" style="display:none"></section>
 </main>
 <div id="msg"></div>
 <div id="statusModal" class="modal-backdrop">
@@ -957,7 +994,7 @@ async function meterExcelQ6(){
 
 function showPage(page) {
   if (isReadOnlyViewer() && ['eq','production','handover','shiftReview'].includes(page)) page='dash';
-  ["dash","eq","hour","production","report","allTimeline","shiftReview","handover","equipmentUtilization","timeUtilization"].forEach(function(id) {
+  ["dash","eq","hour","production","report","allTimeline","shiftReview","handover","equipmentUtilization","timeUtilization","drillNews"].forEach(function(id) {
     document.getElementById(id).style.display = id === page ? "block" : "none";
   });
   document.querySelectorAll("nav button").forEach(function(button) {
@@ -968,6 +1005,7 @@ function showPage(page) {
   if (page === "report") renderReport();
   if (page === "equipmentUtilization" && typeof mountEquipmentUtilization === "function") mountEquipmentUtilization();
   if (page === "timeUtilization" && typeof mountTimeUtilization === "function") mountTimeUtilization();
+  if (page === "drillNews") renderDrillNews();
 }
 
 let activeEquipmentGroup = "excavator";
@@ -1409,6 +1447,85 @@ function renderReportProductionHistory(){
   const prodRows=prod.sort((a,b)=>Number(a.hour_slot)-Number(b.hour_slot)).map(x=>{const eq=equipment.find(e=>String(e.id)===String(x.equipment_id)),dump=equipment.find(e=>String(e.id)===String(x.dump_equipment_id));const details=[x.production_type,x.block_code,x.level_name,x.material_type].filter(Boolean).map(esc).join(" · ");return '<tr><td>'+esc(String(x.hour_slot).padStart(2,"0")+":00")+'</td><td>'+esc(eq?.name||x.equipment_id)+'</td><td>'+esc(x.operator_name||"—")+'</td><td>'+esc(details||"—")+'</td><td style="text-align:right">'+esc(x.hole_count??"—")+'</td><td style="text-align:right">'+esc(x.amount??"—")+' '+esc(x.measure_type||"")+'</td><td>'+esc(dump?.name||"—")+'</td><td>'+esc(x.dump_operator_name||"—")+'</td></tr>';}).join("");
   host.innerHTML='<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>Бүтээлийн дэлгэрэнгүй</b><small>Нийт: '+prod.length+' мөр · Цооног: '+holes+' · Өрмийн метр: '+meters.toFixed(1)+' · Тоо/рейс: '+loads+'</small></div><div style="overflow:auto;margin-top:10px"><table style="width:100%;border-collapse:collapse;min-width:850px"><thead><tr><th>Цаг</th><th>Техник</th><th>Оператор</th><th>Ажлын төрөл / блок</th><th>Цооног</th><th>Бүтээл</th><th>Ачилтын техник</th><th>Ачилтын оператор</th></tr></thead><tbody>'+(prodRows||'<tr><td colspan="8">Сонгосон ээлжид бүтээлийн бүртгэл алга.</td></tr>')+'</tbody></table></div>';
 }
+function drillNewsScope(){
+ const day=document.getElementById('drillNewsDate')?.value||localDateValue();
+ const shift=document.getElementById('drillNewsShift')?.value||'өдөр';
+ const equipmentId=document.getElementById('drillNewsEquipment')?.value||'all';
+ const next=productionNextDate(day);
+ const hours=Array.from({length:12},(_,i)=>(shift==='өдөр'?7:19)+i).map(h=>h%24);
+ const rows=productionLogs.filter(function(x){
+  const item=equipment.find(e=>String(e.id)===String(x.equipment_id));
+  if(!item||!isDrill(item))return false;
+  if(equipmentId!=='all'&&String(x.equipment_id)!==equipmentId)return false;
+  const h=Number(x.hour_slot);if(!Number.isInteger(h)||h<0||h>23)return false;
+  const dateOK=shift==='өдөр'?(x.production_date===day&&h>=7&&h<19):((x.production_date===day&&h>=19)||(x.production_date===next&&h<7));
+  return dateOK;
+ });
+ const slotRows=hours.map(function(hour){
+  const date=shift==='шөнө'&&hour<7?next:day;
+  const list=rows.filter(x=>Number(x.hour_slot)===hour&&x.production_date===date);
+  return {hour:hour,rows:list,meters:list.reduce((n,x)=>n+(Number(x.amount)||0),0),holes:list.reduce((n,x)=>n+(Number(x.hole_count)||0),0)};
+ });
+ return {day:day,shift:shift,equipmentId:equipmentId,rows:rows,slots:slotRows};
+}
+function drillNewsChart(slots){
+ const maxM=Math.max(1,...slots.map(x=>x.meters)),maxCM=Math.max(1,...slots.map((_,i)=>slots.slice(0,i+1).reduce((n,p)=>n+p.meters,0))),maxCH=Math.max(1,...slots.map((_,i)=>slots.slice(0,i+1).reduce((n,p)=>n+p.holes,0)));
+ const W=1100,H=330,L=58,R=58,T=30,B=62,PW=W-L-R,PH=H-T-B;
+ const x=i=>L+(i+.5)*PW/slots.length,y=v=>T+PH*(1-v);
+ const cumM=[],cumH=[];let m=0,h=0;
+ slots.forEach(s=>{m+=s.meters;h+=s.holes;cumM.push(m);cumH.push(h);});
+ const grid=[0,.25,.5,.75,1].map(t=>'<line x1="'+L+'" y1="'+y(t)+'" x2="'+(W-R)+'" y2="'+y(t)+'" stroke="#3b3d48" stroke-width="1"/><text x="'+(L-10)+'" y="'+(y(t)+4)+'" text-anchor="end" fill="#aeb1bf" font-size="11">'+(maxM*t).toFixed(0)+'</text><text x="'+(W-R+10)+'" y="'+(y(t)+4)+'" fill="#aeb1bf" font-size="11">'+(maxCH*t).toFixed(0)+'</text>').join('');
+ const bars=slots.map((s,i)=>{const bh=PH*s.meters/maxM,bw=PW/slots.length*.48;return '<rect x="'+(x(i)-bw/2)+'" y="'+(T+PH-bh)+'" width="'+bw+'" height="'+bh+'" rx="4" fill="#f29b4b"><title>'+String(s.hour).padStart(2,'0')+':00 · '+s.meters.toFixed(1)+' м</title></rect><text x="'+x(i)+'" y="'+(H-35)+'" text-anchor="middle" fill="#d7d8df" font-size="12">'+String(s.hour).padStart(2,'0')+':00</text>';}).join('');
+ const meterLine=cumM.map((v,i)=>x(i)+','+y(v/maxCM)).join(' '),holeLine=cumH.map((v,i)=>x(i)+','+y(v/maxCH)).join(' ');
+ const dots=(values,color,max)=>values.map((v,i)=>'<circle cx="'+x(i)+'" cy="'+y(v/max)+'" r="3.5" fill="'+color+'"><title>'+String(slots[i].hour).padStart(2,'0')+':00 · хуримтлал '+v.toFixed(1)+'</title></circle>').join('');
+ return '<div class="dn-chart-wrap"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Өрмийн цагийн бүтээл ба хуримтлагдсан үзүүлэлт">'+grid+bars+'<polyline points="'+meterLine+'" fill="none" stroke="#ef5d5d" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>'+dots(cumM,'#ef5d5d',maxCM)+'<polyline points="'+holeLine+'" fill="none" stroke="#42c58a" stroke-width="3" stroke-dasharray="8 6" stroke-linejoin="round" stroke-linecap="round"/>'+dots(cumH,'#42c58a',maxCH)+'<text x="'+L+'" y="17" fill="#efb06b" font-size="11">Цагийн метр (м)</text><text x="'+(W-R)+'" y="17" text-anchor="end" fill="#aeb1bf" font-size="11">Хуримтлагдсан цооног (ш)</text></svg></div>';
+}
+function renderDrillNews(){
+ const host=document.getElementById('drillNews');if(!host)return;
+ const prior={day:document.getElementById('drillNewsDate')?.value||localDateValue(),shift:document.getElementById('drillNewsShift')?.value||'өдөр',eq:document.getElementById('drillNewsEquipment')?.value||'all'};
+ const scope=drillNewsScopeSafe(prior);
+ const rows=scope.rows,slots=scope.slots;
+ const meters=rows.reduce((n,x)=>n+(Number(x.amount)||0),0),holes=rows.reduce((n,x)=>n+(Number(x.hole_count)||0),0);
+ const active=slots.filter(x=>x.meters>0||x.holes>0).length;
+ const blocks=new Map(),types=new Map();
+ rows.forEach(x=>{const b=String(x.block_code||'Блок тодорхойгүй');const t=String(x.production_type||'Төрөл тодорхойгүй');const bv=blocks.get(b)||{meters:0,holes:0};bv.meters+=Number(x.amount)||0;bv.holes+=Number(x.hole_count)||0;blocks.set(b,bv);const tv=types.get(t)||{meters:0,holes:0};tv.meters+=Number(x.amount)||0;tv.holes+=Number(x.hole_count)||0;types.set(t,tv);});
+ const eqOptions=equipment.filter(isDrill).map(e=>'<option value="'+esc(e.id)+'"'+(prior.eq===String(e.id)?' selected':'')+'>'+esc(e.name)+'</option>').join('');
+ const details=slots.flatMap(s=>s.rows.map(x=>({hour:s.hour,row:x}))).sort((a,b)=>a.hour-b.hour).map(({hour,row})=>'<tr><td>'+String(hour).padStart(2,'0')+':00</td><td>'+esc(equipment.find(e=>String(e.id)===String(row.equipment_id))?.name||row.equipment_name||row.equipment_id)+'</td><td>'+esc(row.operator_name||'—')+'</td><td>'+esc(row.block_code||'—')+'</td><td>'+esc(row.production_type||'—')+'</td><td class="num">'+(Number(row.hole_count)||0)+'</td><td class="num">'+(Number(row.amount)||0).toFixed(1)+'</td></tr>').join('');
+ const breakdown=(map)=>Array.from(map.entries()).sort((a,b)=>b[1].meters-a[1].meters).map(([name,v])=>'<tr><td>'+esc(name)+'</td><td class="num">'+v.holes+'</td><td class="num">'+v.meters.toFixed(1)+' м</td></tr>').join('')||'<tr><td colspan="3">Мэдээлэл алга</td></tr>';
+ host.innerHTML='<div class="dn-head"><div><span class="dn-kicker">DRILL PRODUCTION ANALYTICS</span><h2>Өрмийн мэдээ</h2><p>Өрөмдсөн метр, цооногийн цагийн явц ба хуримтлагдсан бүтээл</p></div><div class="dn-actions"><button type="button" id="exportDrillNews">Excel татах</button><button type="button" id="printDrillNews">PDF / Хэвлэх</button></div></div>'+
+ '<div class="dn-filters"><label>Огноо<input id="drillNewsDate" type="date" value="'+esc(prior.day)+'"></label><label>Ээлж<select id="drillNewsShift"><option value="өдөр" '+(prior.shift==='өдөр'?'selected':'')+'>Өдөр · 07:00–19:00</option><option value="шөнө" '+(prior.shift==='шөнө'?'selected':'')+'>Шөнө · 19:00–07:00</option></select></label><label>Өрмийн техник<select id="drillNewsEquipment"><option value="all">Бүх өрөм</option>'+eqOptions+'</select></label></div>'+
+ '<div class="dn-kpis"><article><small>Нийт өрөмдсөн метр</small><strong>'+meters.toFixed(1)+' <em>м</em></strong></article><article><small>Нийт цооног</small><strong>'+holes+' <em>ш</em></strong></article><article><small>Бүтээлтэй цаг</small><strong>'+active+' <em>/ 12 цаг</em></strong></article><article><small>Бүртгэлийн мөр</small><strong>'+rows.length+' <em>мөр</em></strong></article></div>'+
+ '<section class="dn-panel"><div class="dn-panel-title"><div><b>Цагийн бүтээл ба хуримтлагдсан явц</b><small>'+esc(prior.day)+' · '+(prior.shift==='өдөр'?'Өдрийн ээлж':'Шөнийн ээлж')+'</small></div></div>'+drillNewsChart(slots)+'<div class="dn-legend"><span><i style="background:#f29b4b"></i>Цаг тутмын метр</span><span><i style="background:#ef5d5d"></i>Хуримтлагдсан метр</span><span><i style="background:#42c58a"></i>Хуримтлагдсан цооног</span></div></section>'+
+ '<div class="dn-breakdowns"><section class="dn-panel"><b>Блокийн задаргаа</b><table><thead><tr><th>Блок</th><th>Цооног</th><th>Метр</th></tr></thead><tbody>'+breakdown(blocks)+'</tbody></table></section><section class="dn-panel"><b>Цооногийн төрлийн задаргаа</b><table><thead><tr><th>Төрөл</th><th>Цооног</th><th>Метр</th></tr></thead><tbody>'+breakdown(types)+'</tbody></table></section></div>'+
+ '<section class="dn-panel"><div class="dn-panel-title"><b>Цагийн дэлгэрэнгүй бүртгэл</b><small>'+rows.length+' мөр</small></div><div class="dn-table-wrap"><table><thead><tr><th>Цаг</th><th>Техник</th><th>Оператор</th><th>Блок</th><th>Цооногийн төрөл</th><th>Цооног</th><th>Метр</th></tr></thead><tbody>'+(details||'<tr><td colspan="7" class="dn-empty">Сонгосон өдөр, ээлжид өрмийн бүтээлийн бүртгэл алга.</td></tr>')+'</tbody></table></div></section>'+
+ '<p class="dn-footnote">Эх үүсвэр: Supabase-ийн production_logs. Шөнийн ээлжийн 00:00–07:00 цагийг сонгосон өдрийн шөнийн ээлжид нэгтгэнэ. Зөвхөн өрмийн техникүүдийн бүртгэлийг харуулна.</p>';
+ host.querySelector('#drillNewsDate').addEventListener('change',renderDrillNews);
+ host.querySelector('#drillNewsShift').addEventListener('change',renderDrillNews);
+ host.querySelector('#drillNewsEquipment').addEventListener('change',renderDrillNews);
+ host.querySelector('#exportDrillNews').addEventListener('click',function(){
+  if(typeof XLSX==='undefined')return toast('Excel модуль ачаалагдаагүй байна.');
+  const data=scope.rows.map(x=>({'Огноо':x.production_date,'Цаг':String(x.hour_slot).padStart(2,'0')+':00','Техник':equipment.find(e=>String(e.id)===String(x.equipment_id))?.name||x.equipment_name||x.equipment_id,'Оператор':x.operator_name||'','Блок':x.block_code||'','Цооногийн төрөл':x.production_type||'','Цооног':Number(x.hole_count)||0,'Метр':Number(x.amount)||0}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(data.length?data:[{'Мэдээлэл':'Сонгосон ээлжид өрмийн бүтээлийн бүртгэл алга'}]),'Өрмийн мэдээ');
+  XLSX.writeFile(wb,'Urmii_medee_'+scope.day+'_'+(scope.shift==='өдөр'?'DAY':'NIGHT')+'.xlsx');
+ });
+ host.querySelector('#printDrillNews').addEventListener('click',function(){
+  const w=window.open('','_blank');if(!w)return toast('Хэвлэх цонх нээгдсэнгүй. Pop-up зөвшөөрнө үү.');
+  w.document.write('<!doctype html><html lang="mn"><head><meta charset="utf-8"><title>Өрмийн мэдээ</title><style>body{font:12px Arial;padding:20px;color:#222}h2{margin:0 0 6px}.dn-kicker,.dn-actions,.dn-filters{display:none!important}.dn-kpis,.dn-breakdowns{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:12px 0}.dn-kpis article,.dn-panel{border:1px solid #bbb;padding:12px;margin:10px 0;break-inside:avoid}.dn-kpis strong{display:block;font-size:22px;margin-top:5px}.dn-chart-wrap svg{width:100%;height:auto}.dn-legend{display:flex;gap:18px}.dn-legend i{display:inline-block;width:9px;height:9px;margin-right:5px}table{width:100%;border-collapse:collapse;font-size:10px;margin-top:8px}th,td{border:1px solid #ccc;padding:5px;text-align:left}.num{text-align:right}</style></head><body>'+host.innerHTML+'</body></html>');
+  w.document.close();w.focus();setTimeout(function(){w.print();},300);
+ });
+}
+function drillNewsScopeSafe(prior){
+ const day=prior.day||localDateValue(),shift=prior.shift||'өдөр',equipmentId=prior.eq||'all',next=productionNextDate(day);
+ const hours=Array.from({length:12},(_,i)=>((shift==='өдөр'?7:19)+i)%24);
+ const rows=productionLogs.filter(function(x){
+  const item=equipment.find(e=>String(e.id)===String(x.equipment_id));
+  if(!item||!isDrill(item)||(equipmentId!=='all'&&String(x.equipment_id)!==equipmentId))return false;
+  const h=Number(x.hour_slot);if(!Number.isInteger(h)||h<0||h>23)return false;
+  return shift==='өдөр'?(x.production_date===day&&h>=7&&h<19):((x.production_date===day&&h>=19)||(x.production_date===next&&h<7));
+ });
+ return {day:day,shift:shift,equipmentId:equipmentId,rows:rows,slots:hours.map(function(hour){const date=shift==='шөнө'&&hour<7?next:day,list=rows.filter(x=>Number(x.hour_slot)===hour&&x.production_date===date);return {hour:hour,rows:list,meters:list.reduce((n,x)=>n+(Number(x.amount)||0),0),holes:list.reduce((n,x)=>n+(Number(x.hole_count)||0),0)};})};
+}
+
 // Excel export only: sort copies, never mutate the original data arrays.
 function exportEventsOldestFirst(items) {
   return [...items].sort((a,b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
