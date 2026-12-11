@@ -730,19 +730,22 @@ async function loadData() {
     }
     try {
       const planImports = await apiAll('ets_plan_imports_v1?select=id,plan_year,source_filename,source_sheet,imported_at&order=imported_at.desc');
-      const monthlyPlanImportIds = new Set(planImports.filter(function(item){
-        const sheet=String(item.source_sheet||'').replace(/\s+/g,' ').trim();
-        return /төлөвлөгөө\s*сар/i.test(sheet);
+      const annualPlanImportIds = new Set(planImports.filter(function(item){
+        const sheet=String(item.source_sheet||'').replace(/\\s+/g,' ').trim();
+        return Number(item.plan_year)===2026 && /^2026\\s*төлөвлөгөө$/i.test(sheet);
       }).map(item=>String(item.id)));
       const importedPlanRows = await apiAll('ets_production_plan_daily_v1?select=import_id,plan_date,metric_code,metric_name,planned_value,unit,equipment_name&order=plan_date.asc');
-      const equipmentPlanRows = importedPlanRows.filter(function(row){
-        return String(row.equipment_name||'').trim() &&
-          ['drilling','drilling_recovered'].includes(String(row.metric_code));
-      });
-      const monthlyEquipmentRows = equipmentPlanRows.filter(row=>monthlyPlanImportIds.has(String(row.import_id)));
-      // Prefer the daily, equipment-by-equipment CAP sheet. Never use an aggregate row
-      // with an empty equipment_name as a per-machine target.
-      drillPlanRows = monthlyEquipmentRows.length ? monthlyEquipmentRows : equipmentPlanRows;
+      const annualPlanRows = importedPlanRows.filter(row=>
+        annualPlanImportIds.has(String(row.import_id)) &&
+        ['drilling','drilling_recovered'].includes(String(row.metric_code))
+      );
+      const namedEquipmentRows = importedPlanRows.filter(row=>
+        String(row.equipment_name||'').trim() &&
+        ['drilling','drilling_recovered'].includes(String(row.metric_code))
+      );
+      // The hidden annual sheet is the authoritative daily company-wide plan.
+      // Keep machine-specific rows as a separate fallback only when they exist.
+      drillPlanRows = annualPlanRows.length ? annualPlanRows : namedEquipmentRows;
     } catch (planError) {
       drillPlanRows = [];
       console.warn('Equipment-level drill plan data unavailable:', planError);
@@ -1497,8 +1500,11 @@ function drillNewsScopeSafe(prior){
  const selectedEquipment=equipmentId==='all'?null:equipment.find(e=>String(e.id)===String(equipmentId));
  const selectedEquipmentKey=normalizeEquipmentName(selectedEquipment?.name);
  const planRows=drillPlanRows.filter(x=>{
-  if(x.plan_date!==day||!['drilling','drilling_recovered'].includes(String(x.metric_code))||!String(x.equipment_name||'').trim())return false;
-  return equipmentId==='all'||(selectedEquipmentKey&&normalizeEquipmentName(x.equipment_name)===selectedEquipmentKey);
+  if(x.plan_date!==day||!['drilling','drilling_recovered'].includes(String(x.metric_code)))return false;
+  const plannedEquipment=String(x.equipment_name||'').trim();
+  // Blank equipment means the annual company-wide total, not a machine target.
+  if(equipmentId==='all')return !plannedEquipment;
+  return plannedEquipment && selectedEquipmentKey && normalizeEquipmentName(plannedEquipment)===selectedEquipmentKey;
  });
  const drillingPlan=planRows.filter(x=>x.metric_code==='drilling').reduce((n,x)=>n+(Number(x.planned_value)||0),0);
  const recoveryPlan=planRows.filter(x=>x.metric_code==='drilling_recovered').reduce((n,x)=>n+(Number(x.planned_value)||0),0);
@@ -1537,7 +1543,7 @@ function renderDrillNews(){
  '<section class="dn-panel"><div class="dn-panel-title"><b>Цагийн төлөвлөгөө ба гүйцэтгэл</b><small>Метрээр · ээлжийн төлөвлөгөөг 12 цагт жигд хуваарилав</small></div><div class="dn-table-wrap"><table><thead><tr><th>Цаг</th><th>Өрөмдсөн</th><th>Сэргээлт</th><th>Цагийн төлөвлөгөө</th><th>Ээлжийн төлөвлөгөө · хуримтлал</th><th>Нийт гүйцэтгэл · хуримтлал</th><th>Байршил</th></tr></thead><tbody>'+slotSummary+'</tbody></table></div></section>'+
  '<div class="dn-breakdowns"><section class="dn-panel"><b>Блокийн задаргаа</b><table><thead><tr><th>Блок</th><th>Цооног</th><th>Метр</th></tr></thead><tbody>'+breakdown(blocks)+'</tbody></table></section><section class="dn-panel"><b>Ажлын төрлийн задаргаа</b><table><thead><tr><th>Төрөл</th><th>Цооног</th><th>Метр</th></tr></thead><tbody>'+breakdown(types)+'</tbody></table></section></div>'+
  '<section class="dn-panel"><div class="dn-panel-title"><b>Цагийн дэлгэрэнгүй бүртгэл</b><small>'+rows.length+' мөр</small></div><div class="dn-table-wrap"><table><thead><tr><th>Цаг</th><th>Техник</th><th>Оператор</th><th>Байршил</th><th>Ажлын төрөл</th><th>Цооног</th><th>Метр</th></tr></thead><tbody>'+(details||'<tr><td colspan="7" class="dn-empty">Сонгосон өдөр, ээлжид өрмийн бүтээлийн бүртгэл алга.</td></tr>')+'</tbody></table></div></section>'+
- '<p class="dn-footnote">Эх үүсвэр: 2026 Төлөвлөгөө САР sheet-ийн техник тус бүрийн мөр болон production_logs. Зөвхөн equipment_name-тэй төлөвлөгөөний мөрийг ашиглана; нийт дүнгийн мөрийг өрөмд хуваарилахгүй. Техник тус бүрийн өдрийн төлөвлөгөөг өдөр, шөнийн ээлжид 50:50 хувааж, ээлжийн 12 цагт жигд тараана. Сэргээсэн өрөмдлөгийн төлөвлөгөөг тусдаа metric_code-оор харуулна. Энэ Excel-ийн Сэргээсэн өрөмдлөгийн ажил баганад техник тус бүрийн өдөр тутмын утга хоосон тул сэргээлтийн төлөвлөгөөг зохиомлоор тооцохгүй.</p>';
+ '<p class="dn-footnote">Эх үүсвэр: нуусан “2026 Төлөвлөгөө” sheet-ийн өдөр тутмын жилийн төлөвлөгөө болон production_logs. “Бүх өрөм” сонголтод компанийн нийт өдрийн төлөвлөгөөг харуулна. Тодорхой техник сонгосон үед зөвхөн тухайн техникт тусгайлан бүртгэсэн төлөвлөгөөг харуулна; компанийн нийт дүнг техникүүдэд зохиомлоор хуваарилахгүй. Өдрийн төлөвлөгөөг өдөр, шөнийн ээлжид 50:50 хувааж, ээлжийн 12 цагт жигд тараана. Сэргээсэн өрөмдлөгийг эх Excel-д өдөр тутмын утга 0 гэж өгсөн тул эх үүсвэрийн утгаар нь харуулна.</p>';
  ['drillNewsDate','drillNewsShift','drillNewsEquipment'].forEach(id=>host.querySelector('#'+id).addEventListener('change',renderDrillNews));
  host.querySelector('#exportDrillNews').addEventListener('click',function(){
   if(typeof XLSX==='undefined')return toast('Excel модуль ачаалагдаагүй байна.');
