@@ -1475,8 +1475,8 @@ function renderDrillNews(){
  slots.forEach(s=>{s.targetMeters=String(s.hour)===breakHour?0:rate;});
  let cumulativeTarget=0,cumulativeActual=0;
  slots.forEach(s=>{cumulativeTarget+=s.targetMeters;cumulativeActual+=s.totalMeters;s.cumulativeTarget=cumulativeTarget;s.cumulativeActual=cumulativeActual;});
- const drilled=rows.filter(x=>!(/сэргээлт/i.test(String(x.production_type||''))));
- const recovery=rows.filter(x=>(/сэргээлт/i.test(String(x.production_type||''))));
+ const drilled=rows.filter(x=>!(/сэргээл/i.test(String(x.production_type||''))));
+ const recovery=rows.filter(x=>(/сэргээл/i.test(String(x.production_type||''))));
  const drilledMeters=drilled.reduce((n,x)=>n+(Number(x.amount)||0),0);
  const recoveryMeters=recovery.reduce((n,x)=>n+(Number(x.amount)||0),0);
  const meters=drilledMeters+recoveryMeters,holes=rows.reduce((n,x)=>n+(Number(x.hole_count)||0),0);
@@ -1523,7 +1523,7 @@ function drillNewsScopeSafe(prior){
   const h=Number(x.hour_slot);if(!Number.isInteger(h)||h<0||h>23)return false;
   return shift==='өдөр'?(x.production_date===day&&h>=7&&h<19):((x.production_date===day&&h>=19)||(x.production_date===next&&h<7));
  });
- return {day:day,shift:shift,equipmentId:equipmentId,rows:rows,slots:hours.map(function(hour){const date=shift==='шөнө'&&hour<7?next:day,list=rows.filter(x=>Number(x.hour_slot)===hour&&x.production_date===date);const drilled=list.filter(x=>!(/сэргээлт/i.test(String(x.production_type||''))));const recovery=list.filter(x=>/сэргээлт/i.test(String(x.production_type||'')));return {hour:hour,rows:list,drilledMeters:drilled.reduce((n,x)=>n+(Number(x.amount)||0),0),recoveryMeters:recovery.reduce((n,x)=>n+(Number(x.amount)||0),0),totalMeters:list.reduce((n,x)=>n+(Number(x.amount)||0),0),holes:list.reduce((n,x)=>n+(Number(x.hole_count)||0),0)};})};
+ return {day:day,shift:shift,equipmentId:equipmentId,rows:rows,slots:hours.map(function(hour){const date=shift==='шөнө'&&hour<7?next:day,list=rows.filter(x=>Number(x.hour_slot)===hour&&x.production_date===date);const drilled=list.filter(x=>!(/сэргээл/i.test(String(x.production_type||''))));const recovery=list.filter(x=>/сэргээл/i.test(String(x.production_type||'')));return {hour:hour,rows:list,drilledMeters:drilled.reduce((n,x)=>n+(Number(x.amount)||0),0),recoveryMeters:recovery.reduce((n,x)=>n+(Number(x.amount)||0),0),totalMeters:list.reduce((n,x)=>n+(Number(x.amount)||0),0),holes:list.reduce((n,x)=>n+(Number(x.hole_count)||0),0)};})};
 }
 
 // Excel export only: sort copies, never mutate the original data arrays.
