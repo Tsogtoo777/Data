@@ -1530,6 +1530,17 @@ function drillNewsChart(slots){
  const hasProduction=slots.some(s=>s.drilledMeters>0||s.recoveryMeters>0),emptyNotice=hasProduction?'':'<text x=\"'+(L+PW/2)+'\" y=\"'+(T+PH*.68)+'\" text-anchor=\"middle\" fill=\"#858b9a\" font-size=\"13\">Сонгосон ээлжид бүртгэл алга</text>',last=slots.length-1,pl='<text x="'+(x(last)-5)+'" y="'+(yc(cumulativePlan[last])-9)+'" text-anchor="end" fill="#a997f0" font-size="11" font-weight="700">'+cumulativePlan[last].toFixed(1)+' м</text>',al='<text x="'+(x(last)-5)+'" y="'+(yc(cumulativeActual[last])-(cumulativeActual[last]===0?10:-0+0))+'" text-anchor="end" fill="#f08080" font-size="11" font-weight="700">'+cumulativeActual[last].toFixed(1)+' м</text>';
  return '<div class="dn-chart-wrap"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Цагийн өрөмдлөг, сэргэлт, төлөвлөгөө, ээлжийн нийт гүйцэтгэл">'+grid+bars+emptyNotice+'<polyline points="'+hourlyPlan+'" fill="none" stroke="#d6ad32" stroke-width="2.5"/><polyline points="'+planLine+'" fill="none" stroke="#8d79d6" stroke-width="3" stroke-dasharray="8 6"/>'+dots(cumulativePlan,'#8d79d6')+pl+'<polyline points="'+actualLine+'" fill="none" stroke="#e64c4c" stroke-width="3"/>'+dots(cumulativeActual,'#e64c4c')+al+'<text x="'+L+'" y="17" fill="#c4c6d0" font-size="11">Цагийн метр (м)</text><text x="'+(W-R)+'" y="17" text-anchor="end" fill="#c4c6d0" font-size="11">Ээлжийн нийт гүйцэтгэл (м)</text></svg></div>';
 }
+function drillShiftProductiveMinutes(shift,hour){
+ const h=Number(hour);
+ if(shift==='өдөр'){
+  if(h===12)return 0;
+  if(h===18)return 30;
+  return h>=7&&h<19?60:0;
+ }
+ if(h===3)return 0;
+ if(h===6)return 30;
+ return (h>=19||h<7)?60:0;
+}
 function drillNewsScopeSafe(prior){
  const day=prior.day||localDateValue(),shift=prior.shift||'өдөр',equipmentId=prior.eq||'all',next=productionNextDate(day);
  const hours=Array.from({length:12},(_,i)=>((shift==='өдөр'?7:19)+i)%24);
@@ -1556,8 +1567,9 @@ function drillNewsScopeSafe(prior){
   const date=shift==='шөнө'&&hour<7?next:day,list=rows.filter(x=>Number(x.hour_slot)===hour&&x.production_date===date);
   const drilled=list.filter(x=>!/сэргээл/i.test(String(x.production_type||''))),recovery=list.filter(x=>/сэргээл/i.test(String(x.production_type||'')));
   const drilledMeters=drilled.reduce((n,x)=>n+(Number(x.amount)||0),0),recoveryMeters=recovery.reduce((n,x)=>n+(Number(x.amount)||0),0);
-  const drilledPlan=shiftDrillingPlan/12;
-  return {hour:hour,rows:list,drilledMeters:drilledMeters,recoveryMeters:recoveryMeters,totalMeters:drilledMeters+recoveryMeters,holes:list.reduce((n,x)=>n+(Number(x.hole_count)||0),0),drilledPlan:drilledPlan,recoveryPlan:0,targetMeters:drilledPlan};
+  const productiveMinutes=drillShiftProductiveMinutes(shift,hour);
+  const drilledPlan=shiftDrillingPlan*(productiveMinutes/630);
+  return {hour:hour,rows:list,drilledMeters:drilledMeters,recoveryMeters:recoveryMeters,totalMeters:drilledMeters+recoveryMeters,holes:list.reduce((n,x)=>n+(Number(x.hole_count)||0),0),productiveMinutes:productiveMinutes,drilledPlan:drilledPlan,recoveryPlan:0,targetMeters:drilledPlan};
  })};
 }
 function renderDrillNews(){
@@ -1595,7 +1607,7 @@ function renderDrillNews(){
  '<div class="dn-head"><div><span class="dn-kicker">ӨРӨМДЛӨГИЙН ТАЙЛАН</span><h2>Өрмийн мэдээ</h2><p>Өдрийн болон шөнийн ээлжийн бодит гүйцэтгэл</p></div><div class="dn-actions"><button type="button" id="exportDrillNews">Excel татах</button><button type="button" id="printDrillNews">PDF / Хэвлэх</button></div></div>'+
  '<div class="dn-filters"><label>Огноо<input id="drillNewsDate" type="date" value="'+esc(prior.day)+'"></label><label>Ээлж<select id="drillNewsShift"><option value="өдөр" '+(prior.shift==='өдөр'?'selected':'')+'>Өдөр · 07:00–19:00</option><option value="шөнө" '+(prior.shift==='шөнө'?'selected':'')+'>Шөнө · 19:00–07:00</option></select></label><label>Өрмийн техник<select id="drillNewsEquipment"><option value="all">Бүх өрөм</option>'+eqOptions+'</select></label></div>'+
  '<div class="dn-kpis dn-kpis-primary"><article><small>Ээлжийн төлөвлөгөө</small><strong>'+(scope.hasPlan?plan.toFixed(1)+' <em>м</em>':'—')+'</strong></article><article><small>Өрөмдсөн метр</small><strong>'+drilledMeters.toFixed(1)+' <em>м</em></strong></article><article><small>Сэргэлтийн метр</small><strong>'+recoveryMeters.toFixed(1)+' <em>м</em></strong></article><article><small>Ээлжийн биелэлт</small><strong>'+(achievement===null?'—':achievement.toFixed(1)+'%')+'</strong></article><article><small>Цооног</small><strong>'+holes+' <em>ш</em></strong></article></div>'+
- '<p class="dn-note">Өдрийн нормын 50%-ийг ээлжийн төлөвлөгөө гэж тооцно. Цагийн нормыг 12 цагт жигд хуваана. Сэргэлтийг өрөмдлөгийн биелэлтэд оруулахгүй.</p>'+
+ '<p class="dn-note">Өдрийн нормын 50%-ийг ээлжийн төлөвлөгөө гэж тооцно. Цагийн нормыг цэвэр 10.5 ажиллах цагт хуваарилна: цай/унтлагын цагт 0, ээлж солих хагас цагт хагас норм. Сэргэлтийг өрөмдлөгийн биелэлтэд оруулахгүй.</p>'+
  (prior.eq==='all'?'<section class="dn-panel"><div class="dn-panel-title"><b>Техник тус бүрийн гүйцэтгэл</b><small>Сонгосон ээлжийн дүн</small></div><div class="dn-table-wrap"><table><thead><tr><th>Техник</th><th>Ээлжийн норм</th><th>Өрөмдсөн м</th><th>Сэргэлтийн м</th><th>Биелэлт</th><th>Цооног</th></tr></thead><tbody>'+equipmentRows+'</tbody></table></div></section>':'')+
  '<section class="dn-panel"><div class="dn-panel-title"><div><b>Ээлжийн төлөвлөгөө ба гүйцэтгэл</b><small>'+esc(prior.day)+' · '+(prior.shift==='өдөр'?'Өдрийн ээлж':'Шөнийн ээлж')+'</small></div></div>'+drillNewsChart(slots)+'<div class="dn-legend"><span><i style="background:#f28a36"></i>Цагийн өрөмдлөг</span><span><i style="background:#e6bd35"></i>Сэргэлт</span><span><i style="background:#d6ad32"></i>Цагийн төлөвлөгөө</span><span><i style="background:#8d79d6"></i>Ээлжийн төлөвлөгөө · хуримтлал</span><span><i style="background:#e64c4c"></i>Ээлжийн нийт гүйцэтгэл</span></div>'+
  '<div class="dn-subpanel dn-hourly"><b>Цагийн задаргаа</b><div class="dn-table-wrap"><table><thead><tr><th>Цаг</th><th>Өрөмдсөн м</th><th>Сэргэлтийн м</th><th>Цагийн норм</th><th>Нормын хуримтлал</th><th>Ээлжийн нийт гүйцэтгэл</th><th>Цооног</th><th>Байршил</th></tr></thead><tbody>'+slotSummary+'</tbody></table></div></div></section>'+
@@ -3554,6 +3566,17 @@ function uCategory(status){
  if(/эвдрэл|засвар|систем|гидр|цахилгаан|дугуй|хөдөлгүүр|тормоз|хүч дамжуулах|дамар|хүлээлт|түргэн элэгдэх|гэрээт гэнэтийн/.test(s))return 'repair';
  return 'other';
 }
+function uHasShiftBreakSchedule(eq){return (typeof isExcavator==='function'&&isExcavator(eq))||(typeof isDrill==='function'&&isDrill(eq));}
+function uScheduledBreakOverlapMinutes(start,end){
+ var total=0,day=new Date(start);day.setHours(0,0,0,0);
+ for(var cursor=day.getTime();cursor<end;cursor+=86400000){
+  var d=new Date(cursor),y=d.getFullYear(),m=d.getMonth(),date=d.getDate();
+  var windows=[[12,0,13,0],[18,0,18,30],[3,0,4,0],[6,0,6,30]];
+  windows.forEach(function(w){var a=new Date(y,m,date,w[0],w[1]).getTime(),b=new Date(y,m,date,w[2],w[3]).getTime();total+=Math.max(0,Math.min(end,b)-Math.max(start,a))/60000;});
+ }
+ return total;
+}
+function uEffectiveProductiveMinutes(start,end,eq){var minutes=(end-start)/60000;return uHasShiftBreakSchedule(eq)?Math.max(0,minutes-uScheduledBreakOverlapMinutes(start,end)):minutes;}
 function uBuild(day,equipmentRows,eventRows){
  var start=day.getTime(),end=start+86400000,byEquipment=new Map();
  equipmentRows.forEach(function(eq){byEquipment.set(String(eq.id),{equipment:eq,segments:[],productive:0,tracked:0,normative:0,overlap:0,events:0,byStatus:{}});});
@@ -3579,11 +3602,11 @@ function uBuild(day,equipmentRows,eventRows){
    var chosen=active[0]||null,category=chosen?chosen.category:'unlogged',status=chosen?chosen.status:'Бүртгэлгүй';
    var piece={s:a,e:b,status:status,category:category};pieces.push(piece);
    var mins=(b-a)/60000;
-   if(chosen){item.tracked+=mins;item.byStatus[status]=(item.byStatus[status]||0)+mins;if(category==='work')item.productive+=mins;if(uIsDeductibleNormative(status))item.normative+=mins;}
+   if(chosen){item.tracked+=mins;item.byStatus[status]=(item.byStatus[status]||0)+mins;if(category==='work')item.productive+=uEffectiveProductiveMinutes(a,b,item.equipment);if(uIsDeductibleNormative(status))item.normative+=mins;}
   }
   item.segments=pieces;
   item.netBase=UTIL_DAY_MINUTES;
-  item.netTracked=Math.max(0,item.tracked-item.normative);
+  item.netTracked=Math.max(0,item.tracked-item.normative-(uHasShiftBreakSchedule(item.equipment)?item.segments.reduce(function(n,p){return n+(uIsDeductibleNormative(p.status)?0:uScheduledBreakOverlapMinutes(p.s,p.e));},0):0));
   item.utilization=item.productive/item.netBase*100;
   item.coverage=Math.min(100,item.netTracked/item.netBase*100);
   rows.push(item);
