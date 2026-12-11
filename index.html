@@ -2219,7 +2219,9 @@ if(typeof applySession==='function'){const previous=applySession;applySession=as
 <script id="menuD2Script">
 (function(){
  'use strict';
- const menu=document.getElementById('extraMenuD2'),label=document.getElementById('extraLabelD2'),summary=menu.querySelector('summary');
+ const menu=document.getElementById('extraMenuD2'),label=document.getElementById('extraLabelD2');
+ if(!menu||!label)return;
+ const summary=menu.querySelector('summary');
  const buttons=Array.from(menu.querySelectorAll('button[data-page]'));
  function sync(){const active=buttons.find(b=>b.classList.contains('active')&&getComputedStyle(b).display!=='none');label.textContent=active?active.textContent.trim():'Нэмэлт';menu.classList.toggle('selected',!!active);}
  new MutationObserver(sync).observe(document.querySelector('nav'),{subtree:true,attributes:true,attributeFilter:['class','style']});
