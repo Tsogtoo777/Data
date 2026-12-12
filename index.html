@@ -2973,7 +2973,7 @@ const serial=ms=>ms/86400000+25569;
 // The old regex crossed self-closing <c .../> elements and mistakenly treated every blank row as occupied.
 function exactCell(row,col,n){
  const r=col+n;
- const re=new RegExp('<c\\b(?=[^>]*\\br="'+r+'")[^>]*?(?:\\/\s*>|>[\s\\S]*?<\\/c>)');
+ const re=new RegExp('<c\\b(?=[^>]*\\br="'+r+'")[^>]*?(?:\\/\\s*>|>[\s\\S]*?<\\/c>)');
  return re.exec(row)?.[0]||'';
 }
 function occupiedCell(token){
