@@ -3064,7 +3064,7 @@ function replaceRows(xml,data,fields,sheet,day,shift,sharedStrings,allowReplace)
     const expected=String(values.H||'').trim();
     if(!expected)throw Error('ERP эвдрэлийн шалтгаан дутуу: '+n+'-р мөр');
     const written=exactCell(changed,'H',n);
-    const rawText=/<t(?:\\s[^>]*)?>([\\s\\S]*?)<\\/t>/.exec(written)?.[1];
+    const rawText=/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/.exec(written)?.[1];
     const actual=rawText==null?'':rawText
       .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"')
       .replace(/&apos;/g,"'").replace(/&amp;/g,'&').trim();
