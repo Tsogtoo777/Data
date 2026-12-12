@@ -543,6 +543,16 @@ nav{top:100px!important}
 <section id="shiftReview" style="display:none"></section>
 <section id="handover" style="display:none"></section>
 <section id="report" style="display:none"></section>
+<section id="drStopsPanel" class="card" style="display:none">
+  <h3>Daily Report · 3 sheet (явцын мэдээ татаж болно)</h3>
+  <p><small>«Мэдээ», «Засварын зогсолт», «Ашиглалт зогсолт»-ыг сонгосон ээлжийн эхлэлээс татах үеийн цаг хүртэл бөглөнө (ээлж дууссан бол төгсгөл хүртэл). Нээлттэй төлвийг Excel-д «явцын» гэж тэмдэглэнэ; DATA-д хаахгүй. Мото цагт хүрэхгүй.</small></p>
+  <div class="form-grid"><label>Огноо<input type="date" id="drStopsDate" value="2026-10-24"></label><label>Ээлж<select id="drStopsShift"><option value="шөнө" selected>Шөнө 19:00–07:00</option><option value="өдөр">Өдөр 07:00–19:00</option></select></label></div>
+  <p><label>Daily_Report_2026 Main.xlsx загвар<input type="file" id="drStopsTemplate" accept=".xlsx"></label></p>
+  <p><label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="drReplaceExistingShift" style="width:auto;min-height:0;"> <span>Сонгосон ээлж Excel-д өмнө бөглөгдсөн бол зөвхөн тэр ээлжийн зогсолтын мөрүүдийг шинэчилж солих (бусад өдөр, ээлжийг хадгална)</span></label></p>
+  <button class="primary" type="button" id="drAllExport">Бүртгэлтэй мэдээллээр 3 sheet татах</button>
+  <button type="button" id="drStopsExport">Зөвхөн 2 зогсолтын sheet татах</button>
+  <p id="drStopsMsg" role="status" aria-live="polite"></p>
+</section>
 <section id="equipmentUtilization" style="display:none"><div id="equipmentUtilizationDashboard"></div></section>
 <section id="timeUtilization" style="display:none"><div id="timeUtilizationDashboard"></div></section>
 <section id="drillNews" style="display:none"></section>
@@ -3177,24 +3187,9 @@ async function run(all=false){if(dailyReportExportBusy)return;dailyReportExportB
     (warnings.length?' Анхааруулга: '+warnings.join('; '):'');
  }catch(e){msg.textContent='Алдаа: '+e.message;}finally{btn.disabled=false;dailyReportExportBusy=false;}}
 function init(){
-  // Keep this panel OUTSIDE #report: Data Event renderReport() replaces
-  // #report.innerHTML whenever the report page or report date is rendered.
-  // A sibling is stable across those renders and does not affect old exports.
-  const report=$('report');
-  if(!report || $('drStopsPanel'))return;
-  const sec=document.createElement('section');
-  sec.id='drStopsPanel';
-  sec.className='card';
-  sec.style.display='none';
-  sec.innerHTML='<h3>Daily Report · 3 sheet (явцын мэдээ татаж болно)</h3>'+
-    '<p><small>«Мэдээ», «Засварын зогсолт», «Ашиглалт зогсолт»-ыг сонгосон ээлжийн эхлэлээс татах үеийн цаг хүртэл бөглөнө (ээлж дууссан бол төгсгөл хүртэл). Нээлттэй төлвийг Excel-д «явцын» гэж тэмдэглэнэ; DATA-д хаахгүй. Мото цагт хүрэхгүй.</small></p>'+
-    '<div class="form-grid"><label>Огноо<input type="date" id="drStopsDate" value="2026-10-24"></label><label>Ээлж<select id="drStopsShift"><option value="шөнө" selected>Шөнө 19:00–07:00</option><option value="өдөр">Өдөр 07:00–19:00</option></select></label></div>'+
-    '<p><label>Daily_Report_2026 Main.xlsx загвар<input type="file" id="drStopsTemplate" accept=".xlsx"></label></p>'+
-    '<p><label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="drReplaceExistingShift" style="width:auto;min-height:0;"> <span>Сонгосон ээлж Excel-д өмнө бөглөгдсөн бол зөвхөн тэр ээлжийн зогсолтын мөрүүдийг шинэчилж солих (бусад өдөр, ээлжийг хадгална)</span></label></p>'+
-    '<button class="primary" type="button" id="drAllExport">Бүртгэлтэй мэдээллээр 3 sheet татах</button> '+
-    '<button type="button" id="drStopsExport">Зөвхөн 2 зогсолтын sheet татах</button>'+
-    '<p id="drStopsMsg" role="status" aria-live="polite"></p>';
-  report.parentNode.insertBefore(sec,report.nextSibling);
+  const report=$('report'),sec=$('drStopsPanel');
+  if(!report||!sec||sec.dataset.initialized==='1')return;
+  sec.dataset.initialized='1';
   const sync=()=>{sec.style.display=(report.style.display==='none')?'none':'block';};
   new MutationObserver(sync).observe(report,{attributes:true,attributeFilter:['style']});
   sync();
