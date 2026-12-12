@@ -2535,7 +2535,7 @@ function cell(address,value,style,formula){
  return base+' t="inlineStr"><is><t xml:space="preserve">'+escape(value)+'</t></is></c>';
 }
 function replaceCell(xml,address,value,formula){
-  const re=new RegExp('<c\\b(?=[^>]*\\br="'+r+'"[^>]*?(?:\\/\\s*>|>[\\s\\S]*?<\\/c>)');
+  const re=new RegExp('<c\\b([^>]*\\br="'+address+'"[^>]*?)(?:\\/>|>[\\s\\S]*?<\\/c>)'),m=xml.match(re);
  if(m)return xml.replace(re,()=>cell(address,value,m[1].match(/\bs="([^"]+)"/)?.[1],formula));
  const row=address.match(/\d+$/)[0],rr=new RegExp('(<row\\b[^>]*\\br="'+row+'"[^>]*>)([\s\\S]*?)(</row>)'),rm=xml.match(rr);
  if(!rm)throw Error('Excel загварт мөр алга: '+row);
@@ -2973,7 +2973,7 @@ const serial=ms=>ms/86400000+25569;
 // The old regex crossed self-closing <c .../> elements and mistakenly treated every blank row as occupied.
 function exactCell(row,col,n){
  const r=col+n;
- const re=new RegExp('<c\\b(?=[^>]*\\br="'+r+'")[^>]*?(?:\\/\\s*>|>[\s\\S]*?<\\/c>)');
+ const re=new RegExp('<c\\b(?=[^>]*\\br="'+r+'")[^>]*?(?:\\/\\s*>|>[\\s\\S]*?<\\/c>)');
  return re.exec(row)?.[0]||'';
 }
 function occupiedCell(token){
