@@ -1066,6 +1066,11 @@ function showPage(page) {
   ["dash","eq","hour","production","report","allTimeline","shiftReview","handover","equipmentUtilization","timeUtilization","drillNews"].forEach(function(id) {
     document.getElementById(id).style.display = id === page ? "block" : "none";
   });
+  // The Daily_Report_2026 Excel exporter is mounted as a sibling of #report
+  // because renderReport() replaces #report.innerHTML. Toggle it explicitly
+  // with the Report page so the 2026 download panel is always visible there.
+  const dailyReportPanel = document.getElementById("drStopsPanel");
+  if (dailyReportPanel) dailyReportPanel.style.display = page === "report" ? "block" : "none";
   document.querySelectorAll("nav button").forEach(function(button) {
     button.classList.toggle("active", button.dataset.page === page);
   });
