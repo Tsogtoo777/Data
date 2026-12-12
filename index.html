@@ -2535,7 +2535,7 @@ function cell(address,value,style,formula){
  return base+' t="inlineStr"><is><t xml:space="preserve">'+escape(value)+'</t></is></c>';
 }
 function replaceCell(xml,address,value,formula){
- const re=new RegExp('<c\\b([^>]*\\br="'+address+'"[^>]*?)(?:\\/>|>[\s\\S]*?<\\/c>)'),m=xml.match(re);
+  const re=new RegExp('<c\\b(?=[^>]*\\br="'+r+'"[^>]*?(?:\\/\\s*>|>[\\s\\S]*?<\\/c>)');
  if(m)return xml.replace(re,()=>cell(address,value,m[1].match(/\bs="([^"]+)"/)?.[1],formula));
  const row=address.match(/\d+$/)[0],rr=new RegExp('(<row\\b[^>]*\\br="'+row+'"[^>]*>)([\s\\S]*?)(</row>)'),rm=xml.match(rr);
  if(!rm)throw Error('Excel загварт мөр алга: '+row);
@@ -3117,7 +3117,7 @@ function dailyReportSnapshot(rows,lo,hi,asOf){
 }
 let dailyReportExportBusy=false;
 
-async function run(all=false){if(dailyReportExportBusy)return;dailyReportExportBusy=true;const msg=$('drStopsMsg'),btn=$(all?'drAllExport':'drStopsExport');btn.disabled=true;
+async function run(all=false){if(dailyReportExportBusy)return;dailyReportExportBusy=true;const msg=$('drStopsMsg'),btn=$(all?'drAllExport':'drStopsExport');if(!msg||!btn){dailyReportExportBusy=false;return;}btn.disabled=true;
  try{
   const day=$('drStopsDate').value,shift=$('drStopsShift').value,file=$('drStopsTemplate').files[0];
   if(!activeSession)throw Error('Нэвтэрнэ үү');if(!file)throw Error('Daily Report Excel загвараа сонгоно уу');
@@ -3193,8 +3193,14 @@ function init(){
   const sync=()=>{sec.style.display=(report.style.display==='none')?'none':'block';};
   new MutationObserver(sync).observe(report,{attributes:true,attributeFilter:['style']});
   sync();
-  $('drStopsExport').addEventListener('click',()=>run(false));
-  $('drAllExport').addEventListener('click',()=>run(true));
+  // Click handling is delegated so it still works if the report panel is shown after page initialization.
+  document.addEventListener('click',event=>{
+    const button=event.target.closest('#drStopsExport,#drAllExport');
+    if(!button)return;
+    event.preventDefault();
+    run(button.id==='drAllExport');
+  },true);
+
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
