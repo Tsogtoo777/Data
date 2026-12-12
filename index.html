@@ -3193,6 +3193,8 @@ function init(){
   const sync=()=>{sec.style.display=(report.style.display==='none')?'none':'block';};
   new MutationObserver(sync).observe(report,{attributes:true,attributeFilter:['style']});
   sync();
+
+}
   // Click handling is delegated so it still works if the report panel is shown after page initialization.
   document.addEventListener('click',event=>{
     const button=event.target.closest('#drStopsExport,#drAllExport');
@@ -3200,8 +3202,6 @@ function init(){
     event.preventDefault();
     run(button.id==='drAllExport');
   },true);
-
-}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 
