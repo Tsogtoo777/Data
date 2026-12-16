@@ -1656,7 +1656,7 @@ function renderDrillNews(){
   '<tr><th>Ээлжийн нийт төлөвлөгөө</th>'+slots.map(s=>'<td class="num">'+s.cumulativeTarget.toFixed(1)+'</td>').join('')+'</tr>'+
   '<tr><th>Ээлжийн нийт гүйцэтгэл</th>'+slots.map(s=>'<td class="num">'+s.cumulativeActual.toFixed(1)+'</td>').join('')+'</tr>'+
   '<tr><th>Цооног</th>'+slots.map(s=>'<td class="num">'+s.holes+'</td>').join('')+'</tr>'+
-  '<tr><th>Байршил</th>'+slotLocations.map(loc=>loc==='—'?'<td><span class="dn-location-empty">—</span></td>':'<td><span class="dn-location-chip">'+esc(loc)+'</span></td>').join('')+'</tr></tbody>';
+  '<tr><th>Байршил</th>'+slotLocations.map(loc=>'<td>'+esc(loc)+'</td>').join('')+'</tr></tbody>';
  const emptyRows='<tr><td colspan="8" class="dn-empty">Сонгосон өдөр, ээлжид өрмийн бүтээлийн бүртгэл алга.</td></tr>';
  host.innerHTML=
  '<div class="dn-head"><div><span class="dn-kicker">ӨРӨМДЛӨГИЙН ТАЙЛАН</span><h2>Өрмийн мэдээ</h2><p>Өдрийн болон шөнийн ээлжийн бодит гүйцэтгэл</p></div><div class="dn-actions"><button type="button" id="exportDrillNews">Excel татах</button><button type="button" id="printDrillNews">PDF / Хэвлэх</button></div></div>'+
