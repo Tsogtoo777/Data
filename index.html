@@ -1656,7 +1656,7 @@ function renderDrillNews(){
   '<tr><th>Ээлжийн нийт төлөвлөгөө</th>'+slots.map(s=>'<td class="num">'+s.cumulativeTarget.toFixed(1)+'</td>').join('')+'</tr>'+
   '<tr><th>Ээлжийн нийт гүйцэтгэл</th>'+slots.map(s=>'<td class="num">'+s.cumulativeActual.toFixed(1)+'</td>').join('')+'</tr>'+
   '<tr><th>Цооног</th>'+slots.map(s=>'<td class="num">'+s.holes+'</td>').join('')+'</tr>'+
-  '<tr><th>Байршил</th>'+slotLocations.map(loc=>'<td>'+esc(loc)+'</td>').join('')+'</tr></tbody>';
+  '<tr><th>Байршил</th>'+slotLocations.map(loc=>loc==='—'?'<td><span class="dn-location-empty">—</span></td>':'<td><span class="dn-location-chip">'+esc(loc)+'</span></td>').join('')+'</tr></tbody>';
  const emptyRows='<tr><td colspan="8" class="dn-empty">Сонгосон өдөр, ээлжид өрмийн бүтээлийн бүртгэл алга.</td></tr>';
  host.innerHTML=
  '<div class="dn-head"><div><span class="dn-kicker">ӨРӨМДЛӨГИЙН ТАЙЛАН</span><h2>Өрмийн мэдээ</h2><p>Өдрийн болон шөнийн ээлжийн бодит гүйцэтгэл</p></div><div class="dn-actions"><button type="button" id="exportDrillNews">Excel татах</button><button type="button" id="printDrillNews">PDF / Хэвлэх</button></div></div>'+
@@ -3751,6 +3751,19 @@ function uRenderTime(){
 #drillNews .dn-hourly-matrix thead th:not(:first-child){min-width:92px;text-align:center;white-space:nowrap;}
 #drillNews .dn-hourly-matrix tbody td{text-align:center;white-space:nowrap;}
 #drillNews .dn-hourly-matrix tbody th{white-space:nowrap;}
+#drillNews .dn-hourly-matrix tbody tr:last-child td{padding:5px 3px!important;}
+#drillNews .dn-hourly-matrix .dn-location-chip{
+ display:inline-flex;align-items:center;justify-content:center;
+ max-width:100%;min-height:22px;padding:2px 9px;box-sizing:border-box;
+ border:1px solid #5b5276;border-radius:999px;
+ background:linear-gradient(180deg,#39334d,#2b273a);
+ color:#d9c9ff;font-size:10px;font-weight:800;line-height:1.2;
+ white-space:normal;overflow-wrap:anywhere;
+}
+#drillNews .dn-hourly-matrix .dn-location-empty{
+ color:#777487;font-size:11px;font-weight:500;opacity:.7;
+}
+
 /* Center all labels and values in the horizontal hourly breakdown only */
 #drillNews .dn-hourly-matrix th,
 #drillNews .dn-hourly-matrix td{
