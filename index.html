@@ -79,20 +79,20 @@ select option{background:#101010;color:var(--mak-orange)}
 .equipment-tabs button.active{background:var(--mak-orange);color:#111;border-color:var(--mak-orange)}
 @media(max-width:650px){.equipment-tabs{gap:4px}.equipment-tabs button{font-size:12px;padding:10px 2px}}
 
-.production-tabs{display:flex;gap:8px;margin:12px 0}.production-grid-scroll{overflow-x:auto;margin-top:12px;border:1px solid #343434;border-radius:10px}.production-grid{min-width:1680px}.production-grid-head,.production-entry-row{display:grid;grid-template-columns:42px 190px 150px 90px 70px 80px 130px 150px 180px 145px 95px 95px 160px 48px;gap:6px;align-items:center;padding:8px;border-bottom:1px solid #383838}.production-grid-head{position:sticky;top:0;background:#242424;font-size:11px;font-weight:800}.production-entry-row:nth-child(even){background:#1b1b1b}.production-cell{min-width:0;display:grid;gap:4px;font-size:11px}.production-cell small{font-size:10px;color:#b8b8b8}.production-cell input,.production-cell select{padding:7px 6px;font-size:12px;min-width:0}.production-operator-value,.production-dump-operator{font-size:12px;overflow-wrap:anywhere}.production-grid-actions{display:flex;justify-content:space-between;gap:8px;margin-top:10px}.production-grid-actions button{font-weight:700}.row-number{text-align:center}.row-remove{text-align:center}
+.production-tabs{display:flex;gap:8px;margin:12px 0}.production-grid-scroll{overflow-x:auto;margin-top:12px;border:1px solid #343434;border-radius:10px}.production-grid{min-width:1680px}.production-grid-head,.production-entry-row{display:grid;grid-template-columns:34px 220px 120px 130px 130px minmax(504px,1fr) 140px 36px;gap:6px;align-items:center;padding:8px;border-bottom:1px solid #383838}.production-grid-head{position:sticky;top:0;background:#242424;font-size:11px;font-weight:800}.production-entry-row:nth-child(even){background:#1b1b1b}.production-cell{min-width:0;display:grid;gap:4px;font-size:11px}.production-cell small{font-size:10px;color:#b8b8b8}.production-cell input,.production-cell select{padding:7px 6px;font-size:12px;min-width:0}.production-operator-value,.production-dump-operator{font-size:12px;overflow-wrap:anywhere}.production-grid-actions{display:flex;justify-content:space-between;gap:8px;margin-top:10px}.production-grid-actions button{font-weight:700}.row-number{text-align:center}.row-remove{text-align:center}
 
-.production-excel-grid{min-width:2050px;font-size:12px}.production-excel-head,.production-entry-row{display:grid;grid-template-columns:38px 155px 135px 175px 145px 150px 85px 120px minmax(720px,1fr) 130px 42px;align-items:stretch}.production-excel-head{position:sticky;top:0;z-index:2;background:#568f91;color:#fff;font-weight:800;text-align:center}.production-excel-head>span,.production-fixed-cell{padding:7px 5px;border:1px solid #b7cbd8;display:flex;align-items:center;justify-content:center;min-width:0}.production-entry-row:nth-child(odd){background:#dceaf8}.production-entry-row:nth-child(even){background:#f7e4d7}.production-fixed-cell select,.production-fixed-cell input{font-size:11px;padding:6px 4px;min-width:0}.production-operator-value,.production-dump-operator{font-size:11px;text-align:center;overflow-wrap:anywhere}.production-hour-head,.production-hour-cells{display:grid;grid-template-columns:repeat(12,minmax(58px,1fr))}.production-hour-head span,.production-hour-cell{border:1px solid #b7cbd8;text-align:center;padding:5px 2px}.production-hour-head span{font-size:10px;display:flex;align-items:center;justify-content:center}.production-hour-cell:nth-child(6),.production-hour-cell:nth-child(12){background:#f4c7a5}.production-hour-cell small{display:block;font-size:10px;margin-bottom:3px}.production-hour-cell input{text-align:center;padding:6px 2px;font-size:11px}.production-entry-row .production-hour-cell:nth-child(6),.production-entry-row .production-hour-cell:nth-child(12){background:#f8d1b5}.production-excel-head>span:nth-child(4){background:#528b8d}.production-entry-row .production-fixed-cell:nth-child(4){font-weight:700}.production-grid-actions{position:sticky;left:0}
+.production-excel-grid{min-width:2050px;font-size:12px}.production-excel-head,.production-entry-row{display:grid;grid-template-columns:34px 220px 120px 130px 130px minmax(504px,1fr) 140px 36px;align-items:stretch}.production-excel-head{position:sticky;top:0;z-index:2;background:#568f91;color:#fff;font-weight:800;text-align:center}.production-excel-head>span,.production-fixed-cell{padding:7px 5px;border:1px solid #b7cbd8;display:flex;align-items:center;justify-content:center;min-width:0}.production-entry-row:nth-child(odd){background:#dceaf8}.production-entry-row:nth-child(even){background:#f7e4d7}.production-fixed-cell select,.production-fixed-cell input{font-size:11px;padding:6px 4px;min-width:0}.production-operator-value,.production-dump-operator{font-size:11px;text-align:center;overflow-wrap:anywhere}.production-hour-head,.production-hour-cells{display:grid;grid-template-columns:repeat(12,minmax(58px,1fr))}.production-hour-head span,.production-hour-cell{border:1px solid #b7cbd8;text-align:center;padding:5px 2px}.production-hour-head span{font-size:10px;display:flex;align-items:center;justify-content:center}.production-hour-cell:nth-child(6),.production-hour-cell:nth-child(12){background:#f4c7a5}.production-hour-cell small{display:block;font-size:10px;margin-bottom:3px}.production-hour-cell input{text-align:center;padding:6px 2px;font-size:11px}.production-entry-row .production-hour-cell:nth-child(6),.production-entry-row .production-hour-cell:nth-child(12){background:#f8d1b5}.production-excel-head>span:nth-child(4){background:#528b8d}.production-entry-row .production-fixed-cell:nth-child(4){font-weight:700}.production-grid-actions{position:sticky;left:0}
 
 /* Compact Excel-like production entry */
-.production-excel-grid{min-width:1450px;font-size:10px}
-.production-excel-head,.production-entry-row{grid-template-columns:30px 154px 100px 128px 105px 112px 62px 92px minmax(504px,1fr) 100px 30px}
+.production-excel-grid{min-width:1320px;font-size:10px}
+.production-excel-head,.production-entry-row{grid-template-columns:34px 220px 120px 130px 130px minmax(504px,1fr) 140px 36px}
 .production-excel-head>span,.production-fixed-cell{padding:2px 3px;min-height:38px;line-height:1.15}
 .production-excel-head{font-size:10px}
 .production-fixed-cell select,.production-fixed-cell input{font-size:10px;padding:3px 4px;height:27px;min-height:27px;line-height:1.1}
 /* Keep the selected equipment fleet number fully visible without opening the dropdown */
 .production-entry-row>.production-fixed-cell:nth-child(2) select{
   width:100%;max-width:100%;min-width:0;box-sizing:border-box;
-  padding:3px 15px 3px 5px;font-size:9px;font-weight:800;
+  padding:3px 20px 3px 6px;font-size:10px;font-weight:800;
   color:#fff!important;background:#171522!important;
   text-overflow:clip;white-space:nowrap;
 }
@@ -112,7 +112,7 @@ select option{background:#101010;color:var(--mak-orange)}
 .production-entry-card>p{margin:4px 0 7px;font-size:10px}
 .production-tabs{margin:6px 0;gap:5px}
 .production-tabs button{padding:5px 9px;font-size:10px}
-@media(max-width:900px){.production-excel-grid{min-width:1356px}.production-excel-head,.production-entry-row{grid-template-columns:28px 140px 92px 118px 96px 102px 58px 86px minmax(504px,1fr) 92px 28px}}
+@media(max-width:900px){.production-excel-grid{min-width:1356px}.production-excel-head,.production-entry-row{grid-template-columns:30px 190px 110px 120px 120px minmax(504px,1fr) 120px 32px}}
 
 /* Align production table header and entry rows to identical grid tracks */
 .production-excel-head,
@@ -1392,8 +1392,6 @@ function productionRowHtml(state,index){
   '<div class="production-fixed-cell"><span class="production-operator-value">'+esc(op||'Оператор оноогоогүй')+'</span></div>'+
   '<div class="production-fixed-cell"><select data-field="material">'+materialOptions+'</select></div>'+
   '<div class="production-fixed-cell"><select data-field="dumpId">'+(truck?dumpOptions:'<option value="">—</option>')+'</select></div>'+
-  '<div class="production-fixed-cell"><span class="production-dump-operator">'+esc(truck?(dumpOp||'—'):'—')+'</span></div>'+
-  '<div class="production-fixed-cell">—</div><div class="production-fixed-cell">—</div>'+
   '<div class="production-hour-cells">'+hourCells+'</div>'+
   '<div class="production-fixed-cell"><input data-field="comment" value="'+esc(state.comment||'')+'" placeholder="Тайлбар"></div>'+
   remove+
@@ -1416,7 +1414,7 @@ function renderProduction(){
  '<div class="production-grid-scroll"><div class="production-excel-grid '+(activeProductionGroup==='drill'?'drill-grid':'truck-grid')+'">'+
  (activeProductionGroup==='drill'
  ?'<div class="production-excel-head drill-production-head"><span>№</span><span>Техник</span><span>Өрмийн мастер</span><span>Байршил</span><span>Цооногийн төрөл</span><div class="production-hour-head drill-hour-head">'+productionShiftHours().map(h=>'<div class="drill-hour-group"><b>'+String(h).padStart(2,'0')+'–'+String((h+1)%24).padStart(2,'0')+'</b><div><small>Цооног</small><small>Метр</small></div></div>').join('')+'</div><span>Нийт цооног</span><span>Нийт метр</span><span>Тайлбар</span><span></span></div>'
- :'<div class="production-excel-head"><span>№</span><span>Техник</span><span>Оператор</span><span>Чиглэл</span><span>Ачих техник</span><span>Экскаваторын оператор</span><span>Цооног</span><span>Ажлын төрөл</span><div class="production-hour-head">'+productionShiftHours().map(h=>'<span>'+String(h).padStart(2,'0')+'–'+String((h+1)%24).padStart(2,'0')+'</span>').join('')+'</div><span>Тайлбар</span><span></span></div>')+
+ :'<div class="production-excel-head"><span>№</span><span>Техникийн парк дугаар</span><span>Оператор</span><span>Чиглэл</span><span>Ачих техник</span><div class="production-hour-head">'+productionShiftHours().map(h=>'<span>'+String(h).padStart(2,'0')+'–'+String((h+1)%24).padStart(2,'0')+'</span>').join('')+'</div><span>Тайлбар</span><span></span></div>')+
  '<div id="productionRows"></div></div></div>'+
  (activeProductionGroup==='drill'?'<datalist id="productionDrillBlocks">'+[...new Set([...blockLocations,...productionLogs].map(x=>String(x.block_code||'').trim()).filter(Boolean))].map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>':'')+
  '<div class="production-grid-actions"><button type="button" id="addProductionRow">＋ Мөр нэмэх</button><button type="button" class="primary" id="saveProduction">Ээлжийн бүтээлийг хадгалах</button></div></div>';
