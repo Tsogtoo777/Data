@@ -1647,10 +1647,16 @@ function renderDrillNews(){
   return {id:e.id,name:e.name,shiftPlan:shiftPlan,hasPlan:hasEquipmentPlan,achievement:hasEquipmentPlan&&shiftPlan>0?drilled/shiftPlan*100:null,drilled:drilled,recovered:recovered,holes:count};
  });
  const equipmentRows=equipmentBreakdown.map(e=>'<tr><td>'+esc(e.name)+'</td><td class="num">'+(e.hasPlan?e.shiftPlan.toFixed(1)+' м':'—')+'</td><td class="num">'+e.drilled.toFixed(1)+' м</td><td class="num">'+e.recovered.toFixed(1)+' м</td><td class="num">'+(e.achievement===null?'—':e.achievement.toFixed(1)+'%')+'</td><td class="num">'+e.holes+'</td></tr>').join('')||'<tr><td colspan="6" class="dn-empty">Техникийн бүртгэл алга.</td></tr>';
- const slotSummary=slots.map(s=>{
-  const loc=[...new Set(s.rows.map(x=>[x.block_code,x.level_name].filter(Boolean).join(' / ')).filter(Boolean))].join(', ')||'—';
-  return '<tr><td>'+String(s.hour).padStart(2,'0')+':00–'+String((s.hour+1)%24).padStart(2,'0')+':00</td><td class="num">'+s.drilledMeters.toFixed(1)+'</td><td class="num">'+s.recoveryMeters.toFixed(1)+'</td><td class="num">'+s.targetMeters.toFixed(1)+'</td><td class="num">'+s.cumulativeTarget.toFixed(1)+'</td><td class="num">'+s.cumulativeActual.toFixed(1)+'</td><td class="num">'+s.holes+'</td><td>'+esc(loc)+'</td></tr>';
- }).join('');
+ const hourLabels=slots.map(s=>String(s.hour).padStart(2,'0')+':00–'+String((s.hour+1)%24).padStart(2,'0')+':00');
+ const slotLocations=slots.map(s=>[...new Set(s.rows.map(x=>[x.block_code,x.level_name].filter(Boolean).join(' / ')).filter(Boolean))].join(', ')||'—');
+ const slotSummary='<thead><tr><th>Үзүүлэлт</th>'+hourLabels.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
+  '<tr><th>Өрөмдсөн м</th>'+slots.map(s=>'<td class="num">'+s.drilledMeters.toFixed(1)+'</td>').join('')+'</tr>'+
+  '<tr><th>Сэргээлтийн м</th>'+slots.map(s=>'<td class="num">'+s.recoveryMeters.toFixed(1)+'</td>').join('')+'</tr>'+
+  '<tr><th>Цагийн норм</th>'+slots.map(s=>'<td class="num">'+s.targetMeters.toFixed(1)+'</td>').join('')+'</tr>'+
+  '<tr><th>Ээлжийн нийт төлөвлөгөө</th>'+slots.map(s=>'<td class="num">'+s.cumulativeTarget.toFixed(1)+'</td>').join('')+'</tr>'+
+  '<tr><th>Ээлжийн нийт гүйцэтгэл</th>'+slots.map(s=>'<td class="num">'+s.cumulativeActual.toFixed(1)+'</td>').join('')+'</tr>'+
+  '<tr><th>Цооног</th>'+slots.map(s=>'<td class="num">'+s.holes+'</td>').join('')+'</tr>'+
+  '<tr><th>Байршил</th>'+slotLocations.map(loc=>'<td>'+esc(loc)+'</td>').join('')+'</tr></tbody>';
  const emptyRows='<tr><td colspan="8" class="dn-empty">Сонгосон өдөр, ээлжид өрмийн бүтээлийн бүртгэл алга.</td></tr>';
  host.innerHTML=
  '<div class="dn-head"><div><span class="dn-kicker">ӨРӨМДЛӨГИЙН ТАЙЛАН</span><h2>Өрмийн мэдээ</h2><p>Өдрийн болон шөнийн ээлжийн бодит гүйцэтгэл</p></div><div class="dn-actions"><button type="button" id="exportDrillNews">Excel татах</button><button type="button" id="printDrillNews">PDF / Хэвлэх</button></div></div>'+
@@ -1659,7 +1665,7 @@ function renderDrillNews(){
  '<p class="dn-note">Өдрийн нормын 50%-ийг ээлжийн төлөвлөгөө гэж тооцно. Цагийн нормыг цэвэр 10.5 ажиллах цагт хуваарилна: цай/унтлагын цагт 0, ээлж солих хагас цагт хагас норм. Сэргэлтийг өрөмдлөгийн биелэлтэд оруулахгүй.</p>'+
  (prior.eq==='all'?'<section class="dn-panel"><div class="dn-panel-title"><b>Техник тус бүрийн гүйцэтгэл</b><small>Сонгосон ээлжийн дүн</small></div><div class="dn-table-wrap"><table><thead><tr><th>Техник</th><th>Ээлжийн норм</th><th>Өрөмдсөн м</th><th>Сэргэлтийн м</th><th>Биелэлт</th><th>Цооног</th></tr></thead><tbody>'+equipmentRows+'</tbody></table></div></section>':'')+
  '<section class="dn-panel"><div class="dn-panel-title"><div><b>Ээлжийн төлөвлөгөө ба гүйцэтгэл</b><small>'+esc(prior.day)+' · '+(prior.shift==='өдөр'?'Өдрийн ээлж':'Шөнийн ээлж')+'</small></div></div>'+drillNewsChart(slots)+'<div class="dn-legend"><span><i style="background:#f28a36"></i>Цагийн өрөмдлөг</span><span><i style="background:#e6bd35"></i>Сэргэлт</span><span><i style="background:#d6ad32"></i>Цагийн төлөвлөгөө</span><span><i style="background:#8d79d6"></i>Ээлжийн төлөвлөгөө · хуримтлал</span><span><i style="background:#e64c4c"></i>Ээлжийн нийт гүйцэтгэл</span></div>'+
- '<div class="dn-subpanel dn-hourly"><b>Цагийн задаргаа</b><div class="dn-table-wrap"><table><thead><tr><th>Цаг</th><th>Өрөмдсөн м</th><th>Сэргээлтийн м</th><th>Цагийн норм</th><th>Ээлжийн нийт төлөвлөгөө</th><th>Ээлжийн нийт гүйцэтгэл</th><th>Цооног</th><th>Байршил</th></tr></thead><tbody>'+slotSummary+'</tbody></table></div></div></section>'+
+ '<div class="dn-subpanel dn-hourly"><b>Цагийн задаргаа</b><div class="dn-table-wrap"><table class="dn-hourly-matrix">'+slotSummary+'</table></div></div></section>'+
  '<section class="dn-panel"><div class="dn-panel-title"><b>Бүртгэлийн дэлгэрэнгүй</b><small>'+rows.length+' мөр</small></div><div class="dn-table-wrap"><table><thead><tr><th>Цаг</th><th>Техник</th><th>Оператор</th><th>Блок / түвшин</th><th>Ажлын төрөл</th><th>Цооног</th><th>Бүтээл</th></tr></thead><tbody>'+(details||emptyRows)+'</tbody></table></div></section>';
  ['drillNewsDate','drillNewsShift','drillNewsEquipment'].forEach(id=>host.querySelector('#'+id).addEventListener('change',renderDrillNews));
  host.querySelector('#exportDrillNews').addEventListener('click',function(){
