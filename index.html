@@ -81,7 +81,14 @@ select option{background:#101010;color:var(--mak-orange)}
 
 .production-tabs{display:flex;gap:8px;margin:12px 0}.production-grid-scroll{overflow-x:auto;margin-top:12px;border:1px solid #343434;border-radius:10px}.production-grid{min-width:1680px}.production-grid-head,.production-entry-row{display:grid;grid-template-columns:34px 220px 120px 130px 130px minmax(504px,1fr) 140px 36px;gap:6px;align-items:center;padding:8px;border-bottom:1px solid #383838}.production-grid-head{position:sticky;top:0;background:#242424;font-size:11px;font-weight:800}.production-entry-row:nth-child(even){background:#1b1b1b}.production-cell{min-width:0;display:grid;gap:4px;font-size:11px}.production-cell small{font-size:10px;color:#b8b8b8}.production-cell input,.production-cell select{padding:7px 6px;font-size:12px;min-width:0}.production-operator-value,.production-dump-operator{font-size:12px;overflow-wrap:anywhere}.production-grid-actions{display:flex;justify-content:space-between;gap:8px;margin-top:10px}.production-grid-actions button{font-weight:700}.row-number{text-align:center}.row-remove{text-align:center}
 
-.production-excel-grid{min-width:2050px;font-size:12px}.production-excel-head,.production-entry-row{display:grid;grid-template-columns:34px 220px 120px 130px 130px minmax(504px,1fr) 140px 36px;align-items:stretch}.production-excel-head{position:sticky;top:0;z-index:2;background:#568f91;color:#fff;font-weight:800;text-align:center}.production-excel-head>span,.production-fixed-cell{padding:7px 5px;border:1px solid #b7cbd8;display:flex;align-items:center;justify-content:center;min-width:0}.production-entry-row:nth-child(odd){background:#dceaf8}.production-entry-row:nth-child(even){background:#f7e4d7}.production-fixed-cell select,.production-fixed-cell input{font-size:11px;padding:6px 4px;min-width:0}.production-operator-value,.production-dump-operator{font-size:11px;text-align:center;overflow-wrap:anywhere}.production-hour-head,.production-hour-cells{display:grid;grid-template-columns:repeat(12,minmax(58px,1fr))}.production-hour-head span,.production-hour-cell{border:1px solid #b7cbd8;text-align:center;padding:5px 2px}.production-hour-head span{font-size:10px;display:flex;align-items:center;justify-content:center}.production-hour-cell:nth-child(6),.production-hour-cell:nth-child(12){background:#f4c7a5}.production-hour-cell small{display:block;font-size:10px;margin-bottom:3px}.production-hour-cell input{text-align:center;padding:6px 2px;font-size:11px}.production-entry-row .production-hour-cell:nth-child(6),.production-entry-row .production-hour-cell:nth-child(12){background:#f8d1b5}.production-excel-head>span:nth-child(4){background:#528b8d}.production-entry-row .production-fixed-cell:nth-child(4){font-weight:700}.production-grid-actions{position:sticky;left:0}
+.production-excel-grid{min-width:2050px;font-size:12px}.production-excel-head,.production-entry-row{display:grid;grid-template-columns:34px 220px 120px 130px 130px minmax(504px,1fr) 140px 36px;align-items:stretch}.production-excel-head{position:sticky;top:0;z-index:2;background:#568f91;color:#fff;font-weight:800;text-align:center}.production-excel-head>span,.production-fixed-cell{padding:7px 5px;border:1px solid #b7cbd8;display:flex;align-items:center;justify-content:center;min-width:0}.production-entry-row:nth-child(odd){background:#dceaf8}.production-entry-row:nth-child(even){background:#f7e4d7}.production-fixed-cell select,.production-fixed-cell input{font-size:11px;padding:6px 4px;min-width:0}.production-operator-value,.production-dump-operator{font-size:11px;text-align:center;overflow-wrap:anywhere}.production-hour-head,.production-hour-cells{display:grid;grid-template-columns:repeat(12,minmax(58px,1fr))}.production-hour-head span,.production-hour-cell{border:1px solid #b7cbd8;text-align:center;padding:5px 2px}.production-hour-head span{font-size:10px;display:flex;align-items:center;justify-content:center}.production-hour-cell:nth-child(6),.production-hour-cell:nth-child(12){background:#f4c7a5}.production-hour-cell small{display:block;font-size:10px;margin-bottom:3px}.production-hour-cell input{text-align:center;padding:6px 2px;font-size:11px}.production-entry-row .production-hour-cell:nth-child(6),.production-entry-row .production-hour-cell:nth-child(12){background:#f8d1b5}.production-excel-head>span:nth-child(4){background:#528b8d}.production-entry-row .production-fixed-cell:nth-child(4){font-weight:700}.production-trip-total{flex-direction:column;gap:2px;background:#262338}
+.production-trip-total strong{font-size:15px;color:#fff}
+.production-trip-total small{font-size:9px;color:#c9c3dc}
+.production-material-totals{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:8px 10px;background:#171522;border-top:1px solid #49435b;font-size:11px}
+.production-material-totals>strong{color:#fff;margin-right:6px}
+.production-material-totals>span{padding:5px 9px;border:1px solid #514a65;border-radius:7px;background:#292638;color:#e8e2f7}
+.production-material-totals b{color:#c3a5ff;margin-left:5px}
+.production-grid-actions{position:sticky;left:0}
 
 /* Compact Excel-like production entry */
 .production-excel-grid{min-width:1320px;font-size:10px}
@@ -1352,6 +1359,30 @@ function captureProductionRows(){
   });
  });
 }
+function productionTripsForRow(row){
+ return productionShiftHours().reduce((sum,h)=>sum+Math.max(0,Number(row?.hours?.[h]||0)),0);
+}
+function updateProductionTotals(){
+ const rows=productionDraftRowsByGroup[activeProductionGroup]||[];
+ const totals={};
+ rows.forEach((row,index)=>{
+  const trips=productionTripsForRow(row);
+  const rowEl=document.querySelector('.production-entry-row[data-row-index="'+index+'"]');
+  const count=rowEl?.querySelector('.production-row-trip-count');
+  if(count)count.textContent=String(trips);
+  if(trips>0){
+   const material=String(row.material||'Чиглэл сонгоогүй');
+   totals[material]=(totals[material]||0)+trips;
+  }
+ });
+ const host=document.getElementById('productionMaterialTotals');
+ if(!host)return;
+ const entries=Object.entries(totals).sort((a,b)=>a[0].localeCompare(b[0],'mn'));
+ const grand=entries.reduce((sum,item)=>sum+item[1],0);
+ host.innerHTML=entries.length
+  ?'<strong>Нийт рейс: '+grand+'</strong>'+entries.map(([name,count])=>'<span>'+esc(name)+' <b>'+count+'</b></span>').join('')
+  :'<span>Одоогоор рейс бүртгээгүй байна.</span>';
+}
 function productionRowCell(label,content,extra=''){return '<div class="production-cell '+extra+'"><small>'+label+'</small>'+content+'</div>';}
 function productionRowHtml(state,index){
  const item=equipment.find(x=>String(x.id)===String(state.equipmentId));
@@ -1393,7 +1424,7 @@ function productionRowHtml(state,index){
   '<div class="production-fixed-cell"><select data-field="material">'+materialOptions+'</select></div>'+
   '<div class="production-fixed-cell"><select data-field="dumpId">'+(truck?dumpOptions:'<option value="">—</option>')+'</select></div>'+
   '<div class="production-hour-cells">'+hourCells+'</div>'+
-  '<div class="production-fixed-cell"><input data-field="comment" value="'+esc(state.comment||'')+'" placeholder="Тайлбар"></div>'+
+  '<div class="production-fixed-cell production-trip-total"><strong class="production-row-trip-count">'+productionTripsForRow(state)+'</strong><small>рейс</small></div>'+
   remove+
  '</div>';
 }
@@ -1403,6 +1434,7 @@ function renderProductionRows(){
  const allowed=equipment.filter(x=>productionGroup(x)===activeProductionGroup);
  rows.forEach(row=>{if(!row.equipmentId&&allowed.length)row.equipmentId=String(allowed[0].id);});
  host.innerHTML=rows.map(productionRowHtml).join('');
+ updateProductionTotals();
 }
 function renderProduction(){
  captureProductionRows();
@@ -1414,8 +1446,8 @@ function renderProduction(){
  '<div class="production-grid-scroll"><div class="production-excel-grid '+(activeProductionGroup==='drill'?'drill-grid':'truck-grid')+'">'+
  (activeProductionGroup==='drill'
  ?'<div class="production-excel-head drill-production-head"><span>№</span><span>Техник</span><span>Өрмийн мастер</span><span>Байршил</span><span>Цооногийн төрөл</span><div class="production-hour-head drill-hour-head">'+productionShiftHours().map(h=>'<div class="drill-hour-group"><b>'+String(h).padStart(2,'0')+'–'+String((h+1)%24).padStart(2,'0')+'</b><div><small>Цооног</small><small>Метр</small></div></div>').join('')+'</div><span>Нийт цооног</span><span>Нийт метр</span><span>Тайлбар</span><span></span></div>'
- :'<div class="production-excel-head"><span>№</span><span>Техникийн парк дугаар</span><span>Оператор</span><span>Чиглэл</span><span>Ачих техник</span><div class="production-hour-head">'+productionShiftHours().map(h=>'<span>'+String(h).padStart(2,'0')+'–'+String((h+1)%24).padStart(2,'0')+'</span>').join('')+'</div><span>Тайлбар</span><span></span></div>')+
- '<div id="productionRows"></div></div></div>'+
+ :'<div class="production-excel-head"><span>№</span><span>Техникийн парк дугаар</span><span>Оператор</span><span>Чиглэл</span><span>Ачих техник</span><div class="production-hour-head">'+productionShiftHours().map(h=>'<span>'+String(h).padStart(2,'0')+'–'+String((h+1)%24).padStart(2,'0')+'</span>').join('')+'</div><span>Нийт рейс</span><span></span></div>')+
+ '<div id="productionRows"></div><div id="productionMaterialTotals" class="production-material-totals"></div></div></div>'+
  (activeProductionGroup==='drill'?'<datalist id="productionDrillBlocks">'+[...new Set([...blockLocations,...productionLogs].map(x=>String(x.block_code||'').trim()).filter(Boolean))].map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>':'')+
  '<div class="production-grid-actions"><button type="button" id="addProductionRow">＋ Мөр нэмэх</button><button type="button" class="primary" id="saveProduction">Ээлжийн бүтээлийг хадгалах</button></div></div>';
  const activeDay=document.getElementById('productionDate')?.value||day;
@@ -1876,6 +1908,12 @@ document.addEventListener("change", async function(event) {
   if (!ok) input.value=getOperator(input.dataset.operatorId);
 });
 
+document.addEventListener("input",function(event){
+ const field=event.target.closest('.production-entry-row [data-field^="hour-"]');
+ if(!field)return;
+ captureProductionRows();
+ updateProductionTotals();
+});
 document.addEventListener("change", function(event) {
   if (event.target.id === "hourSelect" || event.target.id === "hourDate") renderHour();
   if (event.target.id === "productionDate" || event.target.id === "productionShift") {
@@ -1895,6 +1933,7 @@ document.addEventListener("change", function(event) {
     }
     renderProductionRows();
   }
+  if(event.target.closest('.production-entry-row [data-field="material"]')){captureProductionRows();updateProductionTotals();}
   if (event.target.id === "reportDate" || event.target.id === "reportShift") renderReport();
 });
 
