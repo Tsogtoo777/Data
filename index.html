@@ -3782,6 +3782,12 @@ function uRenderTime(){
 #drillNews .dn-hourly-matrix tbody th:first-child{
  text-align:center!important;
 }
+/* Align location values to the right like the numeric cells */
+#drillNews .dn-hourly-matrix tbody tr:last-child td{
+ text-align:right!important;
+ padding-right:12px!important;
+}
+
 
 </style></head><body><h1>Цаг ашиглалт — Бүх техник</h1><p>Огноо: '+uEsc(utilDate)+' · Цэвэр суурь: 21 цаг/техник</p><table><thead><tr><th>Техник</th><th>Бүтээлтэй цаг</th><th>Ашиглалт</th><th>Бүртгэлтэй цаг</th><th>Норматив</th><th>Давхардал (мин)</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td>'+uEsc(r.equipment.name)+'</td><td>'+uFmt(r.productive/60,1)+'</td><td>'+uFmt(r.utilization,1)+'%</td><td>'+uFmt(r.tracked/60,1)+'</td><td>'+uFmt(r.normative/60,1)+'</td><td>'+uFmt(r.overlap,1)+'</td></tr>';}).join('')+'</tbody></table><p>Бүртгэлгүй хугацааг сул зогсолт гэж автоматаар тооцоогүй.</p><script>window.onload=function(){window.print();};<\/script></body></html>');w.document.close();});
   return;
