@@ -150,34 +150,39 @@ select option{background:#101010;color:var(--mak-orange)}
 .production-entry-card .form-grid input,
 .production-entry-card .form-grid select{width:100%;height:34px;box-sizing:border-box}
 
-/* Drill production entry follows the hourly drilling Excel layout: hole count + meters per hour */
-.production-excel-grid.drill-grid{min-width:2100px!important;font-size:13px!important}
+/* Drill entry: fit the complete 12-hour table in the available panel width */
+.production-excel-grid.drill-grid{width:100%!important;max-width:100%;min-width:0!important;font-size:11px!important;box-sizing:border-box}
 .drill-grid .production-excel-head,.drill-grid .production-entry-row{
- grid-template-columns:30px 170px 130px 110px 145px minmax(1008px,1fr) 90px 90px 110px 34px!important;
+ grid-template-columns:30px 140px 110px 90px 120px minmax(0,1fr) 72px 72px 32px!important;
+ width:100%;min-width:0;box-sizing:border-box;
 }
-.drill-grid .production-excel-head{min-height:68px!important}
-.drill-grid .production-excel-head>span{font-size:12px!important;color:#fff!important;background:#075e65!important;border-color:#39868b!important;padding:6px 4px!important}
-.drill-grid .production-hour-head.drill-hour-head{display:grid;grid-template-columns:repeat(12,minmax(84px,1fr));min-width:0}
-.drill-hour-group{display:grid;grid-template-rows:32px 28px;border:1px solid #39868b;min-width:0;background:#075e65}
-.drill-hour-group>b{display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px}
-.drill-hour-group>div{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #39868b}
-.drill-hour-group small{display:flex;align-items:center;justify-content:center;color:#e8ffff;font-size:10px;font-weight:800;border-right:1px solid #39868b}
-.drill-hour-cells{display:grid!important;grid-template-columns:repeat(24,minmax(42px,1fr))!important;min-width:1008px}
+.drill-grid .production-excel-head{min-height:58px!important}
+.drill-grid .production-excel-head>span{font-size:10px!important;color:#fff!important;background:#075e65!important;border-color:#39868b!important;padding:4px 2px!important;min-width:0;overflow-wrap:anywhere}
+.drill-grid .production-hour-head.drill-hour-head{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));min-width:0;width:100%}
+.drill-hour-group{display:grid;grid-template-rows:28px 24px;border:1px solid #39868b;min-width:0;background:#075e65}
+.drill-hour-group>b{display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;white-space:nowrap}
+.drill-hour-group>div{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #39868b;min-width:0}
+.drill-hour-group small{display:flex;align-items:center;justify-content:center;color:#e8ffff;font-size:8px;font-weight:800;border-right:1px solid #39868b;min-width:0;overflow:hidden}
+.drill-hour-cells{display:grid!important;grid-template-columns:repeat(24,minmax(0,1fr))!important;min-width:0!important;width:100%}
 .drill-hour-pair{display:contents}
-.drill-production-row>.production-fixed-cell{min-height:50px!important;background:#292638!important;border-color:#514b65!important;color:#fff!important;padding:5px!important}
+.drill-production-row>.production-fixed-cell{min-height:46px!important;background:#292638!important;border-color:#514b65!important;color:#fff!important;padding:3px!important;min-width:0;overflow:hidden}
 .drill-production-row>.production-fixed-cell select,.drill-production-row>.production-fixed-cell input{
- width:100%;min-width:0;height:36px!important;min-height:36px!important;
- padding:5px 6px!important;font-size:12px!important;font-weight:700!important;
- color:#fff!important;background:#171522!important;border:1px solid #77718d!important;border-radius:7px!important;
+ width:100%;max-width:100%;min-width:0;box-sizing:border-box;height:32px!important;min-height:28px!important;
+ padding:3px!important;font-size:10px!important;font-weight:700!important;
+ color:#fff!important;background:#171522!important;border:1px solid #77718d!important;border-radius:6px!important;
 }
 .drill-production-row>.production-fixed-cell select option{background:#211e30!important;color:#fff!important}
-.drill-production-row .production-operator-value{font-size:12px!important;line-height:1.35;color:#fff!important;font-weight:800}
-.drill-hour-cells .production-hour-cell{padding:4px 2px!important;background:#292638!important;border-color:#514b65!important;min-width:0}
-.drill-hour-cells .production-hour-cell input{height:34px!important;min-height:34px!important;text-align:center;font-size:12px!important;font-weight:800!important}
-.drill-production-row .drill-total{font-size:14px!important;font-weight:900!important;color:#fff!important;background:#124d55!important}
+.drill-production-row .production-operator-value{font-size:10px!important;line-height:1.25;color:#fff!important;font-weight:800;overflow-wrap:anywhere}
+.drill-hour-cells .production-hour-cell{padding:2px 1px!important;background:#292638!important;border-color:#514b65!important;min-width:0!important;overflow:hidden}
+.drill-hour-cells .production-hour-cell input{width:100%;box-sizing:border-box;height:29px!important;min-height:26px!important;padding:2px 0!important;text-align:center;font-size:10px!important;font-weight:800!important}
+.drill-production-row .drill-total{font-size:12px!important;font-weight:900!important;color:#fff!important;background:#124d55!important;min-width:0;padding:3px!important}
 .drill-production-row:nth-child(even)>.production-fixed-cell{background:#343044!important}
 .drill-production-row:nth-child(even)>.drill-total{background:#155c63!important}
-@media(max-width:900px){.production-excel-grid.drill-grid{min-width:2100px!important}}
+@media(max-width:1100px){
+ .drill-grid .production-excel-head,.drill-grid .production-entry-row{grid-template-columns:26px 118px 94px 76px 100px minmax(0,1fr) 58px 58px 28px!important}
+ .drill-hour-group>b{font-size:8px}
+ .drill-hour-group small{font-size:7px}
+}
 /* Production grid readability: larger typography, stronger contrast, darker rows */
 .production-excel-grid{font-size:13px!important;min-width:1600px!important}
 .production-excel-head,.production-entry-row{
@@ -1410,7 +1415,6 @@ function productionRowHtml(state,index){
    '<div class="production-hour-cells drill-hour-cells">'+hourCells+'</div>'+
    '<div class="production-fixed-cell drill-total">'+totalHoles+'</div>'+
    '<div class="production-fixed-cell drill-total">'+(totalMeters?totalMeters.toFixed(1).replace(/\.0$/,''): '0')+'</div>'+
-   '<div class="production-fixed-cell"><input data-field="comment" value="'+esc(state.comment||'')+'" placeholder="Тайлбар"></div>'+
    remove+
   '</div>';
  }
@@ -1445,7 +1449,7 @@ function renderProduction(){
  '<div class="form-grid"><label>Ээлжийн огноо<input id="productionDate" type="date" value="'+esc(day)+'"></label><label>Ээлж<select id="productionShift"><option value="day"'+(activeProductionShift==='day'?' selected':'')+'>Өдрийн ээлж · 07:00–19:00</option><option value="night"'+(activeProductionShift==='night'?' selected':'')+'>Шөнийн ээлж · 19:00–07:00</option></select></label></div>'+
  '<div class="production-grid-scroll"><div class="production-excel-grid '+(activeProductionGroup==='drill'?'drill-grid':'truck-grid')+'">'+
  (activeProductionGroup==='drill'
- ?'<div class="production-excel-head drill-production-head"><span>№</span><span>Техник</span><span>Өрмийн мастер</span><span>Байршил</span><span>Цооногийн төрөл</span><div class="production-hour-head drill-hour-head">'+productionShiftHours().map(h=>'<div class="drill-hour-group"><b>'+String(h).padStart(2,'0')+'–'+String((h+1)%24).padStart(2,'0')+'</b><div><small>Цооног</small><small>Метр</small></div></div>').join('')+'</div><span>Нийт цооног</span><span>Нийт метр</span><span>Тайлбар</span><span></span></div>'
+ ?'<div class="production-excel-head drill-production-head"><span>№</span><span>Техник</span><span>Өрмийн мастер</span><span>Байршил</span><span>Цооногийн төрөл</span><div class="production-hour-head drill-hour-head">'+productionShiftHours().map(h=>'<div class="drill-hour-group"><b>'+String(h).padStart(2,'0')+'–'+String((h+1)%24).padStart(2,'0')+'</b><div><small>Цооног</small><small>Метр</small></div></div>').join('')+'</div><span>Нийт цооног</span><span>Нийт метр</span><span></span></div>'
  :'<div class="production-excel-head"><span>№</span><span>Техникийн парк дугаар</span><span>Оператор</span><span>Чиглэл</span><span>Ачих техник</span><div class="production-hour-head">'+productionShiftHours().map(h=>'<span>'+String(h).padStart(2,'0')+'–'+String((h+1)%24).padStart(2,'0')+'</span>').join('')+'</div><span>Нийт рейс</span><span></span></div>')+
  '<div id="productionRows"></div><div id="productionMaterialTotals" class="production-material-totals"></div></div></div>'+
  (activeProductionGroup==='drill'?'<datalist id="productionDrillBlocks">'+[...new Set([...blockLocations,...productionLogs].map(x=>String(x.block_code||'').trim()).filter(Boolean))].map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>':'')+
