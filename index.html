@@ -3751,6 +3751,25 @@ function uRenderTime(){
 #drillNews .dn-hourly-matrix thead th:not(:first-child){min-width:92px;text-align:center;white-space:nowrap;}
 #drillNews .dn-hourly-matrix tbody td{text-align:center;white-space:nowrap;}
 #drillNews .dn-hourly-matrix tbody th{white-space:nowrap;}
+/* Center all labels and values in the horizontal hourly breakdown only */
+#drillNews .dn-hourly-matrix th,
+#drillNews .dn-hourly-matrix td{
+ text-align:center!important;
+ vertical-align:middle!important;
+}
+#drillNews .dn-hourly-matrix thead th{
+ padding:8px 5px!important;
+ font-weight:800!important;
+}
+#drillNews .dn-hourly-matrix tbody th,
+#drillNews .dn-hourly-matrix tbody td{
+ padding:7px 5px!important;
+ height:30px;
+}
+#drillNews .dn-hourly-matrix tbody th:first-child{
+ text-align:center!important;
+}
+
 </style></head><body><h1>Цаг ашиглалт — Бүх техник</h1><p>Огноо: '+uEsc(utilDate)+' · Цэвэр суурь: 21 цаг/техник</p><table><thead><tr><th>Техник</th><th>Бүтээлтэй цаг</th><th>Ашиглалт</th><th>Бүртгэлтэй цаг</th><th>Норматив</th><th>Давхардал (мин)</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td>'+uEsc(r.equipment.name)+'</td><td>'+uFmt(r.productive/60,1)+'</td><td>'+uFmt(r.utilization,1)+'%</td><td>'+uFmt(r.tracked/60,1)+'</td><td>'+uFmt(r.normative/60,1)+'</td><td>'+uFmt(r.overlap,1)+'</td></tr>';}).join('')+'</tbody></table><p>Бүртгэлгүй хугацааг сул зогсолт гэж автоматаар тооцоогүй.</p><script>window.onload=function(){window.print();};<\/script></body></html>');w.document.close();});
   return;
  }
