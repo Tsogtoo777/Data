@@ -510,6 +510,19 @@ nav{top:100px!important}
 #authGate .auth-brand-company img{display:block;width:190px;height:auto;max-height:124px;object-fit:contain;border-radius:5px}
 #authGate .auth-card{padding-top:28px}
 @media(max-width:650px){header.etts-header{min-height:88px!important;height:88px!important;padding:5px 14px!important}header.etts-header .etts-header-logo{width:132px!important;height:84px!important;max-height:84px!important}nav{top:88px!important}}
+
+/* Drill hourly matrix styles — document head stylesheet */
+#drillNews .dn-hourly .dn-table-wrap{width:100%;overflow-x:auto;}
+#drillNews .dn-hourly-matrix{width:100%;min-width:1320px;table-layout:fixed;border-collapse:collapse;}
+#drillNews .dn-hourly-matrix th:first-child{width:180px;min-width:180px;text-align:left;position:sticky;left:0;z-index:2;background:#292638;}
+#drillNews .dn-hourly-matrix thead th:not(:first-child){min-width:92px;text-align:center;white-space:nowrap;}
+#drillNews .dn-hourly-matrix tbody td{text-align:center;white-space:nowrap;}
+#drillNews .dn-hourly-matrix tbody th{white-space:nowrap;}
+#drillNews .dn-hourly-matrix th,#drillNews .dn-hourly-matrix td{vertical-align:middle!important;}
+#drillNews .dn-hourly-matrix thead th{padding:8px 5px!important;font-weight:800!important;text-align:center!important;}
+#drillNews .dn-hourly-matrix tbody th,#drillNews .dn-hourly-matrix tbody td{padding:7px 5px!important;height:30px;}
+#drillNews .dn-hourly-matrix tbody th:first-child{text-align:center!important;}
+#drillNews .dn-hourly-matrix tbody tr:last-child td{text-align:right!important;padding-right:12px!important;}
 </style><body>
 <div id="authGate" role="dialog" aria-modal="true" aria-labelledby="authTitle">
   <form id="authForm" class="auth-card">
@@ -774,6 +787,7 @@ async function restoreOfflineSnapshot() {
     if(!saved?.data?.equipment?.length||!saved?.data?.statuses?.length)return false;
     const s=saved.data;
     equipment=s.equipment;statuses=s.statuses;events=s.events||[];
+    window.dataEventEventsLoadError = null;
     productionLogs=s.productionLogs||[];drillPlanRows=s.drillPlanRows||[];sharedOperators=s.sharedOperators||{};
     blockLocations=s.blockLocations||[];operatorSyncReady=true;
     render();renderProduction();renderReport();
@@ -800,8 +814,11 @@ async function loadData() {
 
     try {
       events = await apiAll('equipment_events?select=id,equipment_id,status,start_time,end_time,operator_name,smu,km,comment&order=start_time.desc,id.desc');
-    } catch (_) {
+      window.dataEventEventsLoadError = null;
+    } catch (eventError) {
       events = [];
+      window.dataEventEventsLoadError = String(eventError?.message || eventError);
+      console.error('equipment_events уншиж чадсангүй:', eventError);
     }
 
     try {
@@ -3682,6 +3699,7 @@ function uTimeline(row){
 }
 function uRender(){
  var host=document.getElementById('equipmentUtilizationDashboard');if(!host)return;
+ if(window.dataEventEventsLoadError){host.innerHTML='<div class="ut-empty">Төлөвийн бүртгэл татаж чадсангүй: '+uEsc(window.dataEventEventsLoadError)+'</div>';return;}
  var eqs=typeof equipment!=='undefined'&&Array.isArray(equipment)?equipment:[];
  var evs=typeof events!=='undefined'&&Array.isArray(events)?events:[];
  if(!utilDate){var yesterday=new Date();yesterday.setDate(yesterday.getDate()-1);utilDate=uDateValue(yesterday);}
@@ -3714,6 +3732,7 @@ function uRender(){
 function uRenderTime(){
  var timeView=window.__dataEventTimeView||'single';
  var host=document.getElementById('timeUtilizationDashboard');if(!host)return;
+ if(window.dataEventEventsLoadError){host.innerHTML='<div class="ut-empty">Төлөвийн бүртгэл татаж чадсангүй: '+uEsc(window.dataEventEventsLoadError)+'</div>';return;}
  var eqs=typeof equipment!=='undefined'&&Array.isArray(equipment)?equipment:[];
  var evs=typeof events!=='undefined'&&Array.isArray(events)?events:[];
  if(!utilDate){var yesterday=new Date();yesterday.setDate(yesterday.getDate()-1);utilDate=uDateValue(yesterday);}
@@ -3743,53 +3762,7 @@ function uRenderTime(){
    var detail=[];rows.forEach(function(r){r.segments.forEach(function(p){detail.push({'Техник':r.equipment.name,'Эхлэх':new Date(p.s).toLocaleTimeString('mn-MN',{hour:'2-digit',minute:'2-digit'}),'Дуусах':new Date(p.e).toLocaleTimeString('mn-MN',{hour:'2-digit',minute:'2-digit'}),'Төлөв':p.status,'Хугацаа минут':+((p.e-p.s)/60000).toFixed(0)});});});
    var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(summary),'Нэгдсэн тайлан');XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(detail),'Цагийн дэлгэрэнгүй');XLSX.writeFile(wb,'Tsag_Ashiglalt_Buh_Technik_'+utilDate+'.xlsx');
   });
-  var pdf=host.querySelector('#utFleetPdf');if(pdf)pdf.addEventListener('click',function(){var w=window.open('','_blank');if(!w){alert('PDF хэвлэх цонхыг browser хаалаа. Pop-up зөвшөөрнө үү.');return;}w.document.write('<html><head><title>Цаг ашиглалт '+uEsc(utilDate)+'</title><style>body{font:12px Arial;padding:24px;color:#172033}h1{font-size:20px}table{width:100%;border-collapse:collapse}th,td{padding:7px;border:1px solid #ccd2da;text-align:left}th{background:#edf1f5}@media print{button{display:none}}
-/* Hourly drill breakdown: time runs horizontally across columns */
-#drillNews .dn-hourly .dn-table-wrap{width:100%;overflow-x:auto;}
-#drillNews .dn-hourly-matrix{width:100%;min-width:1320px;table-layout:fixed;border-collapse:collapse;}
-#drillNews .dn-hourly-matrix th:first-child{width:180px;min-width:180px;text-align:left;position:sticky;left:0;z-index:2;background:#292638;}
-#drillNews .dn-hourly-matrix thead th:not(:first-child){min-width:92px;text-align:center;white-space:nowrap;}
-#drillNews .dn-hourly-matrix tbody td{text-align:center;white-space:nowrap;}
-#drillNews .dn-hourly-matrix tbody th{white-space:nowrap;}
-#drillNews .dn-hourly-matrix tbody tr:last-child td{padding:5px 3px!important;}
-#drillNews .dn-hourly-matrix .dn-location-chip{
- display:inline-flex;align-items:center;justify-content:center;
- max-width:100%;min-height:22px;padding:2px 9px;box-sizing:border-box;
- border:1px solid #5b5276;border-radius:999px;
- background:linear-gradient(180deg,#39334d,#2b273a);
- color:#d9c9ff;font-size:10px;font-weight:800;line-height:1.2;
- white-space:normal;overflow-wrap:anywhere;
-}
-#drillNews .dn-hourly-matrix .dn-location-empty{
- color:#777487;font-size:11px;font-weight:500;opacity:.7;
-}
-
-/* Center all labels and values in the horizontal hourly breakdown only */
-#drillNews .dn-hourly-matrix th,
-#drillNews .dn-hourly-matrix td{
- text-align:center!important;
- vertical-align:middle!important;
-}
-#drillNews .dn-hourly-matrix thead th{
- padding:8px 5px!important;
- font-weight:800!important;
-}
-#drillNews .dn-hourly-matrix tbody th,
-#drillNews .dn-hourly-matrix tbody td{
- padding:7px 5px!important;
- height:30px;
-}
-#drillNews .dn-hourly-matrix tbody th:first-child{
- text-align:center!important;
-}
-/* Align location values to the right like the numeric cells */
-#drillNews .dn-hourly-matrix tbody tr:last-child td{
- text-align:right!important;
- padding-right:12px!important;
-}
-
-
-</style></head><body><h1>Цаг ашиглалт — Бүх техник</h1><p>Огноо: '+uEsc(utilDate)+' · Цэвэр суурь: 21 цаг/техник</p><table><thead><tr><th>Техник</th><th>Бүтээлтэй цаг</th><th>Ашиглалт</th><th>Бүртгэлтэй цаг</th><th>Норматив</th><th>Давхардал (мин)</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td>'+uEsc(r.equipment.name)+'</td><td>'+uFmt(r.productive/60,1)+'</td><td>'+uFmt(r.utilization,1)+'%</td><td>'+uFmt(r.tracked/60,1)+'</td><td>'+uFmt(r.normative/60,1)+'</td><td>'+uFmt(r.overlap,1)+'</td></tr>';}).join('')+'</tbody></table><p>Бүртгэлгүй хугацааг сул зогсолт гэж автоматаар тооцоогүй.</p><script>window.onload=function(){window.print();};<\/script></body></html>');w.document.close();});
+  var pdf=host.querySelector('#utFleetPdf');if(pdf)pdf.addEventListener('click',function(){var w=window.open('','_blank');if(!w){alert('PDF хэвлэх цонхыг browser хаалаа. Pop-up зөвшөөрнө үү.');return;}w.document.write('<html><head><title>Цаг ашиглалт '+uEsc(utilDate)+'</title><style>body{font:12px Arial;padding:24px;color:#172033}h1{font-size:20px}table{width:100%;border-collapse:collapse}th,td{padding:7px;border:1px solid #ccd2da;text-align:left}th{background:#edf1f5}@media print{button{display:none}}</style></head><body><h1>Цаг ашиглалт — Бүх техник</h1><p>Огноо: '+uEsc(utilDate)+' · Цэвэр суурь: 21 цаг/техник</p><table><thead><tr><th>Техник</th><th>Бүтээлтэй цаг</th><th>Ашиглалт</th><th>Бүртгэлтэй цаг</th><th>Норматив</th><th>Давхардал (мин)</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td>'+uEsc(r.equipment.name)+'</td><td>'+uFmt(r.productive/60,1)+'</td><td>'+uFmt(r.utilization,1)+'%</td><td>'+uFmt(r.tracked/60,1)+'</td><td>'+uFmt(r.normative/60,1)+'</td><td>'+uFmt(r.overlap,1)+'</td></tr>';}).join('')+'</tbody></table><p>Бүртгэлгүй хугацааг сул зогсолт гэж автоматаар тооцоогүй.</p><script>window.onload=function(){window.print();};<\/script></body></html>');w.document.close();});
   return;
  }
  var legend=Object.keys(UTIL_LABELS).filter(function(k){return k!=='unlogged';}).map(function(k){return '<span><i style="background:'+UTIL_COLORS[k]+'"></i>'+UTIL_LABELS[k]+'</span>';}).join('');
