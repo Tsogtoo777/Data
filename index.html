@@ -1722,10 +1722,12 @@ async function saveEquipmentBlockAssignment(equipmentId,button){
 }
 
 function materialsForLoadingEquipment(equipmentId){
- const active=loadingEquipmentMaterials
-  .filter(x=>String(x.loading_equipment_id)===String(equipmentId)&&x.is_active!==false&&MATERIAL_TYPES.includes(String(x.material_type||'')))
+ const assigned=loadingEquipmentMaterials.filter(x=>String(x.loading_equipment_id)===String(equipmentId));
+ const active=assigned
+  .filter(x=>x.is_active!==false&&MATERIAL_TYPES.includes(String(x.material_type||'')))
   .sort((a,b)=>String(a.material_type).localeCompare(String(b.material_type),'mn'));
- if(active.length)return active;
+ if(active.length||assigned.length)return active;
+ // Fallback only for an offline/legacy snapshot that has not loaded the new table yet.
  const legacy=String(locationFor(equipmentId)?.material_type||'').trim();
  return MATERIAL_TYPES.includes(legacy)?[{id:null,loading_equipment_id:Number(equipmentId),material_type:legacy,is_active:true,_legacy:true}]:[];
 }
