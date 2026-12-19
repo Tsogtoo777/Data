@@ -1103,7 +1103,7 @@ async function meterExcelQ6(){
 
 
 function showPage(page) {
-  if (isReadOnlyViewer() && ['eq','production','handover','shiftReview'].includes(page)) page='dash';
+  if (isReadOnlyViewer() && ['eq','operators','production','handover','shiftReview'].includes(page)) page='dash';
   ["dash","eq","operators","hour","production","report","allTimeline","shiftReview","handover","equipmentUtilization","timeUtilization","drillNews"].forEach(function(id) {
     document.getElementById(id).style.display = id === page ? "block" : "none";
   });
