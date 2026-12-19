@@ -4129,7 +4129,7 @@ function render(){
  const host=$('operators');if(!host)return;
  const canEdit=roleCanManage();
  host.innerHTML='<div class="or-head"><div><div class="or-eyebrow">CENTRAL OPERATOR DIRECTORY</div><h2>Операторын нэгдсэн бүртгэл</h2><p>Албан тушаал нь үндсэн ажлын байр; ажиллах техникүүд нь олон сонголттой тусдаа эрх байна.</p></div><div class="or-head-actions">'+
- '<button type="button" id="orTemplate">Excel загвар</button><button type="button" id="orImport">Excel импортлох</button><button type="button" id="orExport">Excel татах</button><button type="button" id="orLocalImport">Энэ браузерийн хуучин бүртгэлийг шилжүүлэх</button><input id="orFile" type="file" accept=".xlsx,.xls,.csv,.json" hidden></div></div>'+
+ '<button type="button" id="orTemplate">Excel загвар</button><button type="button" id="orImport">Excel импортлох</button><button type="button" id="orExport">Excel татах</button><input id="orFile" type="file" accept=".xlsx,.xls,.csv,.json" hidden></div></div>'+
  '<div class="or-local-note"><b>Төвлөрсөн бүртгэл</b><span>Supabase-д хадгалагдана. Нэвтрэх эрхтэй компьютер бүрт ижил жагсаалт харагдана. Оператор олон төрлийн техник дээр ажилладаг бол “Ажиллах техникүүд” хэсгээс хэд хэдэн ангиллыг зэрэг сонгоно. Албан тушаалд өөрчлөлт орохгүй.</span></div>'+
  (operatorRegistryLoadError?'<div class="or-error">Операторын сан уншигдсангүй: '+esc(operatorRegistryLoadError)+'</div>':'')+
  '<div class="or-layout">'+
@@ -4204,7 +4204,6 @@ function render(){
  });
  $('orTemplate').onclick=downloadTemplate;
  $('orImport').onclick=()=>$('orFile').click();
- $('orLocalImport').onclick=importLegacyLocal;
  $('orExport').onclick=exportExcel;
  $('orFile').addEventListener('change',handleFile);
  if(!canEdit&&form)form.hidden=true;
@@ -4292,26 +4291,6 @@ async function handleFile(ev){
   await AppDialog.alert(records.length+' оператор Supabase-д амжилттай хадгалагдлаа.',{title:'Импорт амжилттай'});
  }catch(error){await AppDialog.alert(error.message||String(error),{title:'Excel импортын алдаа',tone:'warning'});}
  finally{ev.target.value='';}
-}
-async function importLegacyLocal(){
- try{
-  const old=JSON.parse(localStorage.getItem('data_event_operator_roster_v1')||'[]');
-  if(!Array.isArray(old)||!old.length){await AppDialog.alert('Энэ браузерт шилжүүлэх хуучин оператор олдсонгүй.');return;}
-  const existing=new Map(rows().map(x=>[codeOf(x).toUpperCase(),x]));
-  const records=old.map(x=>normalizeImportRow({
-   'Ажилтны код':x.employee_code||x.code,
-   'Овог нэр':x.full_name||x.name,
-   'Үндсэн албан тушаал':x.position_title||x.position,
-   'Ажиллах техникүүд':x.equipment_families||[],
-   'Бүх техник':x.all_equipment?'Тийм':'Үгүй',
-   'Идэвхтэй':x.is_active===false?'Үгүй':'Тийм',
-   'Нэмэлт тэмдэглэл':x.notes||''
-  },existing)).filter(Boolean);
-  const missing=records.filter(x=>!x.all_equipment&&!x.equipment_families.length);
-  if(missing.length)throw Error(missing.length+' хуучин операторт ажиллах техник тодорхойгүй байна. Эхлээд Excel/бүртгэлийн хуудаснаас техникээ онооно уу.');
-  const yes=await AppDialog.confirm(old.length+' хуучин операторыг энэ браузераас Supabase-д шилжүүлэх үү? Хуучин localStorage нөөцийг автоматаар устгахгүй.',{title:'Хуучин бүртгэл шилжүүлэх',confirmText:'Шилжүүлэх'});
-  if(!yes)return;await upsertRows(records);await AppDialog.alert(records.length+' оператор шилжлээ. Хуучин локал нөөц хэвээр үлдсэн.',{title:'Шилжүүлэлт амжилттай'});
- }catch(error){await AppDialog.alert(error.message||String(error),{title:'Шилжүүлэлтийн алдаа'});}
 }
 function exportExcel(){
  const values=[['Ажилтны код','Овог нэр','Үндсэн албан тушаал','Ажиллах техникүүд','Бүх техник','Идэвхтэй','Нэмэлт тэмдэглэл'],...rows().map(x=>[codeOf(x),labelOf(x),positionOf(x),familyLabels(familyList(x)).join('; '),x.all_equipment?'Тийм':'Үгүй',x.is_active===false?'Үгүй':'Тийм',x.notes||''])];
