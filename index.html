@@ -1753,7 +1753,7 @@ async function registerLoadingEquipmentMaterialIfMissing(equipmentId,material){
  (productionDraftRowsByGroup.truck||[]).forEach(row=>{
   if(String(row.dumpId)!==loaderKey)return;
   const hasSaved=Object.keys(row._savedByHour||{}).length>0;
-  if(row._autoMaterialFromLoaderId===loaderKey||!row.material||(!hasSaved&&row.material===next)){
+  if(!hasSaved&&(row._autoMaterialFromLoaderId===loaderKey||!row.material)){
    row.material=next;
    row._autoMaterialFromLoaderId=loaderKey;
   }
