@@ -1555,7 +1555,9 @@ function equipmentLocationCard(item){
 function equipmentWorkingLoadingCard(item){
  if(!isDumpTruck(item))return '';
  const current=loadingAssignmentFor(item.id)?.loading_equipment_id,loader=loadingEquipmentForDump(item.id);
- return '<div class="equipment-working-loader" style="margin-top:9px;padding:9px;border:1px solid #4a465d;border-radius:9px;background:#211f2d"><label style="display:block;font-size:12px;color:#c8c5d8">🚜 Ажиллаж буй экскаватор / ачигч<select data-loading-equipment-id="'+esc(item.id)+'" style="width:100%;margin-top:6px;box-sizing:border-box"><option value="">Ачих техник сонгох</option>'+equipment.filter(isLoadingEquipment).map(x=>'<option value="'+esc(x.id)+'"'+(String(x.id)===String(current)?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label><small style="display:block;margin-top:5px;color:#bcb8ce">'+(loader?'Материал: '+esc(locationFor(loader.id)?.material_type||'тохируулаагүй')+' · Байршил: '+esc(locationSummaryForEquipment(loader.id)||'тодорхойгүй'):'Ачих техник сонгоогүй байна')+'</small></div>';
+ const block=loader?currentBlockAssignment(loader.id):null;
+ const blockText=block?block.block_code+' / '+block.level_name:'блок оноогоогүй';
+ return '<div class="equipment-working-loader" style="margin-top:9px;padding:9px;border:1px solid #4a465d;border-radius:9px;background:#211f2d"><label style="display:block;font-size:12px;color:#c8c5d8">🚜 Ажиллаж буй экскаватор / ачигч<select data-loading-equipment-id="'+esc(item.id)+'" style="width:100%;margin-top:6px;box-sizing:border-box"><option value="">Ачих техник сонгох</option>'+equipment.filter(isLoadingEquipment).map(x=>'<option value="'+esc(x.id)+'"'+(String(x.id)===String(current)?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label><small style="display:block;margin-top:5px;color:#bcb8ce">'+(loader?'Блок: '+esc(blockText)+' · Материал: '+esc(locationFor(loader.id)?.material_type||'тохируулаагүй')+' · Байршил: '+esc(locationSummaryForEquipment(loader.id)||'тодорхойгүй'):'Ачих техник сонгоогүй байна')+'</small></div>';
 }
 async function saveEquipmentLocation(equipmentId,locationId,input){
  if(!statusEditorU5())return toast('Байршил өөрчлөх эрх хүрэлцэхгүй.');
@@ -1758,7 +1760,7 @@ function productionRowHtml(state,index){
  }
  const materialValue=state.material||locationFor(defaultDumpId)?.material_type||'';
  const materialOptions='<option value="">Материал сонгох</option>'+MATERIAL_TYPES.map(x=>'<option value="'+esc(x)+'"'+(materialValue===x?' selected':'')+'>'+esc(x)+'</option>').join('');
- const dumpOptions='<option value="">Ачих техник сонгох</option>'+equipment.filter(isLoadingEquipment).map(x=>'<option value="'+esc(x.id)+'"'+(String(x.id)===String(defaultDumpId)?' selected':'')+'>'+esc(x.name)+'</option>').join('');
+ const dumpOptions='<option value="">Ачих техник сонгох</option>'+equipment.filter(isLoadingEquipment).map(x=>{const b=currentBlockAssignment(x.id);return '<option value="'+esc(x.id)+'"'+(String(x.id)===String(defaultDumpId)?' selected':'')+'>'+esc(x.name+(b?' · '+b.block_code+'/'+b.level_name:''))+'</option>';}).join('');
  const hourCells=hours.map(h=>'<div class="production-hour-cell"><small>'+String(h).padStart(2,'0')+'–'+String((h+1)%24).padStart(2,'0')+'</small><input data-field="hour-'+h+'" type="number" min="0" step="1" value="'+esc(state.hours?.[h]??'')+'" placeholder="–"></div>').join('');
  return '<div class="production-entry-row" data-row-index="'+index+'">'+
   '<div class="production-fixed-cell row-number">'+(index+1)+'</div>'+
