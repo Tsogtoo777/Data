@@ -119,13 +119,13 @@ select option{background:#101010;color:var(--mak-orange)}
 .production-entry-card>p{margin:4px 0 7px;font-size:10px}
 .production-tabs{margin:6px 0;gap:5px}
 .production-tabs button{padding:5px 9px;font-size:10px}
-@media(max-width:900px){.production-excel-grid{min-width:1356px}.production-excel-head,.production-entry-row{grid-template-columns:30px 190px 110px 120px 120px minmax(504px,1fr) 120px 32px}}
+@media(max-width:900px){.production-excel-grid{min-width:1496px}.production-excel-head,.production-entry-row{grid-template-columns:30px 180px 110px 115px 115px 130px minmax(504px,1fr) 120px 32px}}
 
 /* Align production table header and entry rows to identical grid tracks */
 .production-excel-head,
 .production-entry-row{
   display:grid;
-  grid-template-columns:34px 220px 120px 130px 130px minmax(504px,1fr) 140px 36px;
+  grid-template-columns:34px 210px 120px 125px 130px 145px minmax(504px,1fr) 140px 36px;
   gap:0!important;
   padding:0!important;
   margin:0!important;
@@ -1707,6 +1707,7 @@ function renderProductionRows(){
   if(!row.equipmentId&&allowed.length)row.equipmentId=String(allowed[0].id);
   if(activeProductionGroup==='truck'&&row.equipmentId&&!row.dumpId)row.dumpId=String(loadingAssignmentFor(row.equipmentId)?.loading_equipment_id||'');
   if(activeProductionGroup==='truck'&&row.dumpId&&!row.material)row.material=locationFor(row.dumpId)?.material_type||'';
+  if(!row.locationId)row.locationId=locationFor(row.equipmentId)?.location_id||locationFor(row.dumpId)?.location_id||'';
  });
  host.innerHTML=rows.map(productionRowHtml).join('');
  updateProductionTotals();
@@ -1721,7 +1722,7 @@ function renderProduction(){
  '<div class="production-grid-scroll"><div class="production-excel-grid '+(activeProductionGroup==='drill'?'drill-grid':'truck-grid')+'">'+
  (activeProductionGroup==='drill'
  ?'<div class="production-excel-head drill-production-head"><span>№</span><span>Техник</span><span>Өрмийн мастер</span><span>Байршил</span><span>Цооногийн төрөл</span><div class="production-hour-head drill-hour-head">'+productionShiftHours().map(h=>'<div class="drill-hour-group"><b>'+String(h).padStart(2,'0')+'–'+String((h+1)%24).padStart(2,'0')+'</b><div><small>Цооног</small><small>Метр</small></div></div>').join('')+'</div><span>Нийт цооног</span><span>Нийт метр</span><span></span></div>'
- :'<div class="production-excel-head"><span>№</span><span>Техникийн парк дугаар</span><span>Оператор</span><span>Материал</span><span>Ачих техник</span><div class="production-hour-head">'+productionShiftHours().map(h=>'<span>'+String(h).padStart(2,'0')+'–'+String((h+1)%24).padStart(2,'0')+'</span>').join('')+'</div><span>Нийт рейс</span><span></span></div>')+
+ :'<div class="production-excel-head"><span>№</span><span>Техникийн парк дугаар</span><span>Оператор</span><span>Материал</span><span>Ачих техник</span><span>Байршил</span><div class="production-hour-head">'+productionShiftHours().map(h=>'<span>'+String(h).padStart(2,'0')+'–'+String((h+1)%24).padStart(2,'0')+'</span>').join('')+'</div><span>Нийт рейс</span><span></span></div>')+
  '<div id="productionRows"></div><div id="productionMaterialTotals" class="production-material-totals"></div></div></div>'+
  (activeProductionGroup==='drill'?'<datalist id="productionDrillBlocks">'+[...new Set([...blockLocations,...productionLogs].map(x=>String(x.block_code||'').trim()).filter(Boolean))].map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>':'')+
  '<div class="production-grid-actions"><button type="button" id="addProductionRow">＋ Мөр нэмэх</button><button type="button" class="primary" id="saveProduction">Ээлжийн бүтээлийг хадгалах</button></div></div>';
@@ -1751,7 +1752,9 @@ async function saveProductionOnce(){
   const productionMaterial=drill?null:(d.material||locationFor(dumpId)?.material_type||'');
   if(!drill&&!productionMaterial)throw Error((i+1)+'-р мөр: материал сонгоно уу. Экскаватор / ачигч дээр материал тохируулаагүй бол эндээс сонгож болно.');
   if(drill&&!d.productionType)throw Error((i+1)+'-р мөр: цооногийн төрөл сонгоно уу.');
-  const target=truck?dump:item,loc=locationFor(target?.id)||{};
+  const defaultLocationId=locationFor(item.id)?.location_id||locationFor(dump?.id)?.location_id||null;
+  const selectedLocation=workLocationFor(d.locationId||defaultLocationId);
+  const legacyLocation=locationFor(truck?dump?.id:item.id)||{};
   for(const h of hours){
    const raw=d.hours?.[h],rawHoles=d.holesByHour?.[h];
    if(drill?(raw==null||raw==='')&&(rawHoles==null||rawHoles===''):(raw==null||raw===''))continue;
@@ -1772,8 +1775,11 @@ async function saveProductionOnce(){
     dump_equipment_id:dumpId,
     dump_operator_name:dumpId?(d.dump_operator_name||savedRecord?.dump_operator_name||getOperator(dumpId)||null):null,
     material_type:productionMaterial||null,
-    block_code:drill?(String(d.blockCode||'').trim().toUpperCase()||savedRecord?.block_code||loc.block_code||null):(savedRecord?.block_code??loc.block_code??null),
-    level_name:savedRecord?.level_name??loc.level_name??null,comment:String(d.comment||'').trim()||null
+    location_id:selectedLocation?.id??savedRecord?.location_id??null,
+    location_label:selectedLocation?workLocationDisplay(selectedLocation):(savedRecord?.location_label||null),
+    block_code:selectedLocation?.block_code??savedRecord?.block_code??legacyLocation.block_code??null,
+    level_name:selectedLocation?.level_name??savedRecord?.level_name??legacyLocation.level_name??null,
+    comment:String(d.comment||'').trim()||null
    };
    if(savedId)updates.push({id:savedId,payload});
    else inserts.push(payload);
@@ -2206,17 +2212,19 @@ document.addEventListener("change", function(event) {
     renderProduction();
   }
   const productionField=event.target.closest('.production-entry-row [data-field]');
-  if(productionField&&(productionField.dataset.field==='equipmentId'||productionField.dataset.field==='dumpId')){
+  if(productionField&&(productionField.dataset.field==='equipmentId'||productionField.dataset.field==='dumpId'||productionField.dataset.field==='locationId')){
     captureProductionRows();
     const rowEl=productionField.closest('.production-entry-row'),index=Number(rowEl.dataset.rowIndex);
     const drafts=productionDraftRowsByGroup[activeProductionGroup],prior=drafts[index]||{};
-    if(productionField.dataset.field==='equipmentId'){
+    if(productionField.dataset.field==='locationId'){
+      drafts[index]={...prior,locationId:productionField.value};
+    }else if(productionField.dataset.field==='equipmentId'){
       const nextItem=equipment.find(x=>String(x.id)===String(productionField.value));
       const nextLoader=is830(nextItem)?String(loadingAssignmentFor(nextItem.id)?.loading_equipment_id||''):'';
-      drafts[index]={...prior,equipmentId:productionField.value,dumpId:nextLoader,material:nextLoader?(locationFor(nextLoader)?.material_type||''):'',_savedByHour:{},_recordMetaByHour:{},operator_name:'',dump_operator_name:nextLoader?getOperator(nextLoader):''};
+      drafts[index]={...prior,equipmentId:productionField.value,dumpId:nextLoader,material:nextLoader?(locationFor(nextLoader)?.material_type||''):'',locationId:locationFor(productionField.value)?.location_id||locationFor(nextLoader)?.location_id||'',_savedByHour:{},_recordMetaByHour:{},operator_name:'',dump_operator_name:nextLoader?getOperator(nextLoader):''};
     }else{
       const nextLoader=productionField.value;
-      drafts[index]={...prior,dumpId:nextLoader,dump_operator_name:getOperator(nextLoader),material:nextLoader?(locationFor(nextLoader)?.material_type||''):''};
+      drafts[index]={...prior,dumpId:nextLoader,dump_operator_name:getOperator(nextLoader),material:nextLoader?(locationFor(nextLoader)?.material_type||''):'',locationId:locationFor(prior.equipmentId)?.location_id||locationFor(nextLoader)?.location_id||''};
     }
     renderProductionRows();
   }
