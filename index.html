@@ -1151,30 +1151,118 @@ function equipmentGroupTabs() {
   ).join('') + '</div>';
 }
 const DATA_OPERATOR_ROSTER=[{"code":"MAK7219","name":"Н.Дүүрэнбилэг","position":"РС-3000 экскаваторын оператор"},{"code":"ETS2507","name":"Л.Бат-Өлзий","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0667","name":"С.Сүлеймен","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0663","name":"Х.Сүхбаатар","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0662","name":"П.Номинхаан","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0661","name":"Д.Зургаанжин","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0660","name":"Т.Нарантуяа","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0659","name":"Б.Цогтбаатар","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0651","name":"Р.Энхтүвшин","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0603","name":"Б.Мөнхүү","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0496","name":"Г.Баяртулга","position":"РС-4000 экскаваторын оператор"},{"code":"ETS0481","name":"О.Мөнхцог","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0465","name":"Т.Баярхүү","position":"РС-4000 экскаваторын оператор"},{"code":"ETS0451","name":"Ж.Гомбо","position":"WA-900 ачигчийн оператор"},{"code":"ETS0438","name":"Ц.Батзолбоо","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0432","name":"Ц.Батмөнх","position":"РС-4000 экскаваторын оператор"},{"code":"ETS0429","name":"О.Батзориг","position":"САТ-16М автогрейдерын оператор"},{"code":"ETS0405","name":"Д.Баттөр","position":"WA-900 ачигчийн оператор"},{"code":"ETS0376","name":"Ж.Оюунболд","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0358","name":"Б.Цогтбаяр","position":"Бульдозерийн оператор"},{"code":"ETS0354","name":"Г.Эрдэнэхүү","position":"Бульдозерийн оператор"},{"code":"ETS0349","name":"Т.Хасбаатар","position":"САТ-16М автогрейдерын оператор"},{"code":"ETS0346","name":"Е.Батзул","position":"WA-900 ачигчийн оператор"},{"code":"ETS0344","name":"Ц.Мөнх-Од","position":"РС-3000 экскаваторын оператор"},{"code":"ETS0340","name":"Г.Наранбаатар","position":"САТ-16М автогрейдерын оператор"},{"code":"ETS0307","name":"Ш.Ариунбаяр","position":"WA-900 ачигчийн оператор"},{"code":"ETS0289","name":"С.Саранхүү Эцс","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0247","name":"Ц.Гантулга","position":"РС-3000 экскаваторын оператор"},{"code":"ETS0242","name":"Э.Батдэлгэр","position":"РС-3000 экскаваторын оператор"},{"code":"ETS0239","name":"Б.Ест-Отгон","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0234","name":"Д.Бямбатогоо","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0233","name":"Ж.Бямбаахүү","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0229","name":"Б.Энх-Орших","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0221","name":"П.Тэмүүжин","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0218","name":"Ө.Бавуугарьд","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0217","name":"П.Мэндбаяр","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0216","name":"Ө.Түмэнбаяр","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0210","name":"В.Мягмардорж","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0209","name":"Б.Энхжаргал","position":"Бульдозерийн оператор"},{"code":"ETS0204","name":"З.Эрдэнэбилэг","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0196","name":"Ц.Ганзориг","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0194","name":"О.Гөөгөө","position":"Бульдозерийн оператор"},{"code":"ETS0149","name":"Г.Мөнхсайхан","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0084","name":"Д.Галмандах","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0069","name":"Б.Бат-Эрдэнэ","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0445","name":"Норов Ганболд","position":"Зам усалгааны машины жолооч"},{"code":"ETS0417","name":"Балсан Мөнхсүгир","position":"Усны машины жолооч"},{"code":"ETS0219","name":"Баярсайхан Эрдэнэчулуун","position":"Усны машины жолооч"},{"code":"ETS0100","name":"Батболд Бат-Ирээдүй","position":"Усны машины жолооч"},{"code":"ETS0073","name":"Дашзэвэг Гомбодорж","position":"Усны машины жолооч"},{"code":"ETS0427","name":"Мөнхбат Гантөмөр","position":"Тэсэлгээний өрмийн туслах"},{"code":"ETS0463","name":"Мялаабаатар Мөнхбаатар","position":"Тэсэлгээний өрмийн туслах"},{"code":"ETS0442","name":"Уранчимэг Наранбадрах","position":"Тэсэлгээний өрмийн туслах"},{"code":"ETS0666","name":"Ванчиг Бат-Өлзий","position":"Тэсэлгээний өрмийн туслах"},{"code":"ETS0428","name":"Буд Нямдорж","position":"Тэсэлгээний өрмийн туслах"},{"code":"ETS0664","name":"Сумъяа Ганзориг","position":"Тэсэлгээний өрмийн туслах"},{"code":"ETS0515","name":"Даваа Чинбат","position":"Тэсэлгээний өрмийн туслах"},{"code":"ETS0681","name":"Мягмаржав Давааням","position":"Тэсэлгээний өрмийн мастер"},{"code":"ETS0485","name":"Эрдэнэбилэг Бямбасайхан","position":"Тэсэлгээний өрмийн мастер"},{"code":"ETS0180","name":"Насанбат Батбилэг","position":"Тэсэлгээний өрмийн мастер"},{"code":"ETS0528","name":"Оюунцэцэг Ганзориг","position":"Тэсэлгээний өрмийн мастер"},{"code":"ETS0255","name":"Ган-Өлзий Мөнх-Оргил","position":"Тэсэлгээний өрмийн мастер"},{"code":"ETS0284","name":"Долдбаяр Буянтогтох","position":"Тэсэлгээний өрмийн мастер"},{"code":"ETS0258","name":"Ган Мөнх-Оргил","position":"Тэсэлгээний өрмийн мастер"},{"code":"73361","name":"Б.Баярцэнгэл","position":"Усны машины жолооч / 830 автосамосвалын оператор","equipment_families":["water","830"]}];
-function rosterOperatorOptions(item,current,query=''){
+
+function rosterOperatorMatches(item,query=''){
  const list=DataEventOperators.candidates(getOperatorRoster(),item);
  const q=String(query||'').trim().toLocaleLowerCase();
- const operatorName=x=>String(x.full_name??x.name??'').trim();
- const operatorCode=x=>String(x.employee_code??x.code??'').trim();
- const operatorPosition=x=>String(x.position_title??x.position??'').trim();
- const filtered=list.filter(x=>(operatorName(x)+' '+operatorCode(x)+' '+operatorPosition(x)).toLocaleLowerCase().includes(q));
- let text='<option value="">Оператор сонгох</option>';
- if(current&&!filtered.some(x=>operatorName(x)===current))text+='<option selected value="'+esc(current)+'">'+esc(current)+' (одоогийн бүртгэл)</option>';
- text+=filtered.map(x=>{
-  const name=operatorName(x),code=operatorCode(x),position=operatorPosition(x);
-  const detail=[code,position].filter(Boolean).join(' · ');
-  return '<option value="'+esc(name)+'"'+(name===current?' selected':'')+'>'+esc(name+(detail?' · '+detail:''))+'</option>';
+ const nameOf=x=>String(x.full_name??x.name??'').trim();
+ const codeOf=x=>String(x.employee_code??x.code??'').trim();
+ const positionOf=x=>String(x.position_title??x.position??'').trim();
+ return list.filter(x=>nameOf(x)&&codeOf(x)&&positionOf(x)&&
+  (/^[А-ЯӨҮЁA-Z][. ]?[А-ЯӨҮЁA-Z][А-ЯӨҮЁа-яөүёA-Za-z .'-]*$/.test(nameOf(x))||/^[А-ЯӨҮЁA-Z][А-ЯӨҮЁа-яөүёA-Za-z .'-]+$/.test(nameOf(x)))&&
+  (nameOf(x)+' '+codeOf(x)+' '+positionOf(x)).toLocaleLowerCase().includes(q));
+}
+function rosterOperatorMenuHtml(item,query=''){
+ const matches=rosterOperatorMatches(item,query);
+ if(!matches.length)return '<div class="roster-option-empty">Тохирох оператор олдсонгүй.</div>';
+ return matches.map(x=>{
+  const name=String(x.full_name??x.name??'').trim();
+  const code=String(x.employee_code??x.code??'').trim();
+  const position=String(x.position_title??x.position??'').trim();
+  return '<button type="button" class="roster-option" data-operator-option="'+esc(name)+'" data-operator-code="'+esc(code)+'" data-operator-position="'+esc(position)+'">'+
+   '<span class="roster-option-name">'+esc(name)+'</span>'+
+   '<span class="roster-option-meta">'+esc([code,position].filter(Boolean).join(' · '))+'</span>'+
+  '</button>';
  }).join('');
- return {text,count:filtered.length,total:list.length};
+}
+function updateRosterOperatorDisplay(root,name,code='',position=''){
+ if(!root)return;
+ const nameNode=root.querySelector('[data-operator-selected-name]');
+ const metaNode=root.querySelector('[data-operator-selected-meta]');
+ const openButton=root.querySelector('[data-operator-open]');
+ if(nameNode)nameNode.textContent=name||'Оператор сонгоогүй';
+ if(metaNode)metaNode.textContent=[code,position].filter(Boolean).join(' · ')||(name?'Өмнөх бүртгэл':'Нэр сонгоогүй');
+ if(openButton)openButton.textContent=name?'Өөрчлөх':'Оператор сонгох';
 }
 function rosterOperatorPicker(item,current){
  const list=DataEventOperators.candidates(getOperatorRoster(),item);
- if(!list.length)return '<input data-operator-id="'+esc(item.id)+'" value="'+esc(current)+'" placeholder="Операторын нэр">';
- const options=rosterOperatorOptions(item,current);
- return '<div class="roster-picker"><input type="search" data-operator-search="'+esc(item.id)+'" placeholder="Нэр эсвэл ажилтны кодоор хайх" aria-label="Оператор хайх" autocomplete="off"><select data-operator-id="'+esc(item.id)+'" aria-label="'+esc(item.name)+' оператор">'+options.text+'</select><small data-operator-count="'+esc(item.id)+'">'+options.count+' оператор · техникийн эрхээр шүүсэн</small></div>';
+ if(!list.length)return '<input data-operator-id="'+esc(item.id)+'" name="operator_manual_'+esc(item.id)+'" value="'+esc(current)+'" placeholder="Операторын нэр" autocomplete="new-password" spellcheck="false">';
+ const selected=list.find(x=>String(x.full_name??x.name??'').trim()===String(current||''));
+ const selectedCode=selected?String(selected.employee_code??selected.code??''):'';
+ const selectedPosition=selected?String(selected.position_title??selected.position??''):'';
+ const details=selected?[selectedCode,selectedPosition].filter(Boolean).join(' · '):(current?'Одоогийн бүртгэл':'Нэр сонгоогүй');
+ return '<div class="roster-picker" data-roster-picker="'+esc(item.id)+'">'+
+  '<input type="hidden" data-operator-id="'+esc(item.id)+'" value="'+esc(current||'')+'">'+
+  '<div class="roster-current">'+
+   '<span class="roster-avatar" aria-hidden="true">👤</span>'+
+   '<span class="roster-current-main"><strong data-operator-selected-name>'+esc(current||'Оператор сонгоогүй')+'</strong><small data-operator-selected-meta>'+esc(details)+'</small></span>'+
+   '<button type="button" data-operator-open="'+esc(item.id)+'">'+(current?'Өөрчлөх':'Оператор сонгох')+'</button>'+
+  '</div>'+
+  '<div class="roster-search-panel" data-operator-panel="'+esc(item.id)+'" hidden>'+
+   '<input type="search" data-operator-search="'+esc(item.id)+'" name="operator_search_'+esc(item.id)+'" placeholder="Нэр, код, албан тушаалаар хайх" aria-label="Оператор хайх" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false">'+
+   '<div class="roster-options" data-operator-options>'+rosterOperatorMenuHtml(item)+'</div>'+
+   '<small class="roster-option-count" data-operator-count>'+list.length+' оператор · техникийн эрхээр шүүсэн</small>'+
+   '<button type="button" class="roster-cancel" data-operator-close="'+esc(item.id)+'">Болих</button>'+
+  '</div>'+
+ '</div>';
 }
-document.addEventListener('input',function(event){const input=event.target;if(!input.matches('[data-operator-search]'))return;const box=input.closest('.roster-picker'),select=box.querySelector('select'),item=equipment.find(x=>String(x.id)===String(input.dataset.operatorSearch));if(!item)return;const result=rosterOperatorOptions(item,select.value,input.value);select.innerHTML=result.text;box.querySelector('small').textContent=result.count+' / '+result.total+' тохирох оператор';});
-(function(){const style=document.createElement('style');style.textContent='.operator-row .roster-picker{flex:1;min-width:0;display:grid;gap:6px}.roster-picker input,.roster-picker select{width:100%;box-sizing:border-box;min-width:0;font-size:13px}.roster-picker small{font-size:11px;color:#bda99a}.operator-row{align-items:center}';document.head.append(style);})();
+document.addEventListener('input',function(event){
+ const input=event.target;
+ if(!input.matches('[data-operator-search]'))return;
+ const root=input.closest('.roster-picker'),item=equipment.find(x=>String(x.id)===String(input.dataset.operatorSearch));
+ if(!root||!item)return;
+ const matches=rosterOperatorMatches(item,input.value);
+ root.querySelector('[data-operator-options]').innerHTML=rosterOperatorMenuHtml(item,input.value);
+ root.querySelector('[data-operator-count]').textContent=matches.length+' / '+DataEventOperators.candidates(getOperatorRoster(),item).length+' оператор';
+});
+document.addEventListener('click',function(event){
+ const option=event.target.closest('[data-operator-option]');
+ if(option){
+  const root=option.closest('.roster-picker'),hidden=root?.querySelector('[data-operator-id]');
+  if(!root||!hidden)return;
+  hidden.value=option.dataset.operatorOption||'';
+  updateRosterOperatorDisplay(root,hidden.value,option.dataset.operatorCode||'',option.dataset.operatorPosition||'');
+  const panel=root.querySelector('.roster-search-panel');if(panel)panel.hidden=true;
+  hidden.dispatchEvent(new Event('change',{bubbles:true}));
+  return;
+ }
+ const open=event.target.closest('[data-operator-open]');
+ if(open){
+  const root=open.closest('.roster-picker'),panel=root?.querySelector('.roster-search-panel'),input=panel?.querySelector('[data-operator-search]');
+  if(!panel)return;
+  panel.hidden=!panel.hidden;
+  if(!panel.hidden&&input){input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();}
+  return;
+ }
+ const cancel=event.target.closest('[data-operator-close]');
+ if(cancel){const root=cancel.closest('.roster-picker'),panel=root?.querySelector('.roster-search-panel');if(panel)panel.hidden=true;return;}
+ if(!event.target.closest('.roster-picker'))document.querySelectorAll('.roster-search-panel:not([hidden])').forEach(x=>x.hidden=true);
+});
+(function(){
+ const style=document.createElement('style');
+ style.textContent=`
+ .operator-row{align-items:center;gap:6px}
+ .operator-row .roster-picker{flex:1;min-width:0;display:block}
+ .roster-picker [hidden]{display:none!important}
+ .roster-current{display:flex;align-items:center;gap:7px;min-width:0;padding:6px 7px;border:1px solid var(--ui-line,#485361);border-radius:8px;background:#171d25}
+ .roster-avatar{width:27px;height:27px;flex:0 0 27px;display:grid;place-items:center;border-radius:7px;background:#303443;font-size:13px}
+ .roster-current-main{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px}
+ .roster-current-main strong{font-size:12px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#edf0f4}
+ .roster-current-main small{font-size:10px;line-height:1.2;color:#aeb8c6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .roster-current [data-operator-open]{flex:0 0 auto;padding:5px 7px;min-height:27px;font-size:10px;white-space:nowrap}
+ .roster-search-panel{position:relative;margin-top:5px;padding:7px;border:1px solid #495366;border-radius:8px;background:#1c222d;box-shadow:0 8px 20px rgba(0,0,0,.22);z-index:8}
+ .roster-search-panel input[type=search]{width:100%;min-width:0;box-sizing:border-box;padding:7px 9px;min-height:32px;border:1px solid #4b5668;border-radius:7px;background:#111821;color:#edf0f4;font-size:11px}
+ .roster-options{display:grid;gap:3px;max-height:190px;overflow:auto;margin-top:6px}
+ .roster-option{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:6px 8px;border:1px solid transparent;border-radius:6px;background:#252d39;color:#edf0f4;text-align:left;cursor:pointer}
+ .roster-option:hover,.roster-option:focus-visible{background:#303c4c;border-color:#778ba4;outline:none}
+ .roster-option-name{font-size:11px;font-weight:750;line-height:1.25}
+ .roster-option-meta{font-size:9px;line-height:1.25;color:#b6c1cf}
+ .roster-option-empty{padding:12px 7px;text-align:center;color:#b6c1cf;font-size:11px}
+ .roster-option-count{display:block;margin-top:5px;color:#aeb8c6;font-size:9px}
+ .roster-cancel{margin-top:5px;padding:4px 7px;min-height:24px;font-size:10px}
+ `;
+ document.head.append(style);
+})();
 
 function renderEquipment(){
   document.getElementById("eq").innerHTML =
@@ -2294,7 +2382,13 @@ document.addEventListener("change", async function(event) {
   if (!event.target.matches("[data-operator-id]")) return;
   const input=event.target;
   const ok=await saveOperator(input.dataset.operatorId,input.value);
-  if (!ok) input.value=getOperator(input.dataset.operatorId);
+  if (!ok) {
+    input.value=getOperator(input.dataset.operatorId);
+    const root=input.closest('.roster-picker');
+    const item=equipment.find(x=>String(x.id)===String(input.dataset.operatorId));
+    const selected=item?DataEventOperators.candidates(getOperatorRoster(),item).find(x=>String(x.full_name??x.name??'').trim()===input.value):null;
+    updateRosterOperatorDisplay(root,input.value,selected?.employee_code||selected?.code||'',selected?.position_title||selected?.position||'');
+  }
 });
 
 document.addEventListener("input",function(event){
