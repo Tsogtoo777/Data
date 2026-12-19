@@ -1844,7 +1844,8 @@ async function saveDumpLoadingAssignment(dumpId,loadingId,input){
   workingAssignments=await api('equipment_loading_assignments?select=*');
   const isProductionVisible=document.getElementById('production')?.style.display!=='none';
   if(isProductionVisible)captureProductionRows();
-  (productionDraftRowsByGroup.truck||[]).forEach(row=>{
+  const truckDrafts=productionDraftRowsByGroup.truck||(productionDraftRowsByGroup.truck=[]);
+  truckDrafts.forEach(row=>{
    if(String(row.equipmentId)!==String(dumpId))return;
    const hasSaved=Object.keys(row._savedByHour||{}).length>0;
    if(hasSaved)return;
@@ -1852,8 +1853,10 @@ async function saveDumpLoadingAssignment(dumpId,loadingId,input){
    row.dump_operator_name=next?getOperator(next):'';
    row.material=next?materialForLoadingEquipment(next):'';
    row._autoMaterialFromLoaderId=next;
+   row._autoAssignedDumpRow=true;
    row.locationId=locationFor(dumpId)?.location_id||locationFor(next)?.location_id||row.locationId||'';
   });
+  if(next)syncAssignedDumpProductionRows(truckDrafts);
   await saveOfflineSnapshot();
   renderEquipment();
   if(isProductionVisible&&activeProductionGroup==='truck')renderProductionRows();
@@ -2060,12 +2063,47 @@ function productionRowHtml(state,index){
   remove+
  '</div>';
 }
+function syncAssignedDumpProductionRows(rows=productionDraftRowsByGroup.truck||[]){
+ if(!Array.isArray(rows))return rows;
+ const dumps=equipment.filter(is830);
+ const links=(workingAssignments||[])
+  .filter(link=>link?.dump_equipment_id&&link?.loading_equipment_id)
+  .map(link=>({
+   dump:dumps.find(x=>String(x.id)===String(link.dump_equipment_id)),
+   loader:equipment.find(x=>String(x.id)===String(link.loading_equipment_id))
+  }))
+  .filter(x=>x.dump&&x.loader&&isLoadingEquipment(x.loader));
+ const represented=new Set(rows.map(row=>String(row?.equipmentId||'')).filter(Boolean));
+ links.forEach(({dump,loader})=>{
+  const dumpId=String(dump.id),loaderId=String(loader.id);
+  if(represented.has(dumpId))return;
+  rows.push({
+   equipmentId:dumpId,
+   dumpId:loaderId,
+   material:materialForLoadingEquipment(loaderId),
+   _autoMaterialFromLoaderId:loaderId,
+   _autoAssignedDumpRow:true,
+   operator_name:getOperator(dumpId)||'',
+   dump_operator_name:getOperator(loaderId)||'',
+   locationId:locationFor(dumpId)?.location_id||locationFor(loaderId)?.location_id||'',
+   hours:{},
+   _savedByHour:{},
+   _recordMetaByHour:{}
+  });
+  represented.add(dumpId);
+ });
+ return rows;
+}
 function renderProductionRows(){
  const host=document.getElementById('productionRows');if(!host)return;
  const rows=productionDraftRowsByGroup[activeProductionGroup]||(productionDraftRowsByGroup[activeProductionGroup]=[{}]);
  const allowed=equipment.filter(x=>productionGroup(x)===activeProductionGroup);
  rows.forEach(row=>{
-  if(!row.equipmentId&&allowed.length)row.equipmentId=String(allowed[0].id);
+  if(!row.equipmentId&&allowed.length){
+   const used=new Set(rows.map(x=>String(x.equipmentId||'')).filter(Boolean));
+   const next=allowed.find(x=>!used.has(String(x.id)));
+   if(next)row.equipmentId=String(next.id);
+  }
   if(activeProductionGroup==='truck'&&row.equipmentId&&!row.dumpId)row.dumpId=String(loadingAssignmentFor(row.equipmentId)?.loading_equipment_id||'');
   if(activeProductionGroup==='truck'&&row.dumpId){
    const hasSaved=Object.keys(row._savedByHour||{}).length>0;
@@ -2077,6 +2115,7 @@ function renderProductionRows(){
   }
   if(!row.locationId)row.locationId=locationFor(row.equipmentId)?.location_id||locationFor(row.dumpId)?.location_id||'';
  });
+ if(activeProductionGroup==='truck')syncAssignedDumpProductionRows(rows);
  host.innerHTML=rows.map(productionRowHtml).join('');
  updateProductionTotals();
 }
@@ -2557,7 +2596,7 @@ document.addEventListener("click", async function(event) {
   if(saveBlockButton){await saveEquipmentBlockAssignment(saveBlockButton.dataset.saveEquipmentBlock,saveBlockButton);return;}
   const prodGroup = event.target.closest("[data-production-group]");
   if (prodGroup) { captureProductionRows(); activeProductionGroup=prodGroup.dataset.productionGroup; document.getElementById('productionRows')?.replaceChildren(); renderProduction(); return; }
-  if (event.target.id === "addProductionRow") { captureProductionRows(); productionDraftRowsByGroup[activeProductionGroup].push({}); renderProductionRows(); return; }
+  if (event.target.id === "addProductionRow") { captureProductionRows(); productionDraftRowsByGroup[activeProductionGroup].push({_manualNewRow:true}); renderProductionRows(); return; }
   const removeProductionRow=event.target.closest('[data-remove-production-row]');
   if(removeProductionRow){captureProductionRows();productionDraftRowsByGroup[activeProductionGroup].splice(Number(removeProductionRow.dataset.removeProductionRow),1);renderProductionRows();return;}
   if (event.target.id === "saveProduction") { saveProduction(); return; }
