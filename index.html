@@ -1732,6 +1732,82 @@ async function saveEquipmentLocation(equipmentId,locationId,input){
 }
 
 const MATERIAL_TYPES = ["Хөрс", "Замын дэвсэлт", "Шимт хөрс", "Сульфидын хүдэр", "Балансын бус Сульфидын хүдэр", "Исэлдсэн хүдэр", "Балансын бус исэлдсэн хүдэр", "Бутлуур", "Бусад", "Далан", "Сульфидын хүдэр их", "Сульфидын хүдэр бага"];
+
+function materialForLoadingEquipment(equipmentId){
+ const value=String(locationFor(equipmentId)?.material_type||'').trim();
+ return MATERIAL_TYPES.includes(value)?value:'';
+}
+async function saveEquipmentMaterial(equipmentId){
+ if(!statusEditorU5())return toast('Материал тохируулах эрх хүрэлцэхгүй.');
+ const item=equipment.find(x=>String(x.id)===String(equipmentId));
+ const input=document.querySelector('[data-equipment-material="'+CSS.escape(String(equipmentId))+'"]');
+ const button=document.querySelector('[data-save-equipment-material="'+CSS.escape(String(equipmentId))+'"]');
+ if(!item||!isLoadingEquipment(item)||!input)return;
+ const previous=String(locationFor(equipmentId)?.material_type||'');
+ const next=String(input.value||'').trim();
+ if(next&&!MATERIAL_TYPES.includes(next))return toast('Материалын төрөл буруу байна.');
+ if(previous===next)return toast('Материал өөрчлөгдөөгүй байна.');
+ if(button){button.disabled=true;button.textContent='Хадгалж байна…';}
+ try{
+  await apiRpc('set_equipment_material',{p_equipment_id:Number(equipmentId),p_material_type:next||null});
+  blockLocations=await api('equipment_block_locations?select=*');
+  Object.values(productionDraftRowsByGroup).flat().forEach(row=>{
+   if(String(row.dumpId)!==String(equipmentId))return;
+   const hasSaved=Object.keys(row._savedByHour||{}).length>0;
+   if(row._autoMaterialFromLoaderId===String(equipmentId)||(!row.material&&!hasSaved)){
+    row.material=next;
+    row._autoMaterialFromLoaderId=String(equipmentId);
+   }
+  });
+  await saveOfflineSnapshot();
+  renderEquipment();
+  if(document.getElementById('production')?.style.display!=='none'&&activeProductionGroup==='truck')renderProductionRows();
+  toast(next?'Материал хадгалагдлаа. Шинэ бүтээлийн мөрөнд автоматаар сонгогдоно.':'Материалын тохиргоог цэвэрлэлээ.');
+ }catch(error){
+  input.value=previous;
+  toast('Материал хадгалах алдаа: '+String(error?.message||error));
+ }finally{
+  if(button){button.disabled=false;button.textContent='Хадгалах';}
+ }
+}
+async function saveDumpLoadingAssignment(dumpId,loadingId,input){
+ if(!statusEditorU5())return toast('Ачих техникийн холбоос өөрчлөх эрх хүрэлцэхгүй.');
+ const dump=equipment.find(x=>String(x.id)===String(dumpId));
+ if(!dump||!is830(dump))return;
+ const previous=String(loadingAssignmentFor(dumpId)?.loading_equipment_id||'');
+ const next=String(loadingId||'');
+ if(previous===next)return;
+ const loader=next?equipment.find(x=>String(x.id)===String(next)):null;
+ if(next&&(!loader||!isLoadingEquipment(loader)))return toast('Экскаватор эсвэл ачигч сонгоно уу.');
+ if(input)input.disabled=true;
+ try{
+  await apiRpc('set_dump_loading_equipment',{
+   p_dump_equipment_id:Number(dumpId),
+   p_loading_equipment_id:next?Number(next):null
+  });
+  workingAssignments=await api('equipment_loading_assignments?select=*');
+  const isProductionVisible=document.getElementById('production')?.style.display!=='none';
+  if(isProductionVisible)captureProductionRows();
+  (productionDraftRowsByGroup.truck||[]).forEach(row=>{
+   if(String(row.equipmentId)!==String(dumpId))return;
+   const hasSaved=Object.keys(row._savedByHour||{}).length>0;
+   if(hasSaved)return;
+   row.dumpId=next;
+   row.dump_operator_name=next?getOperator(next):'';
+   row.material=next?materialForLoadingEquipment(next):'';
+   row._autoMaterialFromLoaderId=next;
+   row.locationId=locationFor(dumpId)?.location_id||locationFor(next)?.location_id||row.locationId||'';
+  });
+  await saveOfflineSnapshot();
+  renderEquipment();
+  if(isProductionVisible&&activeProductionGroup==='truck')renderProductionRows();
+  toast(next?'Ачих техник, материалын анхны сонголт автоматаар холбогдлоо.':'Ачих техникийн холбоос салгагдлаа.');
+ }catch(error){
+  if(input)input.value=previous;
+  toast('Ачих техник хадгалах алдаа: '+String(error?.message||error));
+ }finally{if(input)input.disabled=false;}
+}
+
 let activeProductionGroup = "truck";
 function productionGroup(item){return is830(item)?"truck":isDrill(item)?"drill":null;}
 function productionSlotMode(day,hour,now=new Date()){
@@ -1911,8 +1987,9 @@ function productionRowHtml(state,index){
    remove+
   '</div>';
  }
- const materialValue=state.material||locationFor(defaultDumpId)?.material_type||'';
- const materialOptions='<option value="">Материал сонгох</option>'+MATERIAL_TYPES.map(x=>'<option value="'+esc(x)+'"'+(materialValue===x?' selected':'')+'>'+esc(x)+'</option>').join('');
+ const materialValue=state.material||'';
+ const materialPlaceholder=defaultDumpId&&!materialForLoadingEquipment(defaultDumpId)?'Ачих техникийн материал тохируулаагүй':'Материал сонгох';
+ const materialOptions='<option value="">'+materialPlaceholder+'</option>'+MATERIAL_TYPES.map(x=>'<option value="'+esc(x)+'"'+(materialValue===x?' selected':'')+'>'+esc(x)+'</option>').join('');
  const dumpOptions='<option value="">Ачих техник сонгох</option>'+equipment.filter(isLoadingEquipment).map(x=>{const b=currentBlockAssignment(x.id);return '<option value="'+esc(x.id)+'"'+(String(x.id)===String(defaultDumpId)?' selected':'')+'>'+esc(x.name+(b?' · '+b.block_code+'/'+b.level_name:''))+'</option>';}).join('');
  const hourCells=hours.map(h=>'<div class="production-hour-cell"><small>'+String(h).padStart(2,'0')+'–'+String((h+1)%24).padStart(2,'0')+'</small><input data-field="hour-'+h+'" type="number" min="0" step="1" value="'+esc(state.hours?.[h]??'')+'" placeholder="–"></div>').join('');
  return '<div class="production-entry-row" data-row-index="'+index+'">'+
@@ -1934,7 +2011,14 @@ function renderProductionRows(){
  rows.forEach(row=>{
   if(!row.equipmentId&&allowed.length)row.equipmentId=String(allowed[0].id);
   if(activeProductionGroup==='truck'&&row.equipmentId&&!row.dumpId)row.dumpId=String(loadingAssignmentFor(row.equipmentId)?.loading_equipment_id||'');
-  if(activeProductionGroup==='truck'&&row.dumpId&&!row.material)row.material=locationFor(row.dumpId)?.material_type||'';
+  if(activeProductionGroup==='truck'&&row.dumpId){
+   const hasSaved=Object.keys(row._savedByHour||{}).length>0;
+   const loaderMaterial=materialForLoadingEquipment(row.dumpId);
+   if(!hasSaved&&(row._autoMaterialFromLoaderId===String(row.dumpId)||!row.material)){
+    row.material=loaderMaterial;
+    row._autoMaterialFromLoaderId=String(row.dumpId);
+   }
+  }
   if(!row.locationId)row.locationId=locationFor(row.equipmentId)?.location_id||locationFor(row.dumpId)?.location_id||'';
  });
  host.innerHTML=rows.map(productionRowHtml).join('');
@@ -1977,7 +2061,7 @@ async function saveProductionOnce(){
   const truck=is830(item),drill=isDrill(item);
   const dumpId=truck?(d.dumpId||loadingAssignmentFor(item.id)?.loading_equipment_id||null):null,dump=dumpId?equipment.find(x=>String(x.id)===String(dumpId)):null;
   if(truck&&!dump)throw Error((i+1)+'-р мөр: ажиллаж буй экскаватор / ачигч сонгоно уу.');
-  const productionMaterial=drill?null:(d.material||locationFor(dumpId)?.material_type||'');
+  const productionMaterial=drill?null:(d.material||materialForLoadingEquipment(dumpId));
   if(!drill&&!productionMaterial)throw Error((i+1)+'-р мөр: материал сонгоно уу. Экскаватор / ачигч дээр материал тохируулаагүй бол эндээс сонгож болно.');
   if(drill&&!d.productionType)throw Error((i+1)+'-р мөр: цооногийн төрөл сонгоно уу.');
   const defaultLocationId=locationFor(item.id)?.location_id||locationFor(dump?.id)?.location_id||null;
@@ -2464,14 +2548,23 @@ document.addEventListener("change", function(event) {
     }else if(productionField.dataset.field==='equipmentId'){
       const nextItem=equipment.find(x=>String(x.id)===String(productionField.value));
       const nextLoader=is830(nextItem)?String(loadingAssignmentFor(nextItem.id)?.loading_equipment_id||''):'';
-      drafts[index]={...prior,equipmentId:productionField.value,dumpId:nextLoader,material:nextLoader?(locationFor(nextLoader)?.material_type||''):'',locationId:locationFor(productionField.value)?.location_id||locationFor(nextLoader)?.location_id||'',_savedByHour:{},_recordMetaByHour:{},operator_name:'',dump_operator_name:nextLoader?getOperator(nextLoader):''};
+      const nextMaterial=nextLoader?materialForLoadingEquipment(nextLoader):'';
+      drafts[index]={...prior,equipmentId:productionField.value,dumpId:nextLoader,material:nextMaterial,_autoMaterialFromLoaderId:nextLoader,locationId:locationFor(productionField.value)?.location_id||locationFor(nextLoader)?.location_id||'',_savedByHour:{},_recordMetaByHour:{},operator_name:'',dump_operator_name:nextLoader?getOperator(nextLoader):''};
     }else{
       const nextLoader=productionField.value;
-      drafts[index]={...prior,dumpId:nextLoader,dump_operator_name:getOperator(nextLoader),material:nextLoader?(locationFor(nextLoader)?.material_type||''):'',locationId:locationFor(prior.equipmentId)?.location_id||locationFor(nextLoader)?.location_id||''};
+      const nextMaterial=nextLoader?materialForLoadingEquipment(nextLoader):'';
+      drafts[index]={...prior,dumpId:nextLoader,dump_operator_name:getOperator(nextLoader),material:nextMaterial,_autoMaterialFromLoaderId:nextLoader,locationId:locationFor(prior.equipmentId)?.location_id||locationFor(nextLoader)?.location_id||''};
     }
     renderProductionRows();
   }
-  if(event.target.closest('.production-entry-row [data-field="material"]')){captureProductionRows();updateProductionTotals();}
+  const manualMaterialField=event.target.closest('.production-entry-row [data-field="material"]');
+  if(manualMaterialField){
+   captureProductionRows();
+   const row=manualMaterialField.closest('.production-entry-row'),index=Number(row?.dataset.rowIndex);
+   const draft=productionDraftRowsByGroup[activeProductionGroup]?.[index];
+   if(draft)draft._autoMaterialFromLoaderId="";
+   updateProductionTotals();
+  }
   if (event.target.id === "reportDate" || event.target.id === "reportShift") renderReport();
 });
 
