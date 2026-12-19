@@ -345,7 +345,7 @@ table{border-collapse:collapse;font-variant-numeric:tabular-nums}table th,table 
 body #eq .current .status-chip{background:transparent!important;color:var(--ui-text)!important;border:0!important;padding:0;font-size:12px;font-weight:650}
 #eq .status-trigger{margin:3px 0 7px;padding:7px 9px;min-height:32px;color:var(--ui-text);background:#2b3038;border-color:#515b68}
 #eq .readings-row-q7{gap:8px;margin:5px 0}#eq .readings-row-q7 input{font-size:14px;min-height:32px}#eq .readings-row-q7 small{font-size:10px;color:var(--ui-muted);min-height:14px}
-#eq .equipment-location{margin-top:8px!important;padding:8px!important;background:#1e232a;border-color:var(--ui-line)!important;border-radius:6px!important}#eq .equipment-location b{font-size:12px;color:var(--ui-muted)}#eq .equipment-location p{font-size:12px;margin:4px 0!important}#eq .equipment-location .form-grid{margin-top:5px;gap:6px}#eq .equipment-location label{font-size:11px}#eq .equipment-location input{font-size:12px;padding:5px 7px;min-height:29px}#eq .equipment-location button{padding:5px 9px;min-height:29px;font-size:11px}
+#eq .eq{padding:8px!important}#eq .equipment-location{margin-top:6px!important;padding:6px 7px!important;background:#1e232a;border-color:var(--ui-line)!important;border-radius:6px!important}#eq .equipment-location p{font-size:11px;margin:3px 0!important}#eq .equipment-location details>summary{list-style:none}#eq .equipment-location details>summary::-webkit-details-marker{display:none}#eq .equipment-block-assignment{margin-top:6px!important;padding:6px 7px!important}#eq .equipment-block-assignment details>summary{list-style:none}#eq .equipment-block-assignment details>summary::-webkit-details-marker{display:none}#eq .equipment-block-assignment button{padding:5px 8px;min-height:27px;font-size:10px}#eq .equipment-working-loader{margin-top:6px!important;padding:6px 7px!important}#eq .equipment-material-details>summary strong{font-weight:700}#eq .equipment-location select,#eq .equipment-working-loader select{font-size:10px}#eq .equipment-block-assignment input{font-size:10px}
 @media(min-width:1100px){#eq .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:1600px){#eq .grid{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(min-width:2100px){#eq .grid{grid-template-columns:repeat(5,minmax(0,1fr))}}@media(max-width:700px){#eq .grid{grid-template-columns:1fr}}
 
 #eq .current:has(.status-cat0){border-left-color:#2DAA70;background:color-mix(in srgb,#2DAA70 12%,#252a32)}
@@ -1503,17 +1503,25 @@ function productionHourStartIso(day,hour){
 function equipmentBlockAssignmentCard(item){
  if(!isBlockAssignmentEquipment(item))return '';
  const current=currentBlockAssignment(item.id),legacy=locationFor(item.id);
- const timeline=blockAssignmentListFor(item.id).filter(x=>String(x.id)!==String(current?.id)).slice(0,3);
+ const timeline=blockAssignmentListFor(item.id).filter(x=>String(x.id)!==String(current?.id));
  const block=current?.block_code||legacy?.block_code||'Бүртгээгүй',level=current?.level_name||legacy?.level_name||'';
- const since=current?.started_at?'Эхэлсэн: '+formatUlaanbaatarDateTime(current.started_at):(!current&&legacy?.block_code?'Эхлэх цаг бүртгээгүй':'Одоогоор блок оноогоогүй');
- return '<div class="equipment-block-assignment" data-block-assignment-card="'+esc(item.id)+'" style="margin-top:10px;padding:10px;border:1px solid #65533a;border-radius:9px;background:#29251f">'+
-  '<div style="font-size:12px;font-weight:800;color:#e5c58c">⛏ Олборлолтын блок</div>'+
-  '<div style="margin:6px 0 9px"><strong style="font-size:15px;color:#fff">'+esc(block+(level?' / '+level:''))+'</strong><small style="display:block;color:#c8bdac;margin-top:3px">'+esc(since)+'</small></div>'+
-  '<div class="form-grid" style="gap:7px"><label style="font-size:11px;color:#c8bdac">Шинэ блок<input data-block-switch-code="'+esc(item.id)+'" maxlength="40" placeholder="BL64" style="width:100%;box-sizing:border-box"></label>'+
-  '<label style="font-size:11px;color:#c8bdac">Түвшин<input data-block-switch-level="'+esc(item.id)+'" maxlength="80" placeholder="980" style="width:100%;box-sizing:border-box"></label></div>'+
-  '<label style="display:block;font-size:11px;color:#c8bdac;margin-top:7px">Блокт орсон цаг (UTC+8)<input data-block-switch-start="'+esc(item.id)+'" type="datetime-local" value="'+esc(ulaanbaatarDateTimeInput())+'" style="display:block;width:100%;box-sizing:border-box;margin-top:4px"></label>'+
-  '<button type="button" data-save-equipment-block="'+esc(item.id)+'" style="margin-top:8px">Блок шилжүүлэх</button>'+
-  (timeline.length?'<div style="border-top:1px solid #514532;margin-top:9px;padding-top:7px"><small style="color:#b9ad98">Өмнөх блокийн түүх</small>'+timeline.map(x=>'<div style="font-size:10px;color:#d0c4b0;margin-top:5px">'+esc(x.block_code+' / '+x.level_name)+' · '+esc(formatUlaanbaatarDateTime(x.started_at))+' – '+esc(formatUlaanbaatarDateTime(x.ended_at))+'</div>').join('')+'</div>':'')+
+ const since=current?.started_at?'Эхэлсэн · '+formatUlaanbaatarDateTime(current.started_at):(!current&&legacy?.block_code?'Эхлэх цаг бүртгээгүй':'Одоогоор блок оноогоогүй');
+ const history=timeline.length
+  ?'<details class="block-history" style="margin-top:6px"><summary style="cursor:pointer;font-size:10px;color:#b9ad98">Өмнөх блокийн түүх · '+timeline.length+'</summary><div style="padding-top:5px">'+timeline.map(x=>'<div style="font-size:10px;color:#c8bdac;margin-top:4px">'+esc(x.block_code+' / '+x.level_name)+' · '+esc(formatUlaanbaatarDateTime(x.started_at))+' – '+esc(formatUlaanbaatarDateTime(x.ended_at))+'</div>').join('')+'</div></details>'
+  :'';
+ return '<div class="equipment-block-assignment" data-block-assignment-card="'+esc(item.id)+'" style="margin-top:7px;padding:7px 8px;border:1px solid #65533a;border-radius:8px;background:#29251f">'+
+  '<div style="font-size:11px;font-weight:800;color:#e5c58c">⛏ Олборлолтын блок</div>'+
+  '<div style="margin:4px 0 5px"><strong style="font-size:13px;color:#fff">'+esc(block+(level?' / '+level:''))+'</strong><small style="display:block;color:#c8bdac;margin-top:2px;font-size:10px">'+esc(since)+'</small></div>'+
+  '<details class="block-switch-details" style="margin-top:4px">'+
+   '<summary style="cursor:pointer;display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border:1px solid #65533a;border-radius:6px;background:#332b20;color:#f0d6a5;font-size:10px;font-weight:750">＋ Блок солих</summary>'+
+   '<div style="padding-top:7px">'+
+    '<div class="form-grid" style="gap:6px"><label style="font-size:10px;color:#c8bdac">Шинэ блок<input data-block-switch-code="'+esc(item.id)+'" maxlength="40" placeholder="BL64" style="width:100%;box-sizing:border-box;min-height:28px;padding:4px 6px"></label>'+
+    '<label style="font-size:10px;color:#c8bdac">Түвшин<input data-block-switch-level="'+esc(item.id)+'" maxlength="80" placeholder="980" style="width:100%;box-sizing:border-box;min-height:28px;padding:4px 6px"></label></div>'+
+    '<label style="display:block;font-size:10px;color:#c8bdac;margin-top:6px">Блокт орсон цаг (UTC+8)<input data-block-switch-start="'+esc(item.id)+'" type="datetime-local" value="'+esc(ulaanbaatarDateTimeInput())+'" style="display:block;width:100%;box-sizing:border-box;margin-top:3px;min-height:29px;padding:4px 6px"></label>'+
+    '<button type="button" data-save-equipment-block="'+esc(item.id)+'" style="margin-top:6px;padding:5px 8px;min-height:27px;font-size:10px">Блок шилжүүлэх</button>'+
+   '</div>'+
+  '</details>'+
+  history+
  '</div>';
 }
 async function saveEquipmentBlockAssignment(equipmentId,button){
@@ -1547,17 +1555,24 @@ async function saveEquipmentBlockAssignment(equipmentId,button){
 
 function equipmentLocationCard(item){
  const loc=locationFor(item.id),id=esc(item.id),selectedId=loc?.location_id||'';
- const materialSelect=isLoadingEquipment(item)
-  ?'<div class="equipment-material" style="margin-top:10px;padding-top:9px;border-top:1px solid #3b394b"><label style="display:block;font-size:12px;color:#c8c5d8">⛏ Материал<select data-equipment-material="'+id+'" style="width:100%;margin-top:6px;box-sizing:border-box"><option value="">Материал сонгох</option>'+MATERIAL_TYPES.map(x=>'<option value="'+esc(x)+'"'+(loc?.material_type===x?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select></label><button type="button" data-save-equipment-material="'+id+'" style="margin-top:7px">Материал хадгалах</button></div>'
+ const selectedLocation=workLocationFor(selectedId);
+ const selectedName=selectedLocation?workLocationDisplay(selectedLocation):'Байршил сонгоогүй';
+ const materialValue=loc?.material_type||'';
+ const materialDetails=isLoadingEquipment(item)
+  ?'<details class="equipment-material-details" style="margin-top:5px"><summary style="cursor:pointer;font-size:10px;color:#bcb8ce">⛏ Материал · <strong style="color:#e5e1ef">'+esc(materialValue||'Сонгоогүй')+'</strong></summary><div style="display:flex;gap:5px;align-items:center;margin-top:5px"><select data-equipment-material="'+id+'" style="flex:1;min-width:0;width:100%;padding:4px 6px;min-height:28px;font-size:10px"><option value="">Материал сонгох</option>'+MATERIAL_TYPES.map(x=>'<option value="'+esc(x)+'"'+(materialValue===x?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select><button type="button" data-save-equipment-material="'+id+'" style="padding:4px 7px;min-height:28px;font-size:10px;white-space:nowrap">Хадгалах</button></div></details>'
   :'';
- return '<div class="equipment-location" style="margin-top:10px;padding:10px;border:1px solid #454545;border-radius:9px;background:#242331"><b>📍 Байршил</b><p style="margin:5px 0 7px"><strong>'+(locationSummaryForEquipment(item.id)?esc(locationSummaryForEquipment(item.id)):'Байршил сонгоогүй')+'</strong></p><select data-equipment-location="'+id+'" style="width:100%;min-width:0;box-sizing:border-box">'+workLocationOptions(selectedId)+'</select><small style="display:block;margin-top:4px;color:#bcb8ce">Сонголт өөрчлөгдөхөд автоматаар хадгална.</small>'+materialSelect+'</div>';
+ return '<div class="equipment-location" style="margin-top:7px;padding:7px 8px;border:1px solid #454545;border-radius:7px;background:#242331">'+
+  '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><b style="font-size:10px;color:#bcb8ce">📍 Байршил</b><strong style="font-size:11px;color:#eee">'+esc(selectedName)+'</strong></div>'+
+  '<details class="equipment-location-details" style="margin-top:4px"><summary style="cursor:pointer;font-size:10px;color:#aeb7c5">Байршил өөрчлөх</summary><select data-equipment-location="'+id+'" style="width:100%;min-width:0;box-sizing:border-box;margin-top:5px;padding:4px 6px;min-height:28px;font-size:10px">'+workLocationOptions(selectedId)+'</select></details>'+
+  materialDetails+
+ '</div>';
 }
 function equipmentWorkingLoadingCard(item){
  if(!isDumpTruck(item))return '';
  const current=loadingAssignmentFor(item.id)?.loading_equipment_id,loader=loadingEquipmentForDump(item.id);
  const block=loader?currentBlockAssignment(loader.id):null;
  const blockText=block?block.block_code+' / '+block.level_name:'блок оноогоогүй';
- return '<div class="equipment-working-loader" style="margin-top:9px;padding:9px;border:1px solid #4a465d;border-radius:9px;background:#211f2d"><label style="display:block;font-size:12px;color:#c8c5d8">🚜 Ажиллаж буй экскаватор / ачигч<select data-loading-equipment-id="'+esc(item.id)+'" style="width:100%;margin-top:6px;box-sizing:border-box"><option value="">Ачих техник сонгох</option>'+equipment.filter(isLoadingEquipment).map(x=>'<option value="'+esc(x.id)+'"'+(String(x.id)===String(current)?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label><small style="display:block;margin-top:5px;color:#bcb8ce">'+(loader?'Блок: '+esc(blockText)+' · Материал: '+esc(locationFor(loader.id)?.material_type||'тохируулаагүй')+' · Байршил: '+esc(locationSummaryForEquipment(loader.id)||'тодорхойгүй'):'Ачих техник сонгоогүй байна')+'</small></div>';
+ return '<div class="equipment-working-loader" style="margin-top:7px;padding:7px 8px;border:1px solid #4a465d;border-radius:8px;background:#211f2d"><label style="display:block;font-size:10px;color:#c8c5d8">🚜 Ажиллаж буй экскаватор / ачигч<select data-loading-equipment-id="'+esc(item.id)+'" style="width:100%;margin-top:4px;padding:4px 6px;min-height:28px;box-sizing:border-box;font-size:10px"><option value="">Ачих техник сонгох</option>'+equipment.filter(isLoadingEquipment).map(x=>'<option value="'+esc(x.id)+'"'+(String(x.id)===String(current)?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label><small style="display:block;margin-top:4px;color:#bcb8ce;font-size:9px">'+(loader?'Блок: '+esc(blockText)+' · Материал: '+esc(locationFor(loader.id)?.material_type||'тохируулаагүй')+' · Байршил: '+esc(locationSummaryForEquipment(loader.id)||'тодорхойгүй'):'Ачих техник сонгоогүй байна')+'</small></div>';
 }
 async function saveEquipmentLocation(equipmentId,locationId,input){
  if(!statusEditorU5())return toast('Байршил өөрчлөх эрх хүрэлцэхгүй.');
