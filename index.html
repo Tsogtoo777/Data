@@ -1202,125 +1202,65 @@ function renderEquipment(){
 function renderWorkLocationRegistry(){
  const host=document.getElementById('workLocationRegistry');if(!host)return;
  const canManage=statusEditorU5();
- const rows=[...workLocations].sort((a,b)=>{
-  if(a.is_active!==b.is_active)return a.is_active===false?1:-1;
-  return String(b.effective_date||'').localeCompare(String(a.effective_date||''))||String(a.location_name||'').localeCompare(String(b.location_name||''),'mn');
- });
+ const rows=[...workLocations].sort((a,b)=>a.is_active===b.is_active?String(a.location_name||'').localeCompare(String(b.location_name||''),'mn'):(a.is_active===false?1:-1));
  host.innerHTML=
-  '<div class="wl-head"><div><div class="wl-eyebrow">WORK LOCATION MASTER</div><h2>Байршлын бүртгэл</h2><p>Товч нэршлийг нэг удаа бүртгээд бүх техникээс сонгоно.</p></div><div class="wl-count">'+rows.filter(x=>x.is_active!==false).length+' идэвхтэй · '+rows.length+' нийт</div></div>'+
-  (canManage?'<form id="workLocationForm" class="wl-form"><input id="workLocationId" type="hidden">'+
-   '<div class="wl-form-title"><div><div class="wl-eyebrow">NEW WORK LOCATION</div><h3 id="workLocationFormTitle">Шинэ байршил нэмэх</h3></div><span>Товч нэршил · нэмэлт тайлбаргүй</span></div>'+
-   '<div class="wl-fields">'+
-    '<label>Байршлын нэр<input id="workLocationName" maxlength="100" placeholder="Жишээ: Засварын талбай / ЗҮТ шилжлээ / Тэсэлгээ хийгдсэн" required></label>'+
-    '<label>Блок <small>Заавал биш</small><input id="workLocationBlock" maxlength="40" placeholder="BL64"></label>'+
-    '<label>Түвшин <small>Заавал биш</small><input id="workLocationLevel" maxlength="80" placeholder="980"></label>'+
-    '<label>Огноо <small>Заавал биш</small><input id="workLocationDate" type="date"></label>'+
-   '</div><div class="wl-actions"><button type="button" id="workLocationReset">Цэвэрлэх</button><button type="submit" class="wl-primary" id="workLocationSave">Байршил хадгалах</button></div><p id="workLocationMessage" role="status"></p></form>':'')+
-  '<section class="wl-list"><div class="wl-list-head"><div><div class="wl-eyebrow">REGISTERED LOCATIONS</div><h3>Бүртгэлтэй байршлууд</h3></div><div class="wl-filters"><input id="workLocationSearch" type="search" placeholder="Нэр, блок, түвшнээр хайх"><label><input id="workLocationInactive" type="checkbox"> Идэвхгүйг харуулах</label></div></div><div id="workLocationRows"></div></section>';
+  '<div class="wl-head"><div><div class="wl-eyebrow">WORK LOCATION MASTER</div><h2>Байршлын бүртгэл</h2><p>Байршлыг нэг удаа бүртгээд бүх техникээс сонгоно.</p></div><div class="wl-count">'+rows.filter(x=>x.is_active!==false).length+' идэвхтэй · '+rows.length+' нийт</div></div>' +
+  (canManage?'<form id="workLocationForm" class="wl-form"><input id="workLocationId" type="hidden"><div class="wl-form-title"><h3 id="workLocationFormTitle">Шинэ байршил нэмэх</h3></div><div class="wl-fields"><label>Байршлын нэр<input id="workLocationName" maxlength="100" placeholder="Жишээ: Засварын талбай, ЗҮТ, Агуулах, ШТС" required></label></div><div class="wl-actions"><button type="button" id="workLocationReset">Цэвэрлэх</button><button type="submit" class="wl-primary" id="workLocationSave">Байршил хадгалах</button></div><p id="workLocationMessage" role="status"></p></form>':'')+
+  '<section class="wl-list"><div class="wl-list-head"><div><h3>Бүртгэлтэй байршлууд</h3></div><div class="wl-filters"><input id="workLocationSearch" type="search" placeholder="Байршлаар хайх"><label><input id="workLocationInactive" type="checkbox"> Идэвхгүйг харуулах</label></div></div><div id="workLocationRows"></div></section>';
  if(!document.getElementById('workLocationRegistryStyles')){
   const style=document.createElement('style');style.id='workLocationRegistryStyles';
-  style.textContent=`
-  #workLocationRegistry{max-width:1600px;margin:0 auto;padding:12px 0 34px;color:var(--ui-text,#edf0f4)}
-  #workLocationRegistry .wl-head,#workLocationRegistry .wl-form-title,#workLocationRegistry .wl-actions,#workLocationRegistry .wl-list-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-  #workLocationRegistry h2{font-size:24px;margin:4px 0 5px}#workLocationRegistry h3{font-size:16px;margin:5px 0 12px}
-  #workLocationRegistry p{color:var(--ui-muted,#b1bac6);font-size:12px;margin:4px 0;line-height:1.5}
-  #workLocationRegistry .wl-eyebrow{font-size:10px;letter-spacing:1.2px;font-weight:850;color:#ffad70}
-  #workLocationRegistry .wl-count,#workLocationRegistry .wl-form,#workLocationRegistry .wl-list{background:var(--ui-panel,#22262d);border:1px solid var(--ui-line,#414751);border-radius:12px}
-  #workLocationRegistry .wl-count{padding:9px 12px;font-size:12px}
-  #workLocationRegistry .wl-form,#workLocationRegistry .wl-list{padding:16px;margin:12px 0}
-  #workLocationRegistry .wl-form-title>span{font-size:10px;color:#c9c4d9;border:1px solid #514b65;border-radius:99px;padding:5px 9px}
-  #workLocationRegistry .wl-fields{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:12px;margin:12px 0}
-  #workLocationRegistry label{display:block;font-size:12px;color:var(--ui-muted,#b1bac6);min-width:0}
-  #workLocationRegistry label small{font-size:10px;color:#9993aa}
-  #workLocationRegistry label input{display:block;width:100%;box-sizing:border-box;margin-top:5px;min-height:39px;padding:9px 10px;border:1px solid #485361;border-radius:8px;background:#171d25;color:#edf0f4}
-  #workLocationRegistry .wl-actions{justify-content:flex-end;padding-top:11px;border-top:1px solid #3a444f}
-  #workLocationRegistry .wl-primary{background:var(--ui-accent,#ff842e);border:1px solid var(--ui-accent,#ff842e);color:#171b20;font-weight:800}
-  #workLocationRegistry .wl-list-head{margin-bottom:12px}
-  #workLocationRegistry .wl-filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  #workLocationRegistry .wl-filters input[type=search]{width:min(320px,100%);box-sizing:border-box;padding:9px 10px;border:1px solid #485361;border-radius:8px;background:#171d25;color:#edf0f4}
-  #workLocationRegistry .wl-filters label{display:flex;align-items:center;gap:6px}
-  #workLocationRegistry .wl-filters input[type=checkbox]{width:auto;min-height:0}
-  #workLocationRegistry .wl-table-wrap{overflow:auto;max-height:62vh;border:1px solid var(--ui-line,#414751);border-radius:9px}
-  #workLocationRegistry .wl-table{width:100%;min-width:750px;border-collapse:collapse;font-size:12px}
-  #workLocationRegistry .wl-table th,#workLocationRegistry .wl-table td{padding:9px 11px;text-align:left;border-bottom:1px solid #3a444f}
-  #workLocationRegistry .wl-table th{position:sticky;top:0;background:#252d37;color:#c7d1dd;z-index:1}
-  #workLocationRegistry .wl-status{font-size:10px;border-radius:99px;padding:3px 8px;background:#193a2d;color:#9ee5b9}
-  #workLocationRegistry .wl-status.off{background:#3a2b2b;color:#ffb7b7}
-  #workLocationRegistry .wl-actions-row{display:flex;gap:6px;flex-wrap:wrap}
-  #workLocationRegistry .wl-empty{padding:24px;text-align:center;color:var(--ui-muted,#b1bac6)}
-  #workLocationRegistry #workLocationMessage{min-height:15px}
-  #workLocationRegistry #workLocationMessage.is-error{color:#ffaaaa}
-  @media(max-width:900px){#workLocationRegistry .wl-fields{grid-template-columns:1fr 1fr}}
-  @media(max-width:600px){#workLocationRegistry .wl-fields{grid-template-columns:1fr}#workLocationRegistry .wl-form,#workLocationRegistry .wl-list{padding:12px}}
-  `;
+  style.textContent=[
+   '#workLocationRegistry{max-width:1600px;margin:0 auto;padding:12px 0 34px;color:#edf0f4}',
+   '#workLocationRegistry .wl-head,#workLocationRegistry .wl-form-title,#workLocationRegistry .wl-actions,#workLocationRegistry .wl-list-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}',
+   '#workLocationRegistry h2{font-size:24px;margin:4px 0 5px}#workLocationRegistry h3{font-size:16px;margin:5px 0 12px}',
+   '#workLocationRegistry p{color:#b1bac6;font-size:12px;margin:4px 0;line-height:1.5}',
+   '#workLocationRegistry .wl-count,#workLocationRegistry .wl-form,#workLocationRegistry .wl-list{background:#22262d;border:1px solid #414751;border-radius:12px}',
+   '#workLocationRegistry .wl-count{padding:9px 12px;font-size:12px}#workLocationRegistry .wl-form,#workLocationRegistry .wl-list{padding:16px;margin:12px 0}',
+   '#workLocationRegistry .wl-fields{display:grid;grid-template-columns:minmax(220px,680px);gap:12px;margin:12px 0}',
+   '#workLocationRegistry label{display:block;font-size:12px;color:#b1bac6;min-width:0}#workLocationRegistry label input{display:block;width:100%;box-sizing:border-box;margin-top:5px;min-height:39px;padding:9px 10px;border:1px solid #485361;border-radius:8px;background:#171d25;color:#edf0f4}',
+   '#workLocationRegistry .wl-actions{justify-content:flex-end;padding-top:11px;border-top:1px solid #3a444f}#workLocationRegistry .wl-primary{background:#ff842e;border:1px solid #ff842e;color:#171b20;font-weight:800}',
+   '#workLocationRegistry .wl-filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap}#workLocationRegistry .wl-filters input[type=search]{width:min(320px,100%);box-sizing:border-box;padding:9px 10px;border:1px solid #485361;border-radius:8px;background:#171d25;color:#edf0f4}',
+   '#workLocationRegistry .wl-filters label{display:flex;align-items:center;gap:6px}#workLocationRegistry .wl-filters input[type=checkbox]{width:auto;min-height:0}',
+   '#workLocationRegistry .wl-table-wrap{overflow:auto;max-height:62vh;border:1px solid #414751;border-radius:9px}#workLocationRegistry .wl-table{width:100%;min-width:540px;border-collapse:collapse;font-size:12px}',
+   '#workLocationRegistry .wl-table th,#workLocationRegistry .wl-table td{padding:9px 11px;text-align:left;border-bottom:1px solid #3a444f}#workLocationRegistry .wl-table th{position:sticky;top:0;background:#252d37;color:#c7d1dd;z-index:1}',
+   '#workLocationRegistry .wl-status{font-size:10px;border-radius:99px;padding:3px 8px;background:#193a2d;color:#9ee5b9}#workLocationRegistry .wl-status.off{background:#3a2b2b;color:#ffb7b7}',
+   '#workLocationRegistry .wl-actions-row{display:flex;gap:6px;flex-wrap:wrap}#workLocationRegistry .wl-empty{padding:24px;text-align:center;color:#b1bac6}#workLocationRegistry #workLocationMessage{min-height:15px}#workLocationRegistry #workLocationMessage.is-error{color:#ffaaaa}',
+   '@media(max-width:600px){#workLocationRegistry .wl-form,#workLocationRegistry .wl-list{padding:12px}}'
+  ].join('');
   document.head.append(style);
  }
  const search=document.getElementById('workLocationSearch'),inactive=document.getElementById('workLocationInactive'),tableHost=document.getElementById('workLocationRows');
  function drawTable(){
   const q=String(search?.value||'').trim().toLocaleLowerCase(),showInactive=!!inactive?.checked;
-  const filtered=rows.filter(x=>(showInactive||x.is_active!==false)&&[x.location_name,x.block_code,x.level_name,String(x.effective_date||'')].some(v=>String(v||'').toLocaleLowerCase().includes(q)));
-  tableHost.innerHTML=filtered.length?
-   '<div class="wl-table-wrap"><table class="wl-table"><thead><tr><th>Байршлын нэр</th><th>Блок</th><th>Түвшин</th><th>Огноо</th><th>Төлөв</th><th>Үйлдэл</th></tr></thead><tbody>'+
-   filtered.map(x=>'<tr><td><b>'+esc(x.location_name)+'</b></td><td>'+esc(x.block_code||'—')+'</td><td>'+esc(x.level_name||'—')+'</td><td>'+esc(x.effective_date||'—')+'</td><td><span class="wl-status '+(x.is_active===false?'off':'')+'">'+(x.is_active===false?'Идэвхгүй':'Идэвхтэй')+'</span></td><td><div class="wl-actions-row">'+(canManage?'<button type="button" data-wl-edit="'+esc(x.id)+'">Засах</button><button type="button" data-wl-toggle="'+esc(x.id)+'">'+(x.is_active===false?'Идэвхжүүлэх':'Идэвхгүй болгох')+'</button>':'—')+'</div></td></tr>').join('')+
-   '</tbody></table></div>':'<div class="wl-empty">Бүртгэлтэй байршил олдсонгүй.</div>';
+  const filtered=rows.filter(x=>(showInactive||x.is_active!==false)&&String(x.location_name||'').toLocaleLowerCase().includes(q));
+  tableHost.innerHTML=filtered.length?'<div class="wl-table-wrap"><table class="wl-table"><thead><tr><th>Байршлын нэр</th><th>Төлөв</th><th>Үйлдэл</th></tr></thead><tbody>'+filtered.map(x=>'<tr><td><b>'+esc(x.location_name)+'</b></td><td><span class="wl-status '+(x.is_active===false?'off':'')+'">'+(x.is_active===false?'Идэвхгүй':'Идэвхтэй')+'</span></td><td><div class="wl-actions-row">'+(canManage?'<button type="button" data-wl-edit="'+esc(x.id)+'">Засах</button><button type="button" data-wl-toggle="'+esc(x.id)+'">'+(x.is_active===false?'Идэвхжүүлэх':'Идэвхгүй болгох')+'</button>':'—')+'</div></td></tr>').join('')+'</tbody></table></div>':'<div class="wl-empty">Бүртгэлтэй байршил олдсонгүй.</div>';
  }
  search?.addEventListener('input',drawTable);inactive?.addEventListener('change',drawTable);
- function resetForm(){
-  const form=document.getElementById('workLocationForm');if(!form)return;
-  form.reset();document.getElementById('workLocationId').value='';
-  document.getElementById('workLocationFormTitle').textContent='Шинэ байршил нэмэх';
-  document.getElementById('workLocationSave').textContent='Байршил хадгалах';
-  const message=document.getElementById('workLocationMessage');message.textContent='';message.classList.remove('is-error');
- }
+ function resetForm(){const form=document.getElementById('workLocationForm');if(!form)return;form.reset();document.getElementById('workLocationId').value='';document.getElementById('workLocationFormTitle').textContent='Шинэ байршил нэмэх';document.getElementById('workLocationSave').textContent='Байршил хадгалах';const msg=document.getElementById('workLocationMessage');msg.textContent='';msg.classList.remove('is-error');}
  const form=document.getElementById('workLocationForm');
  if(form){
   document.getElementById('workLocationReset').onclick=resetForm;
   form.addEventListener('submit',async event=>{
    event.preventDefault();if(!statusEditorU5())return;
-   const id=document.getElementById('workLocationId').value||null;
-   const name=document.getElementById('workLocationName').value.trim();
-   const block=document.getElementById('workLocationBlock').value.trim().toUpperCase();
-   const level=document.getElementById('workLocationLevel').value.trim();
-   const date=document.getElementById('workLocationDate').value||null;
-   const message=document.getElementById('workLocationMessage'),button=document.getElementById('workLocationSave');
-   message.textContent='';message.classList.remove('is-error');button.disabled=true;button.textContent='Хадгалж байна…';
-   try{
-    await apiRpc('save_work_location',{p_location_id:id?Number(id):null,p_location_name:name,p_block_code:block||null,p_level_name:level||null,p_effective_date:date});
-    workLocations=await apiAll('work_locations?select=*&order=is_active.desc,effective_date.desc,id.desc');
-    blockLocations=await api('equipment_block_locations?select=*');await saveOfflineSnapshot();resetForm();drawTable();renderEquipment();renderProduction();
-    toast(id?'Байршил шинэчлэгдлээ.':'Байршил бүртгэгдлээ.');
-   }catch(error){message.textContent='Хадгалах алдаа: '+String(error?.message||error);message.classList.add('is-error');}
+   const id=document.getElementById('workLocationId').value||null,name=document.getElementById('workLocationName').value.trim();
+   const message=document.getElementById('workLocationMessage'),button=document.getElementById('workLocationSave');message.textContent='';message.classList.remove('is-error');button.disabled=true;button.textContent='Хадгалж байна…';
+   try{await apiRpc('save_work_location',{p_location_id:id?Number(id):null,p_location_name:name,p_block_code:null,p_level_name:null,p_effective_date:null});workLocations=await apiAll('work_locations?select=*&order=is_active.desc,location_name.asc');blockLocations=await api('equipment_block_locations?select=*');await saveOfflineSnapshot();resetForm();drawTable();renderEquipment();renderProduction();toast(id?'Байршлын нэр шинэчлэгдлээ.':'Байршил бүртгэгдлээ.');}
+   catch(error){message.textContent='Хадгалах алдаа: '+String(error?.message||error);message.classList.add('is-error');}
    finally{button.disabled=false;button.textContent=document.getElementById('workLocationId').value?'Өөрчлөлт хадгалах':'Байршил хадгалах';}
   });
   host.onclick=async event=>{
    const edit=event.target.closest('[data-wl-edit]'),toggle=event.target.closest('[data-wl-toggle]');
-   if(edit){
-    const row=rows.find(x=>String(x.id)===String(edit.dataset.wlEdit));if(!row)return;
-    document.getElementById('workLocationId').value=row.id;
-    document.getElementById('workLocationName').value=row.location_name||'';
-    document.getElementById('workLocationBlock').value=row.block_code||'';
-    document.getElementById('workLocationLevel').value=row.level_name||'';
-    document.getElementById('workLocationDate').value=row.effective_date||'';
-    document.getElementById('workLocationFormTitle').textContent='Байршлын мэдээлэл засах';
-    document.getElementById('workLocationSave').textContent='Өөрчлөлт хадгалах';
-    document.getElementById('workLocationName').focus();return;
-   }
+   if(edit){const row=rows.find(x=>String(x.id)===String(edit.dataset.wlEdit));if(!row)return;document.getElementById('workLocationId').value=row.id;document.getElementById('workLocationName').value=row.location_name||'';document.getElementById('workLocationFormTitle').textContent='Байршлын нэр засах';document.getElementById('workLocationSave').textContent='Өөрчлөлт хадгалах';document.getElementById('workLocationName').focus();return;}
    if(toggle){
-    const row=rows.find(x=>String(x.id)===String(toggle.dataset.wlToggle));if(!row)return;
-    const next=row.is_active===false;
-    const yes=await AppDialog.confirm(workLocationDisplay(row)+(next?' байршлыг дахин идэвхжүүлэх үү?':' байршлыг идэвхгүй болгох уу?'),{title:'Байршлын төлөв',confirmText:next?'Идэвхжүүлэх':'Идэвхгүй болгох',danger:!next});
-    if(!yes)return;
-    try{
-     await apiRpc('set_work_location_active',{p_location_id:Number(row.id),p_is_active:next});
-     workLocations=await apiAll('work_locations?select=*&order=is_active.desc,effective_date.desc,id.desc');
-     await saveOfflineSnapshot();drawTable();renderEquipment();renderProduction();
-    }catch(error){await AppDialog.alert('Байршлын төлөв өөрчилж чадсангүй: '+error.message,{title:'Алдаа'});}
+    const row=rows.find(x=>String(x.id)===String(toggle.dataset.wlToggle));if(!row)return;const next=row.is_active===false;
+    if(!await AppDialog.confirm(workLocationDisplay(row)+(next?' байршлыг дахин идэвхжүүлэх үү?':' байршлыг идэвхгүй болгох уу?'),{title:'Байршлын төлөв',confirmText:next?'Идэвхжүүлэх':'Идэвхгүй болгох',danger:!next}))return;
+    try{await apiRpc('set_work_location_active',{p_location_id:Number(row.id),p_is_active:next});workLocations=await apiAll('work_locations?select=*&order=is_active.desc,location_name.asc');await saveOfflineSnapshot();drawTable();renderEquipment();renderProduction();}
+    catch(error){await AppDialog.alert('Байршлын төлөв өөрчилж чадсангүй: '+error.message,{title:'Алдаа'});}
    }
   };
  }
  drawTable();
 }
-
 const EQUIPMENT_TYPE_OPTIONS = [
   "Автогрейдер","Автосамосвал","Ачигч","Бульдозер",
   "Дрилл","Ковшит ачигч","Туслах техник","Экскаватор"
@@ -1514,11 +1454,7 @@ function workLocationIdForRecord(record){
  return match?String(match.id):'';
 }
 function workLocationDisplay(location){
- if(!location)return '';
- const name=String(location.location_name||'').trim();
- const blockLevel=[location.block_code,location.level_name].filter(Boolean).join(' · ');
- const date=location.effective_date?new Date(location.effective_date+'T00:00:00+08:00').toLocaleDateString('mn-MN'):'';
- return [name,blockLevel&&blockLevel!==name?blockLevel:'',date].filter(Boolean).join(' · ');
+ return location?String(location.location_name||'').trim():'';
 }
 function workLocationOptions(selectedId,legacyLabel=''){
  const selected=String(selectedId||''),active=workLocations.filter(x=>x.is_active!==false);
