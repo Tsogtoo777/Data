@@ -3629,6 +3629,7 @@ const interval=15000,paths={
  locations:'equipment_block_locations?select=*',
  loadingAssignments:'equipment_loading_assignments?select=*',
  workLocations:'work_locations?select=*&order=is_active.desc,location_name.asc',
+ blockAssignments:'equipment_block_assignments?select=*&order=started_at.desc',
  events:'equipment_events?select=id,equipment_id,status,start_time,end_time,operator_name,smu,km,comment&order=start_time.desc,id.desc',
  production:'production_logs?select=*&order=created_at.desc,id.desc'
 };
@@ -3720,7 +3721,7 @@ async function tick(){
   if(where==='eq'||where==='production'||where==='workLocationRegistry'){
    jobs.equipment=api(paths.equipment,options);jobs.operators=api(paths.operators,options);
    jobs.locations=api(paths.locations,options);jobs.loadingAssignments=api(paths.loadingAssignments,options);
-   jobs.workLocations=api(paths.workLocations,options);
+   jobs.workLocations=api(paths.workLocations,options);jobs.blockAssignments=api(paths.blockAssignments,options);
   }
   if(scope.lo)jobs.events=scopedRead(paths.events+'&start_time=gte.'+encodeURIComponent(scope.lo.toISOString())+'&start_time=lt.'+encodeURIComponent(scope.hi.toISOString()),controller.signal);
   if(where==='report'||where==='production')jobs.production=scopedRead(paths.production+'&production_date=eq.'+encodeURIComponent(scope.day)+(where==='production'&&Number.isInteger(scope.hour)?'&hour_slot=eq.'+scope.hour:''),controller.signal);
@@ -3729,20 +3730,20 @@ async function tick(){
   const data=Object.fromEntries(keys.map((key,i)=>[key,values[i]]));
   if(where==='eq'&&!equipmentBusy()){
    const names=Object.fromEntries(data.operators.map(row=>[String(row.equipment_id),String(row.operator_name||'')]));
-   const locationChanged=!equal(blockLocations,data.locations),masterChanged=!equal(workLocations,data.workLocations),loadingChanged=!equal(workingAssignments,data.loadingAssignments);
-   if(!equal(equipment,data.equipment)||!equal(Object.entries(sharedOperators).sort(),Object.entries(names).sort())||!operatorSyncReady||locationChanged||masterChanged||loadingChanged){
-    equipment=data.equipment;sharedOperators=names;blockLocations=data.locations;workLocations=data.workLocations;workingAssignments=data.loadingAssignments;operatorSyncReady=true;updateEquipmentView();
+   const locationChanged=!equal(blockLocations,data.locations),masterChanged=!equal(workLocations,data.workLocations),loadingChanged=!equal(workingAssignments,data.loadingAssignments),blockChanged=!equal(equipmentBlockAssignments,data.blockAssignments);
+   if(!equal(equipment,data.equipment)||!equal(Object.entries(sharedOperators).sort(),Object.entries(names).sort())||!operatorSyncReady||locationChanged||masterChanged||loadingChanged||blockChanged){
+    equipment=data.equipment;sharedOperators=names;blockLocations=data.locations;workLocations=data.workLocations;workingAssignments=data.loadingAssignments;equipmentBlockAssignments=data.blockAssignments;operatorSyncReady=true;updateEquipmentView();
    }
   }
   if(where==='production'){
    const names=Object.fromEntries(data.operators.map(row=>[String(row.equipment_id),String(row.operator_name||'')]));
-   const locationChanged=!equal(blockLocations,data.locations),masterChanged=!equal(workLocations,data.workLocations),loadingChanged=!equal(workingAssignments,data.loadingAssignments);
-   if(!equal(equipment,data.equipment)||!equal(Object.entries(sharedOperators).sort(),Object.entries(names).sort())||locationChanged||masterChanged||loadingChanged){
-    captureProductionRows();equipment=data.equipment;sharedOperators=names;blockLocations=data.locations;workLocations=data.workLocations;workingAssignments=data.loadingAssignments;operatorSyncReady=true;renderProductionRows();
+   const locationChanged=!equal(blockLocations,data.locations),masterChanged=!equal(workLocations,data.workLocations),loadingChanged=!equal(workingAssignments,data.loadingAssignments),blockChanged=!equal(equipmentBlockAssignments,data.blockAssignments);
+   if(!equal(equipment,data.equipment)||!equal(Object.entries(sharedOperators).sort(),Object.entries(names).sort())||locationChanged||masterChanged||loadingChanged||blockChanged){
+    captureProductionRows();equipment=data.equipment;sharedOperators=names;blockLocations=data.locations;workLocations=data.workLocations;workingAssignments=data.loadingAssignments;equipmentBlockAssignments=data.blockAssignments;operatorSyncReady=true;renderProductionRows();
    }
   }
-  if(where==='workLocationRegistry'&&!equal(workLocations,data.workLocations)){
-   workLocations=data.workLocations;renderWorkLocationRegistry();
+  if(where==='workLocationRegistry'&&(!equal(workLocations,data.workLocations)||!equal(equipmentBlockAssignments,data.blockAssignments))){
+   workLocations=data.workLocations;equipmentBlockAssignments=data.blockAssignments;renderWorkLocationRegistry();
   }
   if(where==='production'&&data.operators){
    const names=Object.fromEntries(data.operators.map(row=>[String(row.equipment_id),String(row.operator_name||'')]));
@@ -3770,7 +3771,7 @@ async function tick(){
 // Read-only, event-driven invalidation. Existing 15-second polling remains the fallback.
 // PostgreSQL tables must be in the Supabase realtime publication to emit changes.
 function installEttsRealtimeBridge(client,getUserId,source){
- const tables=['equipment_events','equipment_operator_names','equipment','production_logs','status_types','ets_operator_registry_v1','equipment_block_locations','equipment_loading_assignments','work_locations'];
+ const tables=['equipment_events','equipment_operator_names','equipment','production_logs','status_types','ets_operator_registry_v1','equipment_block_locations','equipment_loading_assignments','work_locations','equipment_block_assignments'];
  const state={channel:null,userId:null,status:'idle',retryAfter:0,refreshTimer:null,lastEventAt:null,lastSubscribedAt:null};
  let sequence=0;
  function stop(){
