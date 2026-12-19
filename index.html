@@ -547,6 +547,7 @@ nav{top:100px!important}
 <button class="active" data-page="dash">Dashboard</button>
 <button data-page="allTimeline">Нийт timeline</button>
 <button data-page="eq">Equipment</button>
+<button data-page="equipmentRegistry">Техник бүртгэл</button>
 <button data-page="operators">Операторын бүртгэл</button>
 <button data-page="production">Бүтээл</button>
 <button data-page="report">Тайлан</button>
@@ -564,6 +565,7 @@ nav{top:100px!important}
 <section id="dash"></section>
 <section id="allTimeline" style="display:none"></section>
 <section id="eq" style="display:none"></section>
+<section id="equipmentRegistry" style="display:none"></section>
 <section id="operators" style="display:none"></section>
 <section id="hour" style="display:none"></section>
 <section id="production" style="display:none"></section>
@@ -1106,8 +1108,9 @@ async function meterExcelQ6(){
 
 
 function showPage(page) {
-  if (isReadOnlyViewer() && ['eq','operators','production','handover','shiftReview'].includes(page)) page='dash';
-  ["dash","eq","operators","hour","production","report","allTimeline","shiftReview","handover","equipmentUtilization","timeUtilization","drillNews"].forEach(function(id) {
+  if (isReadOnlyViewer() && ['eq','equipmentRegistry','operators','production','handover','shiftReview'].includes(page)) page='dash';
+  if (page === "equipmentRegistry" && !statusEditorU5()) { toast("Техник бүртгэх эрх хүрэлцэхгүй."); page="dash"; }
+  ["dash","eq","equipmentRegistry","operators","hour","production","report","allTimeline","shiftReview","handover","equipmentUtilization","timeUtilization","drillNews"].forEach(function(id) {
     document.getElementById(id).style.display = id === page ? "block" : "none";
   });
   // The Daily_Report_2026 Excel exporter is mounted as a sibling of #report
@@ -1121,6 +1124,7 @@ function showPage(page) {
   if (page === "hour") renderHour();
   if (page === "production") renderProduction();
   if (page === "operators") window.renderOperatorRegistry();
+  if (page === "equipmentRegistry") renderEquipmentRegistry();
   if (page === "report") renderReport();
   if (page === "equipmentUtilization" && typeof mountEquipmentUtilization === "function") mountEquipmentUtilization();
   if (page === "timeUtilization" && typeof mountTimeUtilization === "function") mountTimeUtilization();
@@ -1177,6 +1181,119 @@ function renderEquipment(){
     }).join("") +
     '</div>';
 }
+const EQUIPMENT_TYPE_OPTIONS = [
+  "Автогрейдер","Автосамосвал","Ачигч","Бульдозер",
+  "Дрилл","Ковшит ачигч","Туслах техник","Экскаватор"
+];
+function renderEquipmentRegistry() {
+  const host=document.getElementById("equipmentRegistry");
+  if(!host)return;
+  const canManage=statusEditorU5();
+  const rows=[...equipment].sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"mn"));
+  host.innerHTML =
+    '<div class="er-head"><div><div class="er-eyebrow">EQUIPMENT MASTER DATA</div><h2>Техник бүртгэл</h2><p>Шинэ техник нэмэхэд Equipment хэсэгт автоматаар орно.</p></div><div class="er-count">'+rows.length+' техник бүртгэлтэй</div></div>' +
+    (canManage ?
+      '<form id="equipmentRegistryForm" class="er-form">' +
+        '<div class="er-form-title"><div><div class="er-eyebrow">NEW EQUIPMENT</div><h3>Шинэ техник бүртгэх</h3></div><span>Заавал бөглөх</span></div>' +
+        '<div class="er-fields">' +
+          '<label>Техникийн нэр<input id="equipmentRegistryName" maxlength="120" placeholder="Жишээ: KOMATSU WA 900-8R" required autocomplete="off"></label>' +
+          '<label>Техникийн төрөл<select id="equipmentRegistryType" required><option value="">Төрөл сонгох</option>' +
+            EQUIPMENT_TYPE_OPTIONS.map(type=>'<option value="'+esc(type)+'">'+esc(type)+'</option>').join('') +
+            '<option value="__custom">Бусад төрөл…</option></select></label>' +
+          '<label id="equipmentRegistryCustomWrap" class="er-custom" hidden>Техникийн төрлийг бичих<input id="equipmentRegistryCustomType" maxlength="80" placeholder="Жишээ: Гэрэлтүүлгийн цамхаг"></label>' +
+        '</div>' +
+        '<div class="er-form-footer"><small>Давхардсан нэртэй техник бүртгэхгүй. ID автоматаар үүснэ. Анхны төлөвийг “Бэлэн нөөцөнд зогсож байна” гэж тохируулна.</small><button id="equipmentRegistrySubmit" class="er-primary" type="submit">＋ Техник бүртгэх</button></div>' +
+        '<p id="equipmentRegistryMessage" class="er-message" role="status"></p>' +
+      '</form>' : '') +
+    '<section class="er-list"><div class="er-list-head"><div><div class="er-eyebrow">REGISTERED EQUIPMENT</div><h3>Бүртгэлтэй техникүүд</h3></div><input id="equipmentRegistrySearch" type="search" placeholder="Нэр, төрөл, ID-аар хайх" aria-label="Техник хайх"></div>' +
+    '<div id="equipmentRegistryRows"></div></section>';
+  const style=document.createElement("style");
+  style.textContent=`
+  #equipmentRegistry{max-width:1600px;margin:0 auto;padding:12px 0 34px;color:var(--ui-text,#edf0f4)}
+  #equipmentRegistry .er-head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin:4px 0 16px}
+  #equipmentRegistry h2{font-size:24px;margin:4px 0 5px}#equipmentRegistry h3{font-size:16px;margin:5px 0 12px}
+  #equipmentRegistry p{color:var(--ui-muted,#b1bac6);font-size:12px;margin:4px 0;line-height:1.5}
+  #equipmentRegistry .er-eyebrow{font-size:10px;letter-spacing:1.25px;font-weight:850;color:#ffad70}
+  #equipmentRegistry .er-count{border:1px solid var(--ui-line,#414751);border-radius:9px;padding:8px 12px;background:var(--ui-panel,#22262d);font-size:12px;color:#dbe3ed}
+  #equipmentRegistry .er-form,#equipmentRegistry .er-list{background:var(--ui-panel,#22262d);border:1px solid var(--ui-line,#414751);border-radius:12px;padding:16px;margin-bottom:12px}
+  #equipmentRegistry .er-form-title,#equipmentRegistry .er-form-footer,#equipmentRegistry .er-list-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  #equipmentRegistry .er-form-title>span{font-size:10px;border:1px solid #725338;color:#f0c08e;border-radius:99px;padding:4px 8px}
+  #equipmentRegistry .er-fields{display:grid;grid-template-columns:minmax(220px,1fr) minmax(220px,1fr) minmax(220px,1fr);gap:12px;margin:12px 0}
+  #equipmentRegistry label{display:block;font-size:12px;color:var(--ui-muted,#b1bac6)}
+  #equipmentRegistry label input,#equipmentRegistry label select{box-sizing:border-box;width:100%;margin-top:6px;min-height:40px;padding:9px 10px;border:1px solid #485361;border-radius:8px;background:#171d25;color:#edf0f4;font:inherit}
+  #equipmentRegistry .er-custom[hidden]{display:none}
+  #equipmentRegistry .er-form-footer{padding-top:12px;border-top:1px solid #3a444f}
+  #equipmentRegistry .er-form-footer small{max-width:680px;color:var(--ui-muted,#aeb9c7);font-size:11px;line-height:1.5}
+  #equipmentRegistry .er-primary{background:var(--ui-accent,#ff842e);border:1px solid var(--ui-accent,#ff842e);color:#171b20;font-weight:800;padding:9px 14px}
+  #equipmentRegistry .er-message{min-height:15px;margin-top:8px!important;color:#a7e0b6!important}
+  #equipmentRegistry .er-message.is-error{color:#ffaaaa!important}
+  #equipmentRegistry .er-list-head{margin-bottom:12px}
+  #equipmentRegistry .er-list-head input{width:min(330px,100%);box-sizing:border-box;padding:9px 11px;border:1px solid #485361;border-radius:8px;background:#171d25;color:#edf0f4}
+  #equipmentRegistry .er-table-wrap{max-height:62vh;overflow:auto;border:1px solid var(--ui-line,#414751);border-radius:9px}
+  #equipmentRegistry .er-table{width:100%;min-width:620px;border-collapse:collapse;font-size:12px}
+  #equipmentRegistry .er-table th,#equipmentRegistry .er-table td{padding:9px 11px;text-align:left;border-bottom:1px solid #3a444f}
+  #equipmentRegistry .er-table th{position:sticky;top:0;background:#252d37;color:#c7d1dd;z-index:1}
+  #equipmentRegistry .er-table td{color:#e4eaf1}
+  #equipmentRegistry .er-empty{padding:25px;text-align:center;color:var(--ui-muted,#b1bac6)}
+  @media(max-width:900px){#equipmentRegistry .er-fields{grid-template-columns:1fr 1fr}}
+  @media(max-width:600px){#equipmentRegistry .er-fields{grid-template-columns:1fr}#equipmentRegistry .er-form,#equipmentRegistry .er-list{padding:12px}#equipmentRegistry .er-form-footer button{width:100%}}
+  `;
+  document.head.append(style);
+  function drawTable(query=""){
+    const q=String(query||"").trim().toLocaleLowerCase();
+    const filtered=rows.filter(x=>[x.name,x.equipment_type,String(x.id)].some(v=>String(v||"").toLocaleLowerCase().includes(q)));
+    const target=document.getElementById("equipmentRegistryRows");
+    target.innerHTML=filtered.length ?
+      '<div class="er-table-wrap"><table class="er-table"><thead><tr><th>ID</th><th>Техникийн нэр</th><th>Төрөл</th><th>Одоогийн төлөв</th></tr></thead><tbody>'+
+      filtered.map(x=>'<tr><td>'+esc(x.id)+'</td><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.equipment_type||"—")+'</td><td>'+esc(x.current_status||"Бэлэн нөөцөнд зогсож байна | ЭЦС")+'</td></tr>').join("")+
+      '</tbody></table></div>' : '<div class="er-empty">Техник олдсонгүй.</div>';
+  }
+  drawTable();
+  const search=document.getElementById("equipmentRegistrySearch");
+  if(search)search.addEventListener("input",()=>drawTable(search.value));
+  if(!canManage)return;
+  const form=document.getElementById("equipmentRegistryForm");
+  const typeSelect=document.getElementById("equipmentRegistryType");
+  const customWrap=document.getElementById("equipmentRegistryCustomWrap");
+  typeSelect.addEventListener("change",()=>{
+    const show=typeSelect.value==="__custom";
+    customWrap.hidden=!show;
+    document.getElementById("equipmentRegistryCustomType").required=show;
+    if(show)document.getElementById("equipmentRegistryCustomType").focus();
+  });
+  form.addEventListener("submit",async event=>{
+    event.preventDefault();
+    const name=document.getElementById("equipmentRegistryName").value.trim();
+    const selectedType=typeSelect.value;
+    const equipmentType=selectedType==="__custom"
+      ? document.getElementById("equipmentRegistryCustomType").value.trim()
+      : selectedType;
+    const message=document.getElementById("equipmentRegistryMessage");
+    const submit=document.getElementById("equipmentRegistrySubmit");
+    message.textContent="";
+    message.classList.remove("is-error");
+    if(!statusEditorU5()){message.textContent="Техник бүртгэх эрх хүрэлцэхгүй.";message.classList.add("is-error");return;}
+    if(!name||!equipmentType){message.textContent="Техникийн нэр, төрлийг бөглөнө үү.";message.classList.add("is-error");return;}
+    const duplicate=equipment.find(x=>String(x.name||"").trim().toLocaleLowerCase()===name.toLocaleLowerCase());
+    if(duplicate){message.textContent="Ийм нэртэй техник бүртгэлтэй байна (ID: "+duplicate.id+").";message.classList.add("is-error");return;}
+    submit.disabled=true;submit.textContent="Хадгалж байна…";
+    try{
+      await api("equipment",{method:"POST",headers:{"Prefer":"return=minimal"},body:JSON.stringify({
+        name,equipment_type:equipmentType,current_status:"Бэлэн нөөцөнд зогсож байна | ЭЦС",updated_at:new Date().toISOString()
+      })});
+      equipment=await api("equipment?select=*&order=name");
+      await saveOfflineSnapshot();
+      renderEquipment();
+      renderEquipmentRegistry();
+      toast("Техник амжилттай бүртгэгдлээ: "+name);
+    }catch(error){
+      message.textContent=error?.status===409?"Энэ нэртэй техник аль хэдийн бүртгэлтэй байна.":"Хадгалах үед алдаа гарлаа: "+String(error?.message||error);
+      message.classList.add("is-error");
+      submit.disabled=false;submit.textContent="＋ Техник бүртгэх";
+    }
+  });
+}
+
 function render() {
   updateToolbarQ6();
   document.getElementById("dash").innerHTML = "";
