@@ -186,7 +186,7 @@ select option{background:#101010;color:var(--mak-orange)}
 /* Production grid readability: larger typography, stronger contrast, darker rows */
 .production-excel-grid{font-size:13px!important;min-width:1600px!important}
 .production-excel-head,.production-entry-row{
-  grid-template-columns:34px 220px 120px 130px 130px minmax(696px,1fr) 110px 36px!important;
+  grid-template-columns:34px 210px 120px 128px 128px 145px minmax(600px,1fr) 100px 36px!important;
 }
 .production-excel-head{background:#285e66!important;color:#fff!important;min-height:46px!important;font-size:12px!important}
 .production-excel-head>span{
@@ -241,8 +241,34 @@ select option{background:#101010;color:var(--mak-orange)}
 @media(max-width:900px){
  .production-excel-grid{min-width:1600px!important}
  .production-excel-head,.production-entry-row{
-  grid-template-columns:34px 220px 120px 130px 130px minmax(696px,1fr) 110px 36px!important;
+  grid-template-columns:30px 180px 108px 118px 118px 135px minmax(600px,1fr) 96px 32px!important;
  }
+}
+
+
+/* Fix dump production table: header and row both have 9 matching tracks */
+.production-excel-grid.truck-grid{min-width:1600px!important;width:100%;box-sizing:border-box}
+.truck-grid .production-excel-head,
+.truck-grid .production-entry-row{
+ display:grid!important;
+ grid-template-columns:34px 210px 120px 128px 128px 145px minmax(600px,1fr) 100px 36px!important;
+ width:100%;box-sizing:border-box;min-width:1600px
+}
+.truck-grid .production-hour-head,
+.truck-grid .production-hour-cells{
+ display:grid!important;grid-template-columns:repeat(12,minmax(50px,1fr))!important;
+ width:100%;min-width:0;box-sizing:border-box
+}
+.truck-grid .production-hour-head>span{white-space:nowrap;overflow:hidden;text-overflow:clip;font-size:10px!important;min-width:0;padding:4px 1px!important}
+.truck-grid .production-entry-row>.production-hour-cells{min-width:0!important}
+.truck-grid .production-entry-row>.production-fixed-cell{min-width:0;overflow:hidden}
+@media(max-width:900px){
+ .truck-grid .production-excel-head,
+ .truck-grid .production-entry-row{
+  grid-template-columns:30px 180px 108px 118px 118px 135px minmax(600px,1fr) 96px 32px!important;
+ }
+ .truck-grid .production-hour-head,
+ .truck-grid .production-hour-cells{grid-template-columns:repeat(12,minmax(50px,1fr))!important}
 }
 
 /* Focused drill report: clear hierarchy and compact information */
