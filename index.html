@@ -3406,7 +3406,7 @@ async function tick(){
 // Read-only, event-driven invalidation. Existing 15-second polling remains the fallback.
 // PostgreSQL tables must be in the Supabase realtime publication to emit changes.
 function installEttsRealtimeBridge(client,getUserId,source){
- const tables=['equipment_events','equipment_operator_names','equipment','production_logs','status_types'];
+ const tables=['equipment_events','equipment_operator_names','equipment','production_logs','status_types','ets_operator_registry_v1'];
  const state={channel:null,userId:null,status:'idle',retryAfter:0,refreshTimer:null,lastEventAt:null,lastSubscribedAt:null};
  let sequence=0;
  function stop(){
