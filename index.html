@@ -1791,7 +1791,7 @@ function renderProduction(){
  captureProductionRows();
  const day=document.getElementById('productionDate')?.value||localDateValue();
  document.getElementById('production').innerHTML=
- '<div class="card production-entry-card"><b>Ээлжийн бүтээлийн бүртгэл</b><p><small>Нэг мөрөнд нэг техник, оператор, чиглэл. Хадгалсан бүтээл цагийн нүдэндээ харагдана. Хоосон нүд өмнөх утгаа хэвээр хадгална; 0 гэж оруулбал тэгээр шинэчилнэ.</small></p>'+
+ '<div class="card production-entry-card"><b>Ээлжийн бүтээлийн бүртгэл</b><p><small>Нэг мөрөнд нэг техник, оператор, материал. Хадгалсан бүтээл цагийн нүдэндээ харагдана. Хоосон нүд өмнөх утгаа хэвээр хадгална; 0 гэж оруулбал тэгээр шинэчилнэ. ' + (activeProductionGroup==='truck'?'Дампны рейс тухайн цагийн эхлэлд сонгосон ачих техникийн идэвхтэй блокт холбогдоно.':'Өрмийн бүтээл тухайн цагийн эхлэлд өрмийн техникийн идэвхтэй блокт холбогдоно.') + '</small></p>'+
  '<div class="production-tabs"><button type="button" data-production-group="truck" class="'+(activeProductionGroup==='truck'?'primary':'')+'">Дамп</button><button type="button" data-production-group="drill" class="'+(activeProductionGroup==='drill'?'primary':'')+'">Өрөм</button></div>'+
  '<div class="form-grid"><label>Ээлжийн огноо<input id="productionDate" type="date" value="'+esc(day)+'"></label><label>Ээлж<select id="productionShift"><option value="day"'+(activeProductionShift==='day'?' selected':'')+'>Өдрийн ээлж · 07:00–19:00</option><option value="night"'+(activeProductionShift==='night'?' selected':'')+'>Шөнийн ээлж · 19:00–07:00</option></select></label></div>'+
  '<div class="production-grid-scroll"><div class="production-excel-grid '+(activeProductionGroup==='drill'?'drill-grid':'truck-grid')+'">'+
