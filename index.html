@@ -547,6 +547,7 @@ nav{top:100px!important}
 <button class="active" data-page="dash">Dashboard</button>
 <button data-page="allTimeline">Нийт timeline</button>
 <button data-page="eq">Equipment</button>
+<button data-page="operators">Операторын бүртгэл</button>
 <button data-page="production">Бүтээл</button>
 <button data-page="report">Тайлан</button>
 <button data-page="equipmentUtilization">Техник ашиглалт</button>
@@ -563,6 +564,7 @@ nav{top:100px!important}
 <section id="dash"></section>
 <section id="allTimeline" style="display:none"></section>
 <section id="eq" style="display:none"></section>
+<section id="operators" style="display:none"></section>
 <section id="hour" style="display:none"></section>
 <section id="production" style="display:none"></section>
 <section id="shiftReview" style="display:none"></section>
@@ -889,7 +891,7 @@ async function saveOperator(equipmentId, value) {
 }
 
 async function clearOperator(equipmentId) {
-  if (!confirm("Энэ техникийн операторын нэрийг бүх төхөөрөмжөөс цэвэрлэх үү?")) return;
+  if (!await AppDialog.confirm("Энэ техникийн операторын нэрийг бүх төхөөрөмжөөс цэвэрлэх үү?")) return;
   const ok = await saveOperator(equipmentId, "");
   if (ok) { render(); showPage("eq"); }
 }
@@ -898,7 +900,7 @@ async function importLocalOperators() {
   const local = getLocalOperatorsForImport();
   const rows = Object.entries(local).filter(([id,name]) => String(name || "").trim() && !getOperator(id));
   if (!rows.length) { toast("Шилжүүлэх нэр олдсонгүй."); return; }
-  if (!confirm(rows.length + " операторын нэрийг Supabase-д шилжүүлэх үү? Одоо серверт байгаа нэрсийг солихгүй.")) return;
+  if (!await AppDialog.confirm(rows.length + " операторын нэрийг Supabase-д шилжүүлэх үү? Одоо серверт байгаа нэрсийг солихгүй.")) return;
   let count=0;
   for (const [id,name] of rows) {
     if (await saveOperator(id,name)) count++;
@@ -1013,70 +1015,70 @@ async function setStatus(equipmentId,status,details){
  if(statusActionBusyU5||!statusEditorU5())return;const item=equipment.find(x=>String(x.id)===String(equipmentId));if(!item)return;
  if(window.DataEventOfflineBridge && (!navigator.onLine || activeSession?.access_token==='offline-only')){
    try{await DataEventOfflineBridge.queueStatus(equipmentId,status,details||{});}
-   catch(error){alert('Утсанд хадгалагдсангүй: '+error.message);}
+   catch(error){void AppDialog.alert('Утсанд хадгалагдсангүй: '+error.message);}
    return;
  }
  statusActionBusyU5=true;const button=document.getElementById('saveEvent');if(button)button.disabled=true;const key='set:'+equipmentId;let statusWriteAttempted=false;
  try{if(statusPendingU5.has('global-undo'))throw Error('Өмнөх буцаалтын хариуг эхлээд буцаах товчоор шалгана уу.');
  let payload=statusPendingU5.get(key);
- if(payload){if(!confirm('Өмнөх '+payload.p_status+' хүсэлтийн хариуг давхардуулахгүй дахин шалгах уу?'))return;}
+ if(payload){if(!await AppDialog.confirm('Өмнөх '+payload.p_status+' хүсэлтийн хариуг давхардуулахгүй дахин шалгах уу?'))return;}
  else{const d=details||{},smu=MeterCoreQ6.parseValue(d.smu),km=MeterCoreQ6.parseValue(d.km);let allowLower=false,allowLowerKm=false;
- if(smu!==null){const check=await apiRpc('ets_meter_action_q6',{p_action:'preview',p_equipment:String(equipmentId)});const previous=check.last_value??check.legacy_value;if(previous!=null&&smu<Number(previous)){if(!confirm('Өмнөх моточаг '+previous+'-аас бага '+smu+' заалт оруулах уу?'))return;allowLower=true;}}
- if(km!==null){const check=await apiRpc('ets_km_action_q7',{p_action:'preview',p_equipment:String(equipmentId)});const previous=check.last_value??check.legacy_value;if(previous!=null&&km<Number(previous)){if(!confirm('Өмнөх км '+previous+'-аас бага '+km+' заалт оруулах уу?'))return;allowLowerKm=true;}}
+ if(smu!==null){const check=await apiRpc('ets_meter_action_q6',{p_action:'preview',p_equipment:String(equipmentId)});const previous=check.last_value??check.legacy_value;if(previous!=null&&smu<Number(previous)){if(!await AppDialog.confirm('Өмнөх моточаг '+previous+'-аас бага '+smu+' заалт оруулах уу?'))return;allowLower=true;}}
+ if(km!==null){const check=await apiRpc('ets_km_action_q7',{p_action:'preview',p_equipment:String(equipmentId)});const previous=check.last_value??check.legacy_value;if(previous!=null&&km<Number(previous)){if(!await AppDialog.confirm('Өмнөх км '+previous+'-аас бага '+km+' заалт оруулах уу?'))return;allowLowerKm=true;}}
  const preview=await previewStatusU5(equipmentId);payload={p_action:'set',p_equipment:String(equipmentId),p_request:crypto.randomUUID(),p_expected:preview.snapshot,p_status:status,p_details:{operator_name:getOperator(equipmentId)||null,smu,km,comment:String(d.comment||'').trim()||null,allow_lower:allowLower,allow_lower_km:allowLowerKm}};}
  statusWriteAttempted=true;const result=await dispatchStatusU5(key,payload);closeStatusModal();await applyStatusResultQ6(result,payload);if(payload.p_details.smu!==null)loadMeterLatestQ6();if(payload.p_details.km!==null)loadKmLatestQ7();toast(item.name+' → '+payload.p_status);
  }catch(error){
    if(!statusWriteAttempted && window.DataEventOfflineBridge &&
       /Failed to fetch|NetworkError|Load failed|fetch failed|Сүлжээгээ шалгаад/i.test(String(error.message))){
      try{await DataEventOfflineBridge.queueStatus(equipmentId,status,details||{});return;}
-     catch(localError){alert('Утсанд хадгалагдсангүй: '+localError.message);}
+     catch(localError){void AppDialog.alert('Утсанд хадгалагдсангүй: '+localError.message);}
    }
    if(definitiveFailureQ6(error))statusPendingU5.delete(key);
-   alert('Хадгалалт батлагдсангүй: '+error.message+'\nХариу тасарсан бол төлөвөө шалгаж, ижил хүсэлтийг дахин шалгана уу.');
+   void AppDialog.alert('Хадгалалт батлагдсангүй: '+error.message+'\nХариу тасарсан бол төлөвөө шалгаж, ижил хүсэлтийг дахин шалгана уу.');
  }
  finally{statusActionBusyU5=false;if(button)button.disabled=false;}
 }
 async function globalUndoQ6(){
  if(statusActionBusyU5||!statusEditorU5())return;
- if([...statusPendingU5.keys()].some(k=>k.startsWith('set:'))){alert('Төлөв хадгалах хүсэлтийн хариу тодорхойгүй байна. Эхлээд түүнийг шалгана уу.');return;}
+ if([...statusPendingU5.keys()].some(k=>k.startsWith('set:'))){void AppDialog.alert('Төлөв хадгалах хүсэлтийн хариу тодорхойгүй байна. Эхлээд түүнийг шалгана уу.');return;}
  statusActionBusyU5=true;const button=document.getElementById('globalUndoQ6');if(button)button.disabled=true;
  try{let payload=statusPendingU5.get('global-undo'),remaining;
  if(!payload){const preview=await apiRpc('ets_global_status_q6',{p_action:'preview'});if(!preview?.available){toast('Шинэчлэлтээс хойш оруулсан өөрийн сүүлийн 5 төлөвөөс буцаах бүртгэл алга.');return;}if(!preview.snapshot?.previous)throw Error('Үргэлжлүүлэх өмнөх төлөв алга.');remaining=preview.remaining;payload={p_action:'undo',p_request:crypto.randomUUID(),p_expected:{target_request:preview.target_request,snapshot:preview.snapshot}};}
  const snap=payload.p_expected.snapshot;
- if(!confirm((statusPendingU5.has('global-undo')?'Өмнөх хүсэлтийн хариуг дахин шалгана.\n':'')+snap.equipment.name+'\nБуцаах: '+snap.current.status+'\nЭхэлсэн: '+statusMomentU5(snap.current.start_time)+'\nҮргэлжлүүлэх: '+snap.previous.status+(remaining?'\nҮлдсэн: '+remaining+' / 5':'')+'\n\nСүүлийн нэг төлөвийг архивт шилжүүлж, идэвхтэй тайлангаас хасах уу?'))return;
+ if(!await AppDialog.confirm((statusPendingU5.has('global-undo')?'Өмнөх хүсэлтийн хариуг дахин шалгана.\n':'')+snap.equipment.name+'\nБуцаах: '+snap.current.status+'\nЭхэлсэн: '+statusMomentU5(snap.current.start_time)+'\nҮргэлжлүүлэх: '+snap.previous.status+(remaining?'\nҮлдсэн: '+remaining+' / 5':'')+'\n\nСүүлийн нэг төлөвийг архивт шилжүүлж, идэвхтэй тайлангаас хасах уу?',{title:'Сүүлийн төлөвийг буцаах уу?',confirmText:'Төлөв буцаах',tone:'warning'}))return;
  const result=await dispatchStatusU5('global-undo',payload);closeStatusModal();await applyStatusResultQ6(result,payload);toast('Нэг төлөв буцлаа.');
- }catch(error){if(definitiveFailureQ6(error))statusPendingU5.delete('global-undo');alert('Буцаалт батлагдсангүй: '+error.message+'\nОдоогийн төлөв, өөрчлөлтийн түүхийг шалгана уу.');}
+ }catch(error){if(definitiveFailureQ6(error))statusPendingU5.delete('global-undo');void AppDialog.alert('Буцаалт батлагдсангүй: '+error.message+'\nОдоогийн төлөв, өөрчлөлтийн түүхийг шалгана уу.');}
  finally{statusActionBusyU5=false;if(button)button.disabled=false;}
 }
 function meterCardQ6(item){if(!statusEditorU5())return '';const id=esc(item.id),last=meterLatestQ6.get(String(item.id)),lastKm=kmLatestQ7.get(String(item.id));return '<div class="readings-row-q7"><div><label>Моточаг<input type="text" inputmode="decimal" data-meter-q6="'+id+'" placeholder="Заалт → Enter" autocomplete="off" aria-label="'+esc(item.name)+' моточаг"></label><small data-meter-msg-q6="'+id+'">'+(last?'Сүүлийн: '+esc(last.smu):'Заавал биш')+'</small></div><div><label>Км<input type="text" inputmode="decimal" data-km-q7="'+id+'" placeholder="Заалт → Enter" autocomplete="off" aria-label="'+esc(item.name)+' км"></label><small data-km-msg-q7="'+id+'">'+(lastKm?'Сүүлийн: '+esc(lastKm.km):'Заавал биш')+'</small></div></div>';}
 function leaveMeterQ6(input){input.blur();}
 async function saveMeterQ6(input){
- if(input.disabled||!statusEditorU5())return;let value;try{value=MeterCoreQ6.parseValue(input.value);}catch(e){alert(e.message);return;}if(value===null){leaveMeterQ6(input);return;}
+ if(input.disabled||!statusEditorU5())return;let value;try{value=MeterCoreQ6.parseValue(input.value);}catch(e){void AppDialog.alert(e.message);return;}if(value===null){leaveMeterQ6(input);return;}
  const id=input.dataset.meterQ6,key=String(id);input.disabled=true;const msg=document.querySelector('[data-meter-msg-q6="'+CSS.escape(id)+'"]');if(msg)msg.textContent='Хадгалж байна…';
  try{let payload=meterPendingQ6.get(key);
  if(payload){if(value!==payload.p_value){input.value=payload.p_value;throw Error('Өмнөх '+payload.p_value+' хүсэлт шийдэгдээгүй. Enter-ээр тэр хүсэлтийг дахин шалгана уу.');}}
  else{const preview=await apiRpc('ets_meter_action_q6',{p_action:'preview',p_equipment:id});let allow=false;const previous=preview.last_value??preview.legacy_value;
- if(previous!=null&&value<Number(previous)){if(!confirm('Өмнөх '+previous+'-аас бага '+value+' заалт хадгалах уу?')){if(msg)msg.textContent='Цуцалсан';return;}allow=true;}
+ if(previous!=null&&value<Number(previous)){if(!await AppDialog.confirm('Өмнөх '+previous+'-аас бага '+value+' заалт хадгалах уу?')){if(msg)msg.textContent='Цуцалсан';return;}allow=true;}
  payload={p_action:'save',p_equipment:id,p_request:crypto.randomUUID(),p_expected:preview.snapshot,p_value:value,p_allow_lower:allow};}
  meterPendingQ6.set(key,payload);const result=await apiRpc('ets_meter_action_q6',payload);if(!result?.ok||!result.reading)throw Error('Хадгалалтын баталгаа алга.');
  meterPendingQ6.delete(key);if(result.replayed){await loadData();await loadMeterLatestQ6();toast('Өмнөх моточаг хадгалагдсан нь батлагдлаа.');return;}meterLatestQ6.set(key,result.reading);const event=events.find(x=>String(x.id)===String(result.reading.event_id));if(event)event.smu=result.reading.smu;
  if(msg){msg.textContent='✓ '+result.reading.smu;msg.title=MeterCoreQ6.stamp(Date.parse(result.reading.reading_at));}input.value='';input.disabled=false;leaveMeterQ6(input);
- }catch(e){if(definitiveFailureQ6(e))meterPendingQ6.delete(key);if(msg)msg.textContent='Хадгалалт батлагдаагүй · Enter-ээр дахин шалгах';alert('Моточаг хадгалалт батлагдсангүй: '+e.message);}
+ }catch(e){if(definitiveFailureQ6(e))meterPendingQ6.delete(key);if(msg)msg.textContent='Хадгалалт батлагдаагүй · Enter-ээр дахин шалгах';void AppDialog.alert('Моточаг хадгалалт батлагдсангүй: '+e.message);}
  finally{input.disabled=false;}
 }
 async function loadMeterLatestQ6(){if(!statusEditorU5())return;try{const result=await apiRpc('ets_meter_action_q6',{p_action:'latest',p_equipment:null});if(!Array.isArray(result?.readings))throw Error('Заалтын хариу буруу');meterLatestQ6.clear();for(const r of result.readings)meterLatestQ6.set(String(r.equipment_id),r);for(const node of document.querySelectorAll('[data-meter-msg-q6]')){const r=meterLatestQ6.get(node.dataset.meterMsgQ6);if(r){node.textContent='Сүүлийн: '+r.smu;node.title=MeterCoreQ6.stamp(Date.parse(r.reading_at));}}}catch(e){const hint=document.getElementById('meterToolbarMsgQ6');if(hint)hint.textContent='Моточагийн мэдээлэл уншсангүй: '+e.message;}}
 async function saveKmQ7(input){
- if(input.disabled||!statusEditorU5())return;let value;try{value=MeterCoreQ6.parseValue(input.value);}catch(e){alert(e.message.replace(/Моточаг/g,'Км'));return;}if(value===null){leaveMeterQ6(input);return;}
+ if(input.disabled||!statusEditorU5())return;let value;try{value=MeterCoreQ6.parseValue(input.value);}catch(e){void AppDialog.alert(e.message.replace(/Моточаг/g,'Км'));return;}if(value===null){leaveMeterQ6(input);return;}
  const id=input.dataset.kmQ7,key=String(id);input.disabled=true;const msg=document.querySelector('[data-km-msg-q7="'+CSS.escape(id)+'"]');if(msg)msg.textContent='Хадгалж байна…';
  try{let payload=kmPendingQ7.get(key);
  if(payload){if(value!==payload.p_value){input.value=payload.p_value;throw Error('Өмнөх '+payload.p_value+' хүсэлт шийдэгдээгүй. Enter-ээр тэр хүсэлтийг дахин шалгана уу.');}}
  else{const preview=await apiRpc('ets_km_action_q7',{p_action:'preview',p_equipment:id});let allow=false;const previous=preview.last_value??preview.legacy_value;
- if(previous!=null&&value<Number(previous)){if(!confirm('Өмнөх '+previous+'-аас бага '+value+' заалт хадгалах уу?')){if(msg)msg.textContent='Цуцалсан';return;}allow=true;}
+ if(previous!=null&&value<Number(previous)){if(!await AppDialog.confirm('Өмнөх '+previous+'-аас бага '+value+' заалт хадгалах уу?')){if(msg)msg.textContent='Цуцалсан';return;}allow=true;}
  payload={p_action:'save',p_equipment:id,p_request:crypto.randomUUID(),p_expected:preview.snapshot,p_value:value,p_allow_lower:allow};}
  kmPendingQ7.set(key,payload);const result=await apiRpc('ets_km_action_q7',payload);if(!result?.ok||!result.reading)throw Error('Хадгалалтын баталгаа алга.');
  kmPendingQ7.delete(key);if(result.replayed){await loadData();await loadKmLatestQ7();toast('Өмнөх км хадгалагдсан нь батлагдлаа.');return;}kmLatestQ7.set(key,result.reading);const event=events.find(x=>String(x.id)===String(result.reading.event_id));if(event)event.km=result.reading.km;
  if(msg){msg.textContent='✓ '+result.reading.km;msg.title=MeterCoreQ6.stamp(Date.parse(result.reading.reading_at));}input.value='';input.disabled=false;leaveMeterQ6(input);
- }catch(e){if(definitiveFailureQ6(e))kmPendingQ7.delete(key);if(msg)msg.textContent='Хадгалалт батлагдаагүй · Enter-ээр дахин шалгах';alert('Км хадгалалт батлагдсангүй: '+e.message);}
+ }catch(e){if(definitiveFailureQ6(e))kmPendingQ7.delete(key);if(msg)msg.textContent='Хадгалалт батлагдаагүй · Enter-ээр дахин шалгах';void AppDialog.alert('Км хадгалалт батлагдсангүй: '+e.message);}
  finally{input.disabled=false;}
 }
 async function loadKmLatestQ7(){if(!statusEditorU5())return;try{const result=await apiRpc('ets_km_action_q7',{p_action:'latest',p_equipment:null});if(!Array.isArray(result?.readings))throw Error('Заалтын хариу буруу');kmLatestQ7.clear();for(const r of result.readings)kmLatestQ7.set(String(r.equipment_id),r);for(const node of document.querySelectorAll('[data-km-msg-q7]')){const r=kmLatestQ7.get(node.dataset.kmMsgQ7);if(r){node.textContent='Сүүлийн: '+r.km;node.title=MeterCoreQ6.stamp(Date.parse(r.reading_at));}}}catch(e){const hint=document.getElementById('meterToolbarMsgQ6');if(hint)hint.textContent='Кмийн мэдээлэл уншсангүй: '+e.message;}}
@@ -1101,8 +1103,8 @@ async function meterExcelQ6(){
 
 
 function showPage(page) {
-  if (isReadOnlyViewer() && ['eq','production','handover','shiftReview'].includes(page)) page='dash';
-  ["dash","eq","hour","production","report","allTimeline","shiftReview","handover","equipmentUtilization","timeUtilization","drillNews"].forEach(function(id) {
+  if (isReadOnlyViewer() && ['eq','operators','production','handover','shiftReview'].includes(page)) page='dash';
+  ["dash","eq","operators","hour","production","report","allTimeline","shiftReview","handover","equipmentUtilization","timeUtilization","drillNews"].forEach(function(id) {
     document.getElementById(id).style.display = id === page ? "block" : "none";
   });
   // The Daily_Report_2026 Excel exporter is mounted as a sibling of #report
@@ -1115,6 +1117,7 @@ function showPage(page) {
   });
   if (page === "hour") renderHour();
   if (page === "production") renderProduction();
+  if (page === "operators") window.renderOperatorRegistry();
   if (page === "report") renderReport();
   if (page === "equipmentUtilization" && typeof mountEquipmentUtilization === "function") mountEquipmentUtilization();
   if (page === "timeUtilization" && typeof mountTimeUtilization === "function") mountTimeUtilization();
@@ -1136,12 +1139,12 @@ function equipmentGroupTabs() {
 }
 const DATA_OPERATOR_ROSTER=[{"code":"MAK7219","name":"Н.Дүүрэнбилэг","position":"РС-3000 экскаваторын оператор"},{"code":"ETS2507","name":"Л.Бат-Өлзий","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0667","name":"С.Сүлеймен","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0663","name":"Х.Сүхбаатар","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0662","name":"П.Номинхаан","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0661","name":"Д.Зургаанжин","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0660","name":"Т.Нарантуяа","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0659","name":"Б.Цогтбаатар","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0651","name":"Р.Энхтүвшин","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0603","name":"Б.Мөнхүү","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0496","name":"Г.Баяртулга","position":"РС-4000 экскаваторын оператор"},{"code":"ETS0481","name":"О.Мөнхцог","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0465","name":"Т.Баярхүү","position":"РС-4000 экскаваторын оператор"},{"code":"ETS0451","name":"Ж.Гомбо","position":"WA-900 ачигчийн оператор"},{"code":"ETS0438","name":"Ц.Батзолбоо","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0432","name":"Ц.Батмөнх","position":"РС-4000 экскаваторын оператор"},{"code":"ETS0429","name":"О.Батзориг","position":"САТ-16М автогрейдерын оператор"},{"code":"ETS0405","name":"Д.Баттөр","position":"WA-900 ачигчийн оператор"},{"code":"ETS0376","name":"Ж.Оюунболд","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0358","name":"Б.Цогтбаяр","position":"Бульдозерийн оператор"},{"code":"ETS0354","name":"Г.Эрдэнэхүү","position":"Бульдозерийн оператор"},{"code":"ETS0349","name":"Т.Хасбаатар","position":"САТ-16М автогрейдерын оператор"},{"code":"ETS0346","name":"Е.Батзул","position":"WA-900 ачигчийн оператор"},{"code":"ETS0344","name":"Ц.Мөнх-Од","position":"РС-3000 экскаваторын оператор"},{"code":"ETS0340","name":"Г.Наранбаатар","position":"САТ-16М автогрейдерын оператор"},{"code":"ETS0307","name":"Ш.Ариунбаяр","position":"WA-900 ачигчийн оператор"},{"code":"ETS0289","name":"С.Саранхүү Эцс","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0247","name":"Ц.Гантулга","position":"РС-3000 экскаваторын оператор"},{"code":"ETS0242","name":"Э.Батдэлгэр","position":"РС-3000 экскаваторын оператор"},{"code":"ETS0239","name":"Б.Ест-Отгон","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0234","name":"Д.Бямбатогоо","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0233","name":"Ж.Бямбаахүү","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0229","name":"Б.Энх-Орших","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0221","name":"П.Тэмүүжин","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0218","name":"Ө.Бавуугарьд","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0217","name":"П.Мэндбаяр","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0216","name":"Ө.Түмэнбаяр","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0210","name":"В.Мягмардорж","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0209","name":"Б.Энхжаргал","position":"Бульдозерийн оператор"},{"code":"ETS0204","name":"З.Эрдэнэбилэг","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0196","name":"Ц.Ганзориг","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0194","name":"О.Гөөгөө","position":"Бульдозерийн оператор"},{"code":"ETS0149","name":"Г.Мөнхсайхан","position":"Komatsu-830E Автосомасвалын оператор"},{"code":"ETS0084","name":"Д.Галмандах","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0069","name":"Б.Бат-Эрдэнэ","position":"Автосамосвалын оператор-830 E"},{"code":"ETS0445","name":"Норов Ганболд","position":"Зам усалгааны машины жолооч"},{"code":"ETS0417","name":"Балсан Мөнхсүгир","position":"Усны машины жолооч"},{"code":"ETS0219","name":"Баярсайхан Эрдэнэчулуун","position":"Усны машины жолооч"},{"code":"ETS0100","name":"Батболд Бат-Ирээдүй","position":"Усны машины жолооч"},{"code":"ETS0073","name":"Дашзэвэг Гомбодорж","position":"Усны машины жолооч"},{"code":"ETS0427","name":"Мөнхбат Гантөмөр","position":"Тэсэлгээний өрмийн туслах"},{"code":"ETS0463","name":"Мялаабаатар Мөнхбаатар","position":"Тэсэлгээний өрмийн туслах"},{"code":"ETS0442","name":"Уранчимэг Наранбадрах","position":"Тэсэлгээний өрмийн туслах"},{"code":"ETS0666","name":"Ванчиг Бат-Өлзий","position":"Тэсэлгээний өрмийн туслах"},{"code":"ETS0428","name":"Буд Нямдорж","position":"Тэсэлгээний өрмийн туслах"},{"code":"ETS0664","name":"Сумъяа Ганзориг","position":"Тэсэлгээний өрмийн туслах"},{"code":"ETS0515","name":"Даваа Чинбат","position":"Тэсэлгээний өрмийн туслах"},{"code":"ETS0681","name":"Мягмаржав Давааням","position":"Тэсэлгээний өрмийн мастер"},{"code":"ETS0485","name":"Эрдэнэбилэг Бямбасайхан","position":"Тэсэлгээний өрмийн мастер"},{"code":"ETS0180","name":"Насанбат Батбилэг","position":"Тэсэлгээний өрмийн мастер"},{"code":"ETS0528","name":"Оюунцэцэг Ганзориг","position":"Тэсэлгээний өрмийн мастер"},{"code":"ETS0255","name":"Ган-Өлзий Мөнх-Оргил","position":"Тэсэлгээний өрмийн мастер"},{"code":"ETS0284","name":"Долдбаяр Буянтогтох","position":"Тэсэлгээний өрмийн мастер"},{"code":"ETS0258","name":"Ган Мөнх-Оргил","position":"Тэсэлгээний өрмийн мастер"},{"code":"73361","name":"Б.Баярцэнгэл","position":"Усны машины жолооч / 830 автосамосвалын оператор","equipment_families":["water","830"]}];
 function rosterOperatorOptions(item,current,query=''){
- const list=DataEventOperators.candidates(DATA_OPERATOR_ROSTER,item),q=query.trim().toLocaleLowerCase();const filtered=list.filter(x=>(x.name+' '+x.code+' '+x.position).toLocaleLowerCase().includes(q));let text='<option value="">Оператор сонгох</option>';
+ const list=DataEventOperators.candidates(getOperatorRoster(),item),q=query.trim().toLocaleLowerCase();const filtered=list.filter(x=>(x.name+' '+x.code+' '+x.position).toLocaleLowerCase().includes(q));let text='<option value="">Оператор сонгох</option>';
  if(current&&!filtered.some(x=>x.name===current))text+='<option selected value="'+esc(current)+'">'+esc(current)+' (одоогийн бүртгэл)</option>';
  text+=filtered.map(x=>'<option value="'+esc(x.name)+'"'+(x.name===current?' selected':'')+'>'+esc(x.name+' · '+x.code)+'</option>').join('');return {text,count:filtered.length,total:list.length};
 }
 function rosterOperatorPicker(item,current){
- const list=DataEventOperators.candidates(DATA_OPERATOR_ROSTER,item);
+ const list=DataEventOperators.candidates(getOperatorRoster(),item);
  if(!list.length)return '<input data-operator-id="'+esc(item.id)+'" value="'+esc(current)+'" placeholder="Операторын нэр">';
  const options=rosterOperatorOptions(item,current);
  return '<div class="roster-picker"><input type="search" data-operator-search="'+esc(item.id)+'" placeholder="Нэр эсвэл ажилтны кодоор хайх" aria-label="Оператор хайх" autocomplete="off"><select data-operator-id="'+esc(item.id)+'" aria-label="'+esc(item.name)+' оператор">'+options.text+'</select><small data-operator-count="'+esc(item.id)+'">'+options.count+' оператор · албан тушаалаар шүүсэн</small></div>';
@@ -1262,7 +1265,7 @@ async function changeBlock(equipmentId){
  if(!/^BL[0-9]+[A-ZА-ЯӨҮ0-9-]*$/i.test(block)||!level)return toast('Блокийг BL30 хэлбэрээр, түвшинг бөглөнө үү.');
  const old=locationFor(item.id);
  if(old?.block_code===block&&old?.level_name===level)return toast('Байршил өөрчлөгдөөгүй байна.');
- if(!confirm(item.name+'\nӨмнөх: '+(old?.block_code||'—')+' / '+(old?.level_name||'—')+'\nШинэ: '+block+' / '+level+'\n\nБаталгаажуулж хадгалах уу?'))return;
+ if(!await AppDialog.confirm(item.name+'\nӨмнөх: '+(old?.block_code||'—')+' / '+(old?.level_name||'—')+'\nШинэ: '+block+' / '+level+'\n\nБаталгаажуулж хадгалах уу?'))return;
  try{
   // One database transaction via Supabase RPC. Never write history/location separately.
   await apiRpc('change_equipment_block', {p_equipment_id:item.id,p_new_block:block,p_new_level:level});
@@ -2477,7 +2480,7 @@ function message(s){document.getElementById('srMessage').textContent=s;}
 function scope(){return ['srDay','srShift','srEquipment'].map(id=>document.getElementById(id).value).join('|');}
 function invalidate(){generation++;report=null;lastScope='';document.getElementById('srOutput').innerHTML='';message('Сонголт өөрчлөгдсөн. «Шалгаж татах» дарна уу.');}
 function render(){if(!report)return;const r=report;document.getElementById('srOutput').innerHTML='<p><b>'+esc(r.complete?'Ээлж дууссан · техник бүр 720 минут байх ёстой.':'Ээлж дуусаагүй · 720 минутын эцсийн мэдээ биш.')+'</b><br>Мэдээний төгсгөл: '+esc(C.stamp(r.asOf))+'. Нээлттэй зогсолтыг энэ цагаар түр тасална.</p><div class="actions"><button data-sr-copy="idle" '+(r.blocked?'disabled':'')+'>Сул зогсолт хуулах ('+r.idle.length+')</button><button data-sr-copy="repair" '+(r.blocked?'disabled':'')+'>Засварын зогсолт хуулах ('+r.repair.length+')</button></div>'+(r.blocked?'<p role="alert">Цагийн алдаа, давхардал эсвэл ангилаагүй төлөв байна. Доорх холбоосоор шалгаад дахин татна уу.</p>':'')+'<p>Сул зогсолт: A–I (9 багана). Засвар: A–K (11 багана). Толгой мөргүй. Огноо, цаг бүтэн; хугацаа аравтын цаг. Ээлж солилцох төлвийг сул зогсолтоос хассан. ERP шалтгаан хоосон.</p><div style="overflow:auto"><table><thead><tr><th>Техник</th><th>Бүртгэл мин</th><th>Завсар мин</th><th>Давхардал мин</th><th>Оператор дутуу</th><th>Дүн</th></tr></thead><tbody>'+r.checks.map(x=>'<tr><td>'+esc(x.equipment)+'</td><td>'+x.recorded.toFixed(2)+'</td><td>'+x.gap.toFixed(2)+'</td><td>'+x.overlap.toFixed(2)+'</td><td>'+x.missing+'</td><td>'+(x.ok?'Зөв':r.complete?'Шалгах':'Явцын')+'</td></tr>').join('')+'</tbody></table></div><details '+(r.issues.length?'open':'')+'><summary>Шалгах зүйлс ('+r.issues.length+')</summary>'+r.issues.map(i=>'<p>'+esc(i.equipment+' · '+i.text)+' <a href="'+esc(i.url)+'" target="_blank" rel="noopener">Edit дээр нээх'+(i.id!=null?' · ID '+esc(i.id):'')+'</a></p>').join('')+'</details><textarea id="srCopyFallback" style="display:none;width:100%;min-height:160px" readonly aria-label="Excel-д хуулах мэдээ"></textarea>';
- for(const b of panel.querySelectorAll('[data-sr-copy]'))b.onclick=async()=>{if(busy||!report||lastScope!==scope()||report.blocked)return;const type=b.dataset.srCopy,text=C.tsv(report,type);if(!text){message('Энэ ангилалд зогсолт алга.');return;}if((!report.complete||report.issues.length)&&!confirm('Энэ нь '+C.stamp(report.asOf)+' хүртэлх мэдээ. Нээлттэй зогсолтын дуусах цаг түр тасалсан. Шалгах зүйлс: '+report.issues.length+'.\nExcel-д явцын мэдээ болгон хуулах уу?'))return;try{await navigator.clipboard.writeText(text);message('Хуулагдлаа. Excel-ийн A баганын эхний хоосон мөрөөс тавина. Өмнө хуулсан ижил зогсолтыг давхар нэмж болохгүй.');}catch{const box=document.getElementById('srCopyFallback');box.style.display='block';box.value=text;box.focus();box.select();message('Автоматаар хуулж чадсангүй. Сонгогдсон бичвэр дээр Ctrl+C дараад Excel-д тавина.');}};
+ for(const b of panel.querySelectorAll('[data-sr-copy]'))b.onclick=async()=>{if(busy||!report||lastScope!==scope()||report.blocked)return;const type=b.dataset.srCopy,text=C.tsv(report,type);if(!text){message('Энэ ангилалд зогсолт алга.');return;}if((!report.complete||report.issues.length)&&!await AppDialog.confirm('Энэ нь '+C.stamp(report.asOf)+' хүртэлх мэдээ. Нээлттэй зогсолтын дуусах цаг түр тасалсан. Шалгах зүйлс: '+report.issues.length+'.\nExcel-д явцын мэдээ болгон хуулах уу?'))return;try{await navigator.clipboard.writeText(text);message('Хуулагдлаа. Excel-ийн A баганын эхний хоосон мөрөөс тавина. Өмнө хуулсан ижил зогсолтыг давхар нэмж болохгүй.');}catch{const box=document.getElementById('srCopyFallback');box.style.display='block';box.value=text;box.focus();box.select();message('Автоматаар хуулж чадсангүй. Сонгогдсон бичвэр дээр Ctrl+C дараад Excel-д тавина.');}};
 }
 async function load(){if(busy)return;const day=document.getElementById('srDay').value,shift=document.getElementById('srShift').value,id=document.getElementById('srEquipment').value;const selected=eqs().filter(e=>!id||String(e.id)===id),myScope=scope(),token=++generation;busy=true;report=null;document.getElementById('srOutput').innerHTML='';document.getElementById('srLoad').disabled=true;message('Бүртгэл уншиж байна…');try{if(!activeSession)throw Error('DATA-д нэвтэрнэ үү.');if(!selected.length)throw Error('Техникийн лавлах хоосон. Сайтаа шинэчилнэ үү.');const [lo,hi]=TruckTimelineCore.bounds(day,shift);if(lo>Date.now())throw Error('Ирээдүйн ээлж сонгосон байна.');const rows=[];for(let offset=0;;offset+=500){const part=await api('equipment_events?select=id,equipment_id,status,start_time,end_time,operator_name,smu,km,comment&start_time=lt.'+encodeURIComponent(new Date(hi).toISOString())+'&or='+encodeURIComponent('(end_time.is.null,end_time.gt.'+new Date(lo).toISOString()+')')+'&order=start_time.asc,id.asc&limit=500&offset='+offset);if(!Array.isArray(part))throw Error('Серверийн хариу буруу.');rows.push(...part);if(part.length<500)break;}if(token!==generation||myScope!==scope())return;report=C.build({day,shift,equipment:selected,events:rows,now:Date.now(),catalog:DataStatusCatalog.categories,timeline:TruckTimelineCore,operatorOptional:operatorOptionalForStatus});lastScope=myScope;render();message('Шалгасан: '+selected.length+' техник. Мэдээний огноо, төгсгөлийг нягтална уу.');}catch(e){if(token===generation)message('Татсангүй: '+e.message);}finally{busy=false;document.getElementById('srLoad').disabled=false;}}
 for(const id of ['srDay','srShift','srEquipment'])document.getElementById(id).onchange=invalidate;document.getElementById('srLoad').onclick=load;
@@ -2510,7 +2513,7 @@ async function load(reset=true){if(busy)return;if(reset)page=0;const token=++rea
 async function action(kind,row,payload={}){if(busy)return;setBusy(true);message('Хадгалж байна…');readToken++;try{const saved=await apiRpc('ets_handover_action_v1',{p_action:kind,p_id:row?.id||requestId,p_expected:row?.version??null,...payload});if(!saved?.id)throw Error('Хадгалалтын баталгаа алга.');$('hvForm').style.display='none';editing=null;requestId=null;setBusy(false);await load();message(kind==='submit'?'Хүлээлгэн өглөө. Өөр ажилтан хүлээн авна.':kind==='receive'?'Хүлээн авсан хүн, цаг хадгалагдлаа.':'Ноорог хадгалагдлаа. Бэлэн бол «Хүлээлгэн өгөх» дарна.');}catch(e){message('Хадгалсан эсэхийг дахин шинэчилж шалгана уу: '+e.message);}finally{setBusy(false);}}
 $('hvForm').onsubmit=e=>{e.preventDefault();const note=$('hfNote').value.trim();if(!note)return message('Хүлээлцэх мэдээллээ бичнэ үү.');action(editing?'edit':'create',editing,{p_day:$('hfDay').value,p_shift:$('hfShift').value,p_equipment:$('hfEquipment').value||null,p_note:note,p_responsible:$('hfResponsible').value.trim()});};$('hfCancel').onclick=()=>{$('hvForm').style.display='none';editing=null;requestId=null;};$('hvNew').onclick=()=>showForm();$('hvRefresh').onclick=()=>load();for(const id of ['hvDay','hvShift'])$(id).onchange=()=>load();$('hvOlder').onclick=()=>{page++;load(false);};$('hvFirst').onclick=()=>load();
 $('hvPrevious').onclick=()=>{const start=new Date($('hvDay').value+'T'+($('hvShift').value==='өдөр'?'07':'19')+':00:00+08:00');if(!Number.isFinite(start.getTime()))return;const prev=new Date(start.getTime()-12*3600000+8*3600000);$('hvDay').value=prev.toISOString().slice(0,10);$('hvShift').value=prev.getUTCHours()===7?'өдөр':'шөнө';load();};
-$('hvList').onclick=e=>{const b=e.target.closest('[data-hv-action]');if(!b||busy)return;const row=rows.find(r=>r.id===b.dataset.hvId);if(!row)return;const kind=b.dataset.hvAction,p=C.permissions(row,user());if(!p[kind])return;if(kind==='edit')return showForm(row);if(!confirm(kind==='submit'?'Хүлээлгэн өгсний дараа агуулгыг засахгүй. Батлах уу?':'Энэ тэмдэглэлтэй танилцаж, хүлээн авснаа өөрийн нэрээр батлах уу?'))return;action(kind,row);};
+$('hvList').onclick=async e=>{const b=e.target.closest('[data-hv-action]');if(!b||busy)return;const row=rows.find(r=>r.id===b.dataset.hvId);if(!row)return;const kind=b.dataset.hvAction,p=C.permissions(row,user());if(!p[kind])return;if(kind==='edit')return showForm(row);if(!await AppDialog.confirm(kind==='submit'?'Хүлээлгэн өгсний дараа агуулгыг засахгүй. Батлах уу?':'Энэ тэмдэглэлтэй танилцаж, хүлээн авснаа өөрийн нэрээр батлах уу?'))return;action(kind,row);};
 document.addEventListener('click',e=>{if(e.target.closest('nav button[data-page="handover"]'))load();});
 if(typeof applySession==='function'){const previous=applySession;applySession=async function(session){readToken++;rows=[];editing=null;requestId=null;$('hvList').innerHTML='';$('hvForm').style.display='none';message('');return previous.apply(this,arguments);};}
 })();
@@ -2900,7 +2903,7 @@ window.Weekly24Export={makeWorkbook,replaceCell,mount};mount();
  b.addEventListener('click',()=>{
    const reportButton=document.querySelector('[data-page="report"]');
    if(reportButton)reportButton.click();
-   setTimeout(()=>{init();const section=document.getElementById('erpDailySeparate');if(section){section.scrollIntoView({behavior:'smooth',block:'start'});}else alert('ERP Daily хэсгийг ачаалж чадсангүй.');},100);
+   setTimeout(()=>{init();const section=document.getElementById('erpDailySeparate');if(section){section.scrollIntoView({behavior:'smooth',block:'start'});}else void AppDialog.alert('ERP Daily хэсгийг ачаалж чадсангүй.');},100);
  });
  }
  // Independent Daily Report → Мэдээ exporter. Does not modify existing import/export features.
@@ -3208,7 +3211,7 @@ async function run(all=false){if(dailyReportExportBusy)return;dailyReportExportB
   // Reject overlaps *within a classification* for same equipment. No silent double-counting.
   for(const kind of ['repair','operating']){const by=new Map();for(const e of groups[kind]){const a=by.get(e.name)||[];a.push(e);by.set(e.name,a);}for(const [nm,list] of by){list.sort((a,b)=>a.start-b.start);for(let i=1;i<list.length;i++)if(list[i].start<list[i-1].end)warnings.push('Давхардсан '+nm+' · '+kind);}}
   if(warnings.some(x=>x.startsWith('Давхардсан')))throw Error('Бүртгэл давхардсан. Экспорт зогслоо: '+warnings.join('; '));
-  if(warnings.length&&!confirm('Бүртгэлээс хасагдсан/шалгах мэдээлэл:\n'+warnings.slice(0,12).join('\n')+'\n\nЗөвхөн бүрэн бүртгэгдсэн мөрүүдийг хуулж үргэлжлүүлэх үү?'))return;
+  if(warnings.length&&!await AppDialog.confirm('Бүртгэлээс хасагдсан/шалгах мэдээлэл:\n'+warnings.slice(0,12).join('\n')+'\n\nЗөвхөн бүрэн бүртгэгдсэн мөрүүдийг хуулж үргэлжлүүлэх үү?'))return;
   const zip=await JSZip.loadAsync(await file.arrayBuffer());
   const ssXml=await zip.file('xl/sharedStrings.xml')?.async('string');
   if(!ssXml)throw Error('Загварын техникийн нэр, ээлжийн shared strings олдсонгүй');
@@ -3232,7 +3235,7 @@ async function run(all=false){if(dailyReportExportBusy)return;dailyReportExportB
    'Өмнөх тухайн ээлжийн мөр: засвар '+rep.previous+', ашиглалт '+ops.previous+'\n'+
    (allowReplace?'Зөвхөн сонгосон ээлжийн мөрүүдийг шинэчилнэ.':'Зөвхөн шинэ ээлжийн мэдээлэл нэмнэ.')+
    ' Хугацааны томьёо болон бусад ээлж хэвээр. Эх Excel өөрчлөгдөхгүй. Татах уу?';
-  if(!confirm(summary))return;
+  if(!await AppDialog.confirm(summary))return;
   zip.file(repPath,rep.xml);zip.file(opsPath,ops.xml);
   // Request an Excel recalculation so the existing duration formulas update from new start/end dates.
   const wbXml=await zip.file('xl/workbook.xml')?.async('string');
@@ -3757,12 +3760,12 @@ function uRenderTime(){
   var search=host.querySelector('#utFleetSearch');if(search)search.addEventListener('input',function(){var q=this.value.toLowerCase();host.querySelectorAll('.ut-fleet-row').forEach(function(el){el.style.display=el.textContent.toLowerCase().includes(q)?'grid':'none';});});
   host.querySelectorAll('.ut-fleet-row').forEach(function(el,i){el.style.cursor='pointer';el.addEventListener('click',function(){utilEquipmentId=String(rows[i].equipment.id);window.__dataEventTimeView='single';uRenderTime();});});
   var excel=host.querySelector('#utFleetExcel');if(excel)excel.addEventListener('click',function(){
-   if(typeof XLSX==='undefined'){alert('Excel модуль ачаалагдаагүй байна.');return;}
+   if(typeof XLSX==='undefined'){void AppDialog.alert('Excel модуль ачаалагдаагүй байна.');return;}
    var summary=rows.map(function(r){return {'Техник':r.equipment.name,'Бүтээлтэй цаг':+(r.productive/60).toFixed(2),'Ашиглалт %':+r.utilization.toFixed(2),'Бүртгэлтэй цаг':+(r.tracked/60).toFixed(2),'Норматив цаг':+(r.normative/60).toFixed(2),'Бүртгэлгүй цаг':+(Math.max(0,1440-r.tracked)/60).toFixed(2),'Давхардал минут':+r.overlap.toFixed(1)};});
    var detail=[];rows.forEach(function(r){r.segments.forEach(function(p){detail.push({'Техник':r.equipment.name,'Эхлэх':new Date(p.s).toLocaleTimeString('mn-MN',{hour:'2-digit',minute:'2-digit'}),'Дуусах':new Date(p.e).toLocaleTimeString('mn-MN',{hour:'2-digit',minute:'2-digit'}),'Төлөв':p.status,'Хугацаа минут':+((p.e-p.s)/60000).toFixed(0)});});});
    var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(summary),'Нэгдсэн тайлан');XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(detail),'Цагийн дэлгэрэнгүй');XLSX.writeFile(wb,'Tsag_Ashiglalt_Buh_Technik_'+utilDate+'.xlsx');
   });
-  var pdf=host.querySelector('#utFleetPdf');if(pdf)pdf.addEventListener('click',function(){var w=window.open('','_blank');if(!w){alert('PDF хэвлэх цонхыг browser хаалаа. Pop-up зөвшөөрнө үү.');return;}w.document.write('<html><head><title>Цаг ашиглалт '+uEsc(utilDate)+'</title><style>body{font:12px Arial;padding:24px;color:#172033}h1{font-size:20px}table{width:100%;border-collapse:collapse}th,td{padding:7px;border:1px solid #ccd2da;text-align:left}th{background:#edf1f5}@media print{button{display:none}}</style></head><body><h1>Цаг ашиглалт — Бүх техник</h1><p>Огноо: '+uEsc(utilDate)+' · Цэвэр суурь: 21 цаг/техник</p><table><thead><tr><th>Техник</th><th>Бүтээлтэй цаг</th><th>Ашиглалт</th><th>Бүртгэлтэй цаг</th><th>Норматив</th><th>Давхардал (мин)</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td>'+uEsc(r.equipment.name)+'</td><td>'+uFmt(r.productive/60,1)+'</td><td>'+uFmt(r.utilization,1)+'%</td><td>'+uFmt(r.tracked/60,1)+'</td><td>'+uFmt(r.normative/60,1)+'</td><td>'+uFmt(r.overlap,1)+'</td></tr>';}).join('')+'</tbody></table><p>Бүртгэлгүй хугацааг сул зогсолт гэж автоматаар тооцоогүй.</p><script>window.onload=function(){window.print();};<\/script></body></html>');w.document.close();});
+  var pdf=host.querySelector('#utFleetPdf');if(pdf)pdf.addEventListener('click',function(){var w=window.open('','_blank');if(!w){void AppDialog.alert('PDF хэвлэх цонхыг browser хаалаа. Pop-up зөвшөөрнө үү.');return;}w.document.write('<html><head><title>Цаг ашиглалт '+uEsc(utilDate)+'</title><style>body{font:12px Arial;padding:24px;color:#172033}h1{font-size:20px}table{width:100%;border-collapse:collapse}th,td{padding:7px;border:1px solid #ccd2da;text-align:left}th{background:#edf1f5}@media print{button{display:none}}</style></head><body><h1>Цаг ашиглалт — Бүх техник</h1><p>Огноо: '+uEsc(utilDate)+' · Цэвэр суурь: 21 цаг/техник</p><table><thead><tr><th>Техник</th><th>Бүтээлтэй цаг</th><th>Ашиглалт</th><th>Бүртгэлтэй цаг</th><th>Норматив</th><th>Давхардал (мин)</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td>'+uEsc(r.equipment.name)+'</td><td>'+uFmt(r.productive/60,1)+'</td><td>'+uFmt(r.utilization,1)+'%</td><td>'+uFmt(r.tracked/60,1)+'</td><td>'+uFmt(r.normative/60,1)+'</td><td>'+uFmt(r.overlap,1)+'</td></tr>';}).join('')+'</tbody></table><p>Бүртгэлгүй хугацааг сул зогсолт гэж автоматаар тооцоогүй.</p><script>window.onload=function(){window.print();};<\/script></body></html>');w.document.close();});
   return;
  }
  var legend=Object.keys(UTIL_LABELS).filter(function(k){return k!=='unlogged';}).map(function(k){return '<span><i style="background:'+UTIL_COLORS[k]+'"></i>'+UTIL_LABELS[k]+'</span>';}).join('');
@@ -3956,5 +3959,94 @@ window.mountEquipmentUtilization=mountEquipmentUtilization;
 })();
 </script>
 
+
+<script id="data-event-action-dialog">
+(function(){'use strict';if(window.AppDialog)return;let active=null;
+function finish(value){if(!active)return;const a=active;active=null;a.overlay.remove();document.body.classList.remove('app-dialog-active');a.resolve(value);}
+function show(kind,message,options){options=options||{};return new Promise(resolve=>{
+ if(active)finish(null);
+ const overlay=document.createElement('div');overlay.className='app-dialog-overlay is-open';
+ const panel=document.createElement('section');panel.className='app-dialog-panel';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','appDialogTitle');
+ panel.innerHTML='<div class="app-dialog-mark"><span></span></div><div class="app-dialog-kicker">DATA EVENT · БАТАЛГААЖУУЛАЛТ</div><h2 id="appDialogTitle"></h2><div class="app-dialog-message"></div><div class="app-dialog-field" hidden><label></label><textarea rows="3"></textarea><small class="app-dialog-error" aria-live="polite"></small></div><div class="app-dialog-actions"><button type="button" class="app-dialog-cancel"></button><button type="button" class="app-dialog-primary"></button></div>';
+ overlay.append(panel);document.body.append(overlay);document.body.classList.add('app-dialog-active');
+ panel.querySelector('h2').textContent=options.title||(kind==='prompt'?'Шалтгаан оруулах':kind==='alert'?'Мэдэгдэл':'Үйлдлийг баталгаажуулах');
+ panel.querySelector('.app-dialog-message').textContent=String(message??'');
+ const field=panel.querySelector('.app-dialog-field'),input=field.querySelector('textarea');
+ if(kind==='prompt'){field.hidden=false;field.querySelector('label').textContent=options.fieldLabel||'Шалтгаан';input.value=options.defaultValue||'';input.placeholder=options.placeholder||'Шалтгаанаа бичнэ үү…';input.maxLength=options.maxLength||1000;input.rows=options.rows||3;}
+ const cancel=panel.querySelector('.app-dialog-cancel'),primary=panel.querySelector('.app-dialog-primary');
+ cancel.textContent='Болих';cancel.hidden=kind==='alert';primary.textContent=options.confirmText||(kind==='prompt'?'Үргэлжлүүлэх':kind==='alert'?'Ойлголоо':'Баталгаажуулах');
+ if(options.danger)primary.classList.add('is-danger');if(options.tone==='warning')panel.classList.add('is-warning');
+ cancel.onclick=()=>finish(kind==='prompt'?null:false);
+ primary.onclick=()=>{if(kind==='prompt'){const v=input.value.trim();if(options.required&&!v){field.querySelector('.app-dialog-error').textContent='Энэ талбарыг бөглөнө үү.';input.focus();return;}finish(v);}else finish(kind==='confirm');};
+ overlay.onclick=ev=>{if(ev.target===overlay&&kind!=='alert')finish(kind==='prompt'?null:false);};
+ panel.onkeydown=ev=>{if(ev.key==='Escape'&&kind!=='alert'){ev.preventDefault();finish(kind==='prompt'?null:false);}if(ev.key==='Enter'&&kind==='prompt'&&!ev.shiftKey){ev.preventDefault();primary.click();}};
+ active={overlay,resolve};requestAnimationFrame(()=>kind==='prompt'?input.focus():primary.focus());
+});}
+window.AppDialog={confirm:(m,o)=>show('confirm',m,o),prompt:(m,o)=>show('prompt',m,o),alert:(m,o)=>show('alert',m,o)};
+const css=document.createElement('style');css.textContent=`
+.app-dialog-overlay{position:fixed;inset:0;z-index:1400;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(3,8,15,.72);backdrop-filter:blur(7px)}.app-dialog-overlay.is-open{display:flex;animation:appDialogFade .14s ease-out}
+.app-dialog-panel{width:min(520px,100%);max-height:min(82vh,760px);overflow:auto;padding:24px;border:1px solid #465365;border-radius:18px;background:linear-gradient(155deg,#27313f,#1a202a 72%);color:#edf2f7;box-shadow:0 24px 90px #0009;animation:appDialogRise .16s ease-out}
+.app-dialog-mark{width:38px;height:38px;border-radius:12px;background:rgba(255,132,46,.14);border:1px solid rgba(255,132,46,.38);display:grid;place-items:center;margin-bottom:14px}.app-dialog-mark span{width:9px;height:9px;border-radius:50%;background:#ff913e;box-shadow:0 0 14px #ff913e}
+.app-dialog-kicker{font-size:10px;font-weight:800;letter-spacing:1.4px;color:#ffb174}.app-dialog-panel h2{font-size:20px;line-height:1.35;margin:6px 0 12px;color:#f4f7fb}.app-dialog-message{font-size:13px;line-height:1.75;color:#cbd5e1;white-space:pre-wrap;overflow-wrap:anywhere}
+.app-dialog-field{margin-top:18px}.app-dialog-field[hidden]{display:none}.app-dialog-field label{display:block;color:#dbe3ed;font-size:12px;font-weight:700;margin-bottom:7px}
+.app-dialog-field textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:82px;background:#111923;color:#f2f5f9;border:1px solid #526176;border-radius:10px;padding:11px;font:inherit;outline:none}.app-dialog-field textarea:focus{border-color:#ff913e;box-shadow:0 0 0 3px rgba(255,145,62,.14)}.app-dialog-error{display:block;min-height:16px;margin-top:4px;color:#ffb0a9;font-size:11px}
+.app-dialog-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px;padding-top:15px;border-top:1px solid #394555}.app-dialog-actions button{min-width:104px;padding:10px 15px;border-radius:10px;font-weight:750}.app-dialog-cancel{background:#2a3442;border:1px solid #526176;color:#dbe4ee}.app-dialog-primary{background:#ff8b3d;border:1px solid #ff8b3d;color:#171b22}.app-dialog-primary.is-danger{background:#b94343;border-color:#d26363;color:white}
+.app-dialog-panel.is-warning .app-dialog-mark{background:rgba(245,178,72,.13);border-color:rgba(245,178,72,.45)}.app-dialog-panel.is-warning .app-dialog-mark span{background:#f2b34e;box-shadow:0 0 14px #f2b34e}body.app-dialog-active{overflow:hidden}
+@keyframes appDialogFade{from{opacity:0}to{opacity:1}}@keyframes appDialogRise{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:560px){.app-dialog-overlay{align-items:flex-end;padding:10px}.app-dialog-panel{padding:20px 17px calc(18px + env(safe-area-inset-bottom));border-radius:18px 18px 12px 12px;max-height:88vh}.app-dialog-actions button{flex:1;min-width:0}}@media(prefers-reduced-motion:reduce){.app-dialog-overlay,.app-dialog-panel{animation:none}}`;
+document.head.append(css);
+})();
+</script>
+
+<script id="local-operator-registry-v1">
+function readLocalOperatorRoster(){try{const x=JSON.parse(localStorage.getItem('data_event_operator_roster_v1')||'[]');return Array.isArray(x)?x.filter(v=>v&&typeof v==='object'):[];}catch(_){return [];}}
+function getOperatorRoster(){return DATA_OPERATOR_ROSTER.concat(readLocalOperatorRoster());}
+(function(){
+'use strict';const KEY='data_event_operator_roster_v1';
+const FAMILIES=[{key:'830',label:'Komatsu 830'},{key:'pc3000',label:'PC3000'},{key:'pc4000',label:'PC4000'},{key:'wa900',label:'WA900'},{key:'drill',label:'Өрөм'},{key:'cat16m',label:'CAT 16M'},{key:'dozer',label:'Бульдозер'},{key:'water',label:'Усны машин'}];
+let editingId=null;const read=readLocalOperatorRoster;
+function write(rows){localStorage.setItem(KEY,JSON.stringify(rows));}
+function familyOptions(selected){const set=new Set(selected||[]);return FAMILIES.map(f=>'<option value="'+esc(f.key)+'"'+(set.has(f.key)?' selected':'')+'>'+esc(f.label)+'</option>').join('');}
+function renderTable(){
+ const host=document.getElementById('operatorRegistryList');if(!host)return;
+ const q=String(document.getElementById('operatorRegistrySearch')?.value||'').trim().toLocaleLowerCase(),rows=read().filter(x=>([x.code,x.name,x.position].join(' ')).toLocaleLowerCase().includes(q));
+ host.innerHTML=rows.length?'<div class="or-table-wrap"><table class="or-table"><thead><tr><th>Ажилтны код</th><th>Овог нэр</th><th>Албан тушаал</th><th>Техникийн ангилал</th><th>Үйлдэл</th></tr></thead><tbody>'+rows.map(x=>'<tr><td><b>'+esc(x.code)+'</b></td><td>'+esc(x.name)+'</td><td>'+esc(x.position)+'</td><td>'+esc((x.equipment_families||[]).map(k=>FAMILIES.find(f=>f.key===k)?.label||k).join(', ')||'Албан тушаалаар автоматаар')+'</td><td><div class="or-row-actions"><button type="button" data-local-operator-edit="'+esc(x.id)+'">Засах</button><button type="button" class="or-danger" data-local-operator-delete="'+esc(x.id)+'">Устгах</button></div></td></tr>').join('')+'</tbody></table></div>':'<div class="or-empty">Одоогоор нэмсэн оператор алга. Эхний оператороо бүртгээрэй.</div>';
+ const count=document.getElementById('operatorRegistryCount');if(count)count.textContent=read().length+' нэмэлт оператор · '+DATA_OPERATOR_ROSTER.length+' суурь оператор';
+}
+function resetForm(){editingId=null;const form=document.getElementById('localOperatorForm');if(!form)return;form.reset();document.getElementById('localOperatorFormTitle').textContent='Шинэ оператор бүртгэх';document.getElementById('localOperatorSave').textContent='Оператор хадгалах';}
+function render(){
+ const host=document.getElementById('operators');if(!host)return;
+ host.innerHTML='<div class="or-head"><div><div class="or-eyebrow">LOCAL OPERATOR DIRECTORY</div><h2>Операторын бүртгэл</h2><p>Нэр, ажилтны код, албан тушаал, ажиллах техникийн ангиллыг бүртгэнэ.</p></div><div class="or-head-actions"><button type="button" id="orExport">Нөөц файл татах</button><button type="button" id="orImport">Нөөц файл оруулах</button><input id="orImportFile" type="file" accept=".json,application/json" hidden></div></div><div class="or-local-note"><b>Төхөөрөмж дээр хадгалагдана</b><span>Энэ бүртгэл Supabase руу бичигдэхгүй. Одоогийн браузер болон төхөөрөмж дээр хадгалагдана. Өөр компьютер руу шилжүүлэхдээ нөөц файлыг ашиглана.</span></div><div class="or-layout"><form id="localOperatorForm" class="or-card"><div class="or-eyebrow">OPERATOR DETAILS</div><h3 id="localOperatorFormTitle">Шинэ оператор бүртгэх</h3><label>Ажилтны код<input id="localOperatorCode" maxlength="40" autocomplete="off" placeholder="Жишээ: ETS0788" required></label><label>Овог нэр<input id="localOperatorName" maxlength="120" autocomplete="off" placeholder="Овог нэр" required></label><label>Албан тушаал<input id="localOperatorPosition" maxlength="160" autocomplete="off" placeholder="Жишээ: Komatsu 830 оператор" required></label><label>Ажиллах техникийн ангилал <small>(олныг сонгож болно)</small><select id="localOperatorFamilies" multiple size="5">'+familyOptions([])+'</select></label><p class="or-hint">Ангилал сонгоогүй бол албан тушаалын нэрээр тохирох техникийг автоматаар шүүнэ.</p><div class="or-form-actions"><button type="button" id="localOperatorReset">Цэвэрлэх</button><button type="submit" class="or-primary" id="localOperatorSave">Оператор хадгалах</button></div><p id="localOperatorMessage" role="status"></p></form><section class="or-card"><div class="or-list-head"><div><div class="or-eyebrow">REGISTERED OPERATORS</div><h3>Нэмсэн операторууд</h3><small id="operatorRegistryCount"></small></div><input id="operatorRegistrySearch" type="search" placeholder="Код, нэр, албан тушаалаар хайх" aria-label="Оператор хайх"></div><div id="operatorRegistryList"></div></section></div>';
+ const style=document.createElement('style');style.textContent=`
+ #operators{max-width:1800px;margin:auto;padding:12px 0 34px;color:var(--ui-text,#edf0f4)}#operators .or-head{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin:4px 0 14px}#operators h2{font-size:24px;margin:4px 0 5px}#operators h3{font-size:16px;margin:5px 0 12px}#operators p{color:var(--ui-muted,#b1bac6);font-size:12px;margin:4px 0}#operators .or-eyebrow{font-size:10px;letter-spacing:1.25px;font-weight:850;color:#ffad70}#operators .or-head-actions,#operators .or-form-actions,#operators .or-row-actions{display:flex;gap:7px;flex-wrap:wrap}#operators .or-local-note{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;margin:10px 0 14px;border:1px solid #566b54;border-radius:10px;background:#202b27;color:#d5e9da;font-size:12px}#operators .or-local-note b{white-space:nowrap;color:#9de0b0}#operators .or-card{background:var(--ui-panel,#22262d);border:1px solid var(--ui-line,#414751);border-radius:12px;padding:16px;min-width:0}#operators .or-layout{display:grid;grid-template-columns:minmax(260px,.72fr) minmax(0,1.6fr);gap:12px}#operators label{display:block;margin:11px 0;color:var(--ui-muted,#b1bac6);font-size:12px}#operators label input,#operators label select{display:block;width:100%;box-sizing:border-box;margin-top:5px;background:#171d25;color:#edf0f4;border:1px solid #485361;border-radius:8px;padding:9px;min-height:36px}#operators label select[multiple]{height:auto;min-height:132px}#operators .or-hint,#operators #localOperatorMessage{font-size:11px;color:var(--ui-muted,#aeb9c7);line-height:1.5}#operators .or-primary{background:var(--ui-accent,#ff842e);border-color:var(--ui-accent,#ff842e);color:#171b20}#operators .or-list-head{display:flex;justify-content:space-between;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:12px}#operators .or-list-head input{min-width:min(300px,100%);padding:8px 10px;border-radius:8px;border:1px solid #485361;background:#171d25;color:#edf0f4}#operators .or-table-wrap{overflow:auto;max-height:65vh;border:1px solid var(--ui-line,#414751);border-radius:9px}#operators .or-table{width:100%;border-collapse:collapse;min-width:680px;font-size:12px}#operators .or-table th,#operators .or-table td{padding:9px 10px;text-align:left;border-bottom:1px solid #3a444f;vertical-align:middle}#operators .or-table th{position:sticky;top:0;background:#252d37;color:#c7d1dd}#operators .or-table td{color:#e4eaf1}#operators .or-danger{color:#ffabab}#operators .or-empty{padding:30px 12px;text-align:center;color:var(--ui-muted,#b1bac6);border:1px dashed #596474;border-radius:9px}#operators .or-form-actions{justify-content:flex-end;margin-top:14px}@media(max-width:900px){#operators .or-layout{grid-template-columns:1fr}}@media(max-width:560px){#operators .or-head-actions{width:100%}#operators .or-head-actions button{flex:1}#operators .or-local-note{display:block}#operators .or-local-note span{display:block;margin-top:4px}}
+ `;document.head.append(style);
+ host.querySelector('#localOperatorForm').addEventListener('submit',e=>{
+  e.preventDefault();const code=document.getElementById('localOperatorCode').value.trim().toUpperCase(),name=document.getElementById('localOperatorName').value.trim(),position=document.getElementById('localOperatorPosition').value.trim(),families=[...document.getElementById('localOperatorFamilies').selectedOptions].map(x=>x.value);
+  if(!code||!name||!position){document.getElementById('localOperatorMessage').textContent='Код, овог нэр, албан тушаалыг бөглөнө үү.';return;}
+  const builtin=DATA_OPERATOR_ROSTER.find(x=>String(x.code).toUpperCase()===code);if(builtin&&!editingId){document.getElementById('localOperatorMessage').textContent='Энэ ажилтны код суурь жагсаалтад байна. Давхар бүртгэх шаардлагагүй.';return;}
+  const rows=read(),duplicate=rows.find(x=>String(x.code).toUpperCase()===code&&x.id!==editingId);if(duplicate){document.getElementById('localOperatorMessage').textContent='Ижил ажилтны кодтой оператор байна.';return;}
+  const next={id:editingId||crypto.randomUUID(),code,name,position,equipment_families:families};try{write(editingId?rows.map(x=>x.id===editingId?next:x):rows.concat(next));}catch(error){document.getElementById('localOperatorMessage').textContent='Хадгалж чадсангүй: '+error.message;return;}
+  resetForm();renderTable();renderEquipmentIfVisible();document.getElementById('localOperatorMessage').textContent='Энэ төхөөрөмжид амжилттай хадгаллаа.';
+ });
+ host.querySelector('#localOperatorReset').onclick=resetForm;host.querySelector('#operatorRegistrySearch').addEventListener('input',renderTable);
+ host.querySelector('#operatorRegistryList').addEventListener('click',async ev=>{
+  const eb=ev.target.closest('[data-local-operator-edit]'),db=ev.target.closest('[data-local-operator-delete]');
+  if(eb){const row=read().find(x=>x.id===eb.dataset.localOperatorEdit);if(!row)return;editingId=row.id;document.getElementById('localOperatorCode').value=row.code;document.getElementById('localOperatorName').value=row.name;document.getElementById('localOperatorPosition').value=row.position;[...document.getElementById('localOperatorFamilies').options].forEach(o=>o.selected=(row.equipment_families||[]).includes(o.value));document.getElementById('localOperatorFormTitle').textContent='Операторын мэдээлэл засах';document.getElementById('localOperatorSave').textContent='Өөрчлөлт хадгалах';document.getElementById('localOperatorCode').focus();return;}
+  if(db){const row=read().find(x=>x.id===db.dataset.localOperatorDelete);if(!row)return;const yes=await AppDialog.confirm(row.code+' · '+row.name+' операторыг энэ төхөөрөмжийн бүртгэлээс устгах уу?',{title:'Оператор устгах',confirmText:'Устгах',danger:true});if(!yes)return;write(read().filter(x=>x.id!==row.id));renderTable();renderEquipmentIfVisible();}
+ });
+ host.querySelector('#orExport').onclick=()=>{const payload={version:1,exported_at:new Date().toISOString(),operators:read()},blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='data-event-local-operators.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);};
+ host.querySelector('#orImport').onclick=()=>host.querySelector('#orImportFile').click();
+ host.querySelector('#orImportFile').addEventListener('change',async ev=>{
+  const file=ev.target.files?.[0];if(!file)return;try{if(file.size>2*1024*1024)throw Error('Нөөц файл 2 MB-аас их байна.');const parsed=JSON.parse(await file.text()),incoming=Array.isArray(parsed)?parsed:parsed.operators;if(!Array.isArray(incoming))throw Error('Операторын жагсаалт олдсонгүй.');
+   const rows=read(),seen=new Set(rows.map(x=>String(x.code).toUpperCase())),clean=[];for(const x of incoming){if(!x||!String(x.code||'').trim()||!String(x.name||'').trim()||!String(x.position||'').trim())continue;const code=String(x.code).trim().toUpperCase();if(seen.has(code))continue;const families=Array.isArray(x.equipment_families)?x.equipment_families.filter(k=>FAMILIES.some(f=>f.key===k)):[];clean.push({id:crypto.randomUUID(),code,name:String(x.name).trim(),position:String(x.position).trim(),equipment_families:families});seen.add(code);}
+   write(rows.concat(clean));renderTable();renderEquipmentIfVisible();await AppDialog.alert(clean.length+' оператор импортлогдлоо. Давхардсан кодыг алгасав.',{title:'Нөөц файл орууллаа'});
+  }catch(error){await AppDialog.alert(error.message,{title:'Файл оруулахад алдаа гарлаа'});}finally{ev.target.value='';}
+ });
+ renderTable();
+}
+function renderEquipmentIfVisible(){if(document.getElementById('eq')?.style.display!=='none')renderEquipment();}
+window.renderOperatorRegistry=render;
+})();
+</script>
 </body>
 </html>

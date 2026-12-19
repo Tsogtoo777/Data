@@ -37,8 +37,8 @@ async function load(){
   const plans=await readAll('ets_production_plan_daily_v1?select=plan_date,metric_code,metric_name,unit,planned_value,equipment_name&import_id=eq.'+encodeURIComponent(imp.id)+'&plan_date=gte.'+from+'&plan_date=lte.'+to+'&order=plan_date.asc');
   const actual=await readAll('production_logs?select=id,production_date,amount,measure_type,material_type,production_type,equipment_name,equipment_id,hour_slot&production_date=gte.'+from+'&production_date=lte.'+to+'&order=production_date.asc');
   const pmap=new Map();for(const p of plans){const k=p.metric_code+'|'+(p.equipment_name||'');const x=pmap.get(k)||{code:p.metric_code,name:p.metric_name,unit:p.unit,plan:0,days:0};x.plan+=Number(p.planned_value||0);x.days++;pmap.set(k,x);}
-  const drill=actual.filter(x=>x.measure_type==='тууш метр'&&x.production_type==='Өрмийн бүтээл');
-  const recovery=actual.filter(x=>x.measure_type==='тууш метр'&&x.production_type==='Сэргээлт');
+  const drill=actual.filter(x=>x.measure_type==='тууш метр'&&['Өрөмдсөн цооног','Өрмийн бүтээл'].includes(String(x.production_type||'')));
+  const recovery=actual.filter(x=>x.measure_type==='тууш метр'&&['Сэргээлсэн цооног','Сэргээлт'].includes(String(x.production_type||'')));
   const trips=actual.filter(x=>x.measure_type==='рейс');
   const pDrill=sum([...pmap.values()].filter(x=>x.code==='drilling'),'plan');
   const pRecovery=sum([...pmap.values()].filter(x=>x.code==='drilling_recovered'),'plan');
