@@ -119,13 +119,13 @@ select option{background:#101010;color:var(--mak-orange)}
 .production-entry-card>p{margin:4px 0 7px;font-size:10px}
 .production-tabs{margin:6px 0;gap:5px}
 .production-tabs button{padding:5px 9px;font-size:10px}
-@media(max-width:900px){.production-excel-grid{min-width:1356px}.production-excel-head,.production-entry-row{grid-template-columns:30px 190px 110px 120px 120px minmax(504px,1fr) 120px 32px}}
+@media(max-width:900px){.production-excel-grid{min-width:1496px}.production-excel-head,.production-entry-row{grid-template-columns:30px 180px 110px 115px 115px 130px minmax(504px,1fr) 120px 32px}}
 
 /* Align production table header and entry rows to identical grid tracks */
 .production-excel-head,
 .production-entry-row{
   display:grid;
-  grid-template-columns:34px 220px 120px 130px 130px minmax(504px,1fr) 140px 36px;
+  grid-template-columns:34px 210px 120px 125px 130px 145px minmax(504px,1fr) 140px 36px;
   gap:0!important;
   padding:0!important;
   margin:0!important;
@@ -548,6 +548,7 @@ nav{top:100px!important}
 <button data-page="allTimeline">Нийт timeline</button>
 <button data-page="eq">Equipment</button>
 <button data-page="equipmentRegistry">Техник бүртгэл</button>
+<button data-page="workLocationRegistry">Байршлын бүртгэл</button>
 <button data-page="operators">Операторын бүртгэл</button>
 <button data-page="production">Бүтээл</button>
 <button data-page="report">Тайлан</button>
@@ -566,6 +567,7 @@ nav{top:100px!important}
 <section id="allTimeline" style="display:none"></section>
 <section id="eq" style="display:none"></section>
 <section id="equipmentRegistry" style="display:none"></section>
+<section id="workLocationRegistry" style="display:none"></section>
 <section id="operators" style="display:none"></section>
 <section id="hour" style="display:none"></section>
 <section id="production" style="display:none"></section>
@@ -790,7 +792,7 @@ async function restoreOfflineSnapshot() {
     equipment=s.equipment;statuses=s.statuses;events=s.events||[];operatorRoster=s.operatorRoster||[];
     window.dataEventEventsLoadError = null;
     productionLogs=s.productionLogs||[];drillPlanRows=s.drillPlanRows||[];sharedOperators=s.sharedOperators||{};
-    blockLocations=s.blockLocations||[];workingAssignments=s.workingAssignments||[];operatorSyncReady=true;
+    blockLocations=s.blockLocations||[];workLocations=s.workLocations||[];workingAssignments=s.workingAssignments||[];equipmentBlockAssignments=s.equipmentBlockAssignments||[];operatorSyncReady=true;
     render();renderProduction();renderReport();
     document.dispatchEvent(new CustomEvent('data-offline-snapshot-loaded'));
     return true;
@@ -799,7 +801,7 @@ async function restoreOfflineSnapshot() {
 async function saveOfflineSnapshot(){
   const uid=activeSession?.user?.id;
   if(!window.DataOffline||!uid||!equipment.length||!statuses.length)return false;
-  const snapshot={equipment,statuses,events,productionLogs,drillPlanRows,sharedOperators,blockLocations,workingAssignments,operatorRoster};
+  const snapshot={equipment,statuses,events,productionLogs,drillPlanRows,sharedOperators,blockLocations,workLocations,workingAssignments,equipmentBlockAssignments,operatorRoster};
   try{
     await DataOffline.saveSnapshot(uid,snapshot);
     document.dispatchEvent(new CustomEvent('data-offline-snapshot-saved'));
@@ -838,7 +840,9 @@ async function loadData() {
     }
     productionDraftLoadedKeys.truck=null;productionDraftLoadedKeys.drill=null;
     try {blockLocations=await api('equipment_block_locations?select=*');}catch(_){blockLocations=[];}
+    try {workLocations=await apiAll('work_locations?select=*&order=is_active.desc,effective_date.desc,id.desc');}catch(error){workLocations=[];console.warn('Байршлын бүртгэл ачаалсангүй:',error);}
     try {workingAssignments=await api('equipment_loading_assignments?select=*');}catch(error){workingAssignments=[];console.warn('Самосвалын ачих техникийн холбоос ачаалсангүй:',error);}
+    try {equipmentBlockAssignments=await apiAll('equipment_block_assignments?select=*&order=started_at.desc');}catch(error){equipmentBlockAssignments=[];console.warn('Блокийн шилжилтийн түүх ачаалсангүй:',error);}
     // Operator names are shared in Supabase, not browser storage.
     const operatorRows = await api("equipment_operator_names?select=equipment_id,operator_name");
     sharedOperators = Object.fromEntries(operatorRows.map(row => [String(row.equipment_id), String(row.operator_name || "")]));
@@ -1111,7 +1115,7 @@ async function meterExcelQ6(){
 function showPage(page) {
   if (isReadOnlyViewer() && ['eq','equipmentRegistry','operators','production','handover','shiftReview'].includes(page)) page='dash';
   if (page === "equipmentRegistry" && !statusEditorU5()) { toast("Техник бүртгэх эрх хүрэлцэхгүй."); page="dash"; }
-  ["dash","eq","equipmentRegistry","operators","hour","production","report","allTimeline","shiftReview","handover","equipmentUtilization","timeUtilization","drillNews"].forEach(function(id) {
+  ["dash","eq","equipmentRegistry","workLocationRegistry","operators","hour","production","report","allTimeline","shiftReview","handover","equipmentUtilization","timeUtilization","drillNews"].forEach(function(id) {
     document.getElementById(id).style.display = id === page ? "block" : "none";
   });
   // The Daily_Report_2026 Excel exporter is mounted as a sibling of #report
@@ -1126,6 +1130,7 @@ function showPage(page) {
   if (page === "production") renderProduction();
   if (page === "operators") window.renderOperatorRegistry();
   if (page === "equipmentRegistry") renderEquipmentRegistry();
+  if (page === "workLocationRegistry") renderWorkLocationRegistry();
   if (page === "report") renderReport();
   if (page === "equipmentUtilization" && typeof mountEquipmentUtilization === "function") mountEquipmentUtilization();
   if (page === "timeUtilization" && typeof mountTimeUtilization === "function") mountTimeUtilization();
@@ -1190,9 +1195,73 @@ function renderEquipment(){
         '<button class="status-trigger" data-open-status="' + esc(x.id) + '">Төлөв сонгох ▾</button>' +
         meterCardQ6(x) +
         equipmentLocationCard(x) +
+        equipmentBlockAssignmentCard(x) +
       '</div>';
     }).join("") +
     '</div>';
+}
+
+function renderWorkLocationRegistry(){
+ const host=document.getElementById('workLocationRegistry');if(!host)return;
+ const canManage=statusEditorU5();
+ const rows=[...workLocations].sort((a,b)=>a.is_active===b.is_active?String(a.location_name||'').localeCompare(String(b.location_name||''),'mn'):(a.is_active===false?1:-1));
+ host.innerHTML=
+  '<div class="wl-head"><div><div class="wl-eyebrow">WORK LOCATION MASTER</div><h2>Байршлын бүртгэл</h2><p>Байршлыг нэг удаа бүртгээд бүх техникээс сонгоно.</p></div><div class="wl-count">'+rows.filter(x=>x.is_active!==false).length+' идэвхтэй · '+rows.length+' нийт</div></div>' +
+  (canManage?'<form id="workLocationForm" class="wl-form"><input id="workLocationId" type="hidden"><div class="wl-form-title"><h3 id="workLocationFormTitle">Шинэ байршил нэмэх</h3></div><div class="wl-fields"><label>Байршлын нэр<input id="workLocationName" maxlength="100" placeholder="Жишээ: Засварын талбай, ЗҮТ, Агуулах, ШТС" required></label></div><div class="wl-actions"><button type="button" id="workLocationReset">Цэвэрлэх</button><button type="submit" class="wl-primary" id="workLocationSave">Байршил хадгалах</button></div><p id="workLocationMessage" role="status"></p></form>':'')+
+  '<section class="wl-list"><div class="wl-list-head"><div><h3>Бүртгэлтэй байршлууд</h3></div><div class="wl-filters"><input id="workLocationSearch" type="search" placeholder="Байршлаар хайх"><label><input id="workLocationInactive" type="checkbox"> Идэвхгүйг харуулах</label></div></div><div id="workLocationRows"></div></section>';
+ if(!document.getElementById('workLocationRegistryStyles')){
+  const style=document.createElement('style');style.id='workLocationRegistryStyles';
+  style.textContent=[
+   '#workLocationRegistry{max-width:1600px;margin:0 auto;padding:12px 0 34px;color:#edf0f4}',
+   '#workLocationRegistry .wl-head,#workLocationRegistry .wl-form-title,#workLocationRegistry .wl-actions,#workLocationRegistry .wl-list-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}',
+   '#workLocationRegistry h2{font-size:24px;margin:4px 0 5px}#workLocationRegistry h3{font-size:16px;margin:5px 0 12px}',
+   '#workLocationRegistry p{color:#b1bac6;font-size:12px;margin:4px 0;line-height:1.5}',
+   '#workLocationRegistry .wl-count,#workLocationRegistry .wl-form,#workLocationRegistry .wl-list{background:#22262d;border:1px solid #414751;border-radius:12px}',
+   '#workLocationRegistry .wl-count{padding:9px 12px;font-size:12px}#workLocationRegistry .wl-form,#workLocationRegistry .wl-list{padding:16px;margin:12px 0}',
+   '#workLocationRegistry .wl-fields{display:grid;grid-template-columns:minmax(220px,680px);gap:12px;margin:12px 0}',
+   '#workLocationRegistry label{display:block;font-size:12px;color:#b1bac6;min-width:0}#workLocationRegistry label input{display:block;width:100%;box-sizing:border-box;margin-top:5px;min-height:39px;padding:9px 10px;border:1px solid #485361;border-radius:8px;background:#171d25;color:#edf0f4}',
+   '#workLocationRegistry .wl-actions{justify-content:flex-end;padding-top:11px;border-top:1px solid #3a444f}#workLocationRegistry .wl-primary{background:#ff842e;border:1px solid #ff842e;color:#171b20;font-weight:800}',
+   '#workLocationRegistry .wl-filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap}#workLocationRegistry .wl-filters input[type=search]{width:min(320px,100%);box-sizing:border-box;padding:9px 10px;border:1px solid #485361;border-radius:8px;background:#171d25;color:#edf0f4}',
+   '#workLocationRegistry .wl-filters label{display:flex;align-items:center;gap:6px}#workLocationRegistry .wl-filters input[type=checkbox]{width:auto;min-height:0}',
+   '#workLocationRegistry .wl-table-wrap{overflow:auto;max-height:62vh;border:1px solid #414751;border-radius:9px}#workLocationRegistry .wl-table{width:100%;min-width:540px;border-collapse:collapse;font-size:12px}',
+   '#workLocationRegistry .wl-table th,#workLocationRegistry .wl-table td{padding:9px 11px;text-align:left;border-bottom:1px solid #3a444f}#workLocationRegistry .wl-table th{position:sticky;top:0;background:#252d37;color:#c7d1dd;z-index:1}',
+   '#workLocationRegistry .wl-status{font-size:10px;border-radius:99px;padding:3px 8px;background:#193a2d;color:#9ee5b9}#workLocationRegistry .wl-status.off{background:#3a2b2b;color:#ffb7b7}',
+   '#workLocationRegistry .wl-actions-row{display:flex;gap:6px;flex-wrap:wrap}#workLocationRegistry .wl-empty{padding:24px;text-align:center;color:#b1bac6}#workLocationRegistry #workLocationMessage{min-height:15px}#workLocationRegistry #workLocationMessage.is-error{color:#ffaaaa}',
+   '@media(max-width:600px){#workLocationRegistry .wl-form,#workLocationRegistry .wl-list{padding:12px}}'
+  ].join('');
+  document.head.append(style);
+ }
+ const search=document.getElementById('workLocationSearch'),inactive=document.getElementById('workLocationInactive'),tableHost=document.getElementById('workLocationRows');
+ function drawTable(){
+  const q=String(search?.value||'').trim().toLocaleLowerCase(),showInactive=!!inactive?.checked;
+  const filtered=rows.filter(x=>(showInactive||x.is_active!==false)&&String(x.location_name||'').toLocaleLowerCase().includes(q));
+  tableHost.innerHTML=filtered.length?'<div class="wl-table-wrap"><table class="wl-table"><thead><tr><th>Байршлын нэр</th><th>Төлөв</th><th>Үйлдэл</th></tr></thead><tbody>'+filtered.map(x=>'<tr><td><b>'+esc(x.location_name)+'</b></td><td><span class="wl-status '+(x.is_active===false?'off':'')+'">'+(x.is_active===false?'Идэвхгүй':'Идэвхтэй')+'</span></td><td><div class="wl-actions-row">'+(canManage?'<button type="button" data-wl-edit="'+esc(x.id)+'">Засах</button><button type="button" data-wl-toggle="'+esc(x.id)+'">'+(x.is_active===false?'Идэвхжүүлэх':'Идэвхгүй болгох')+'</button>':'—')+'</div></td></tr>').join('')+'</tbody></table></div>':'<div class="wl-empty">Бүртгэлтэй байршил олдсонгүй.</div>';
+ }
+ search?.addEventListener('input',drawTable);inactive?.addEventListener('change',drawTable);
+ function resetForm(){const form=document.getElementById('workLocationForm');if(!form)return;form.reset();document.getElementById('workLocationId').value='';document.getElementById('workLocationFormTitle').textContent='Шинэ байршил нэмэх';document.getElementById('workLocationSave').textContent='Байршил хадгалах';const msg=document.getElementById('workLocationMessage');msg.textContent='';msg.classList.remove('is-error');}
+ const form=document.getElementById('workLocationForm');
+ if(form){
+  document.getElementById('workLocationReset').onclick=resetForm;
+  form.addEventListener('submit',async event=>{
+   event.preventDefault();if(!statusEditorU5())return;
+   const id=document.getElementById('workLocationId').value||null,name=document.getElementById('workLocationName').value.trim();
+   const message=document.getElementById('workLocationMessage'),button=document.getElementById('workLocationSave');message.textContent='';message.classList.remove('is-error');button.disabled=true;button.textContent='Хадгалж байна…';
+   try{await apiRpc('save_work_location',{p_location_id:id?Number(id):null,p_location_name:name,p_block_code:null,p_level_name:null,p_effective_date:null});workLocations=await apiAll('work_locations?select=*&order=is_active.desc,location_name.asc');blockLocations=await api('equipment_block_locations?select=*');await saveOfflineSnapshot();resetForm();drawTable();renderEquipment();renderProduction();toast(id?'Байршлын нэр шинэчлэгдлээ.':'Байршил бүртгэгдлээ.');}
+   catch(error){message.textContent='Хадгалах алдаа: '+String(error?.message||error);message.classList.add('is-error');}
+   finally{button.disabled=false;button.textContent=document.getElementById('workLocationId').value?'Өөрчлөлт хадгалах':'Байршил хадгалах';}
+  });
+  host.onclick=async event=>{
+   const edit=event.target.closest('[data-wl-edit]'),toggle=event.target.closest('[data-wl-toggle]');
+   if(edit){const row=rows.find(x=>String(x.id)===String(edit.dataset.wlEdit));if(!row)return;document.getElementById('workLocationId').value=row.id;document.getElementById('workLocationName').value=row.location_name||'';document.getElementById('workLocationFormTitle').textContent='Байршлын нэр засах';document.getElementById('workLocationSave').textContent='Өөрчлөлт хадгалах';document.getElementById('workLocationName').focus();return;}
+   if(toggle){
+    const row=rows.find(x=>String(x.id)===String(toggle.dataset.wlToggle));if(!row)return;const next=row.is_active===false;
+    if(!await AppDialog.confirm(workLocationDisplay(row)+(next?' байршлыг дахин идэвхжүүлэх үү?':' байршлыг идэвхгүй болгох уу?'),{title:'Байршлын төлөв',confirmText:next?'Идэвхжүүлэх':'Идэвхгүй болгох',danger:!next}))return;
+    try{await apiRpc('set_work_location_active',{p_location_id:Number(row.id),p_is_active:next});workLocations=await apiAll('work_locations?select=*&order=is_active.desc,location_name.asc');await saveOfflineSnapshot();drawTable();renderEquipment();renderProduction();}
+    catch(error){await AppDialog.alert('Байршлын төлөв өөрчилж чадсангүй: '+error.message,{title:'Алдаа'});}
+   }
+  };
+ }
+ drawTable();
 }
 const EQUIPMENT_TYPE_OPTIONS = [
   "Автогрейдер","Автосамосвал","Ачигч","Бульдозер",
@@ -1371,64 +1440,142 @@ function isDrill(item) {
 }
 // Block/level tracking (requires separate reviewed SQL migration).
 let blockLocations = [];
+let workLocations = [];
 let workingAssignments = [];
+let equipmentBlockAssignments = [];
+
 
 function isExcavator(item){return !!item && /pc\s*3000|pc\s*4000|(?:^|[^0-9])994(?:h)?(?:[^0-9]|$)|экскаватор|excavator/i.test(String(item.name||'')+' '+String(item.equipment_type||''));}
 function isLoader(item){return !!item && /wa\s*-?\s*(470|900)|wheel\s*loader|ачигч|ковшит/i.test(String(item.name||'')+' '+String(item.equipment_type||''));}
 function isLoadingEquipment(item){return isExcavator(item)||isLoader(item);}
 function isDumpTruck(item){return is830(item);}
-function locationEquipment(item){return isDrill(item)||isLoadingEquipment(item);}
 function locationFor(id){return blockLocations.find(x=>String(x.equipment_id)===String(id));}
+function workLocationFor(id){return workLocations.find(x=>String(x.id)===String(id));}
+function workLocationIdForRecord(record){
+ if(record?.location_id)return String(record.location_id);
+ const match=workLocations.find(x=>String(x.block_code||'').toUpperCase()===String(record?.block_code||'').toUpperCase()&&String(x.level_name||'')===String(record?.level_name||''));
+ return match?String(match.id):'';
+}
+function workLocationDisplay(location){
+ return location?String(location.location_name||'').trim():'';
+}
+function workLocationOptions(selectedId,legacyLabel=''){
+ const selected=String(selectedId||''),active=workLocations.filter(x=>x.is_active!==false);
+ let html='<option value="">Байршил сонгох</option>';
+ if(selected&&!active.some(x=>String(x.id)===selected)){
+  const old=workLocationFor(selected);
+  html+='<option value="'+esc(selected)+'" selected>'+esc(old?workLocationDisplay(old):(legacyLabel||'Хуучин байршил'))+'</option>';
+ }
+ html+=active.map(x=>'<option value="'+esc(x.id)+'"'+(String(x.id)===selected?' selected':'')+'>'+esc(workLocationDisplay(x))+'</option>').join('');
+ return html;
+}
+function locationSummaryForEquipment(equipmentId){
+ const row=locationFor(equipmentId);
+ return row?workLocationDisplay(workLocationFor(row.location_id))||[row.block_code,row.level_name].filter(Boolean).join(' · '):'';
+}
 function loadingAssignmentFor(dumpId){return workingAssignments.find(x=>String(x.dump_equipment_id)===String(dumpId));}
 function loadingEquipmentForDump(dumpId){const link=loadingAssignmentFor(dumpId);return link?equipment.find(x=>String(x.id)===String(link.loading_equipment_id)):null;}
+
+function isBlockAssignmentEquipment(item){return isLoadingEquipment(item)||isDrill(item);}
+function blockAssignmentListFor(equipmentId){
+ return equipmentBlockAssignments.filter(x=>String(x.equipment_id)===String(equipmentId)).sort((a,b)=>new Date(b.started_at).getTime()-new Date(a.started_at).getTime());
+}
+function currentBlockAssignment(equipmentId){return blockAssignmentListFor(equipmentId).find(x=>!x.ended_at)||null;}
+function blockAssignmentAt(equipmentId,instant){
+ const at=instant instanceof Date?instant.getTime():new Date(instant).getTime();
+ if(!Number.isFinite(at)||!equipmentId)return null;
+ return blockAssignmentListFor(equipmentId).find(x=>{
+  const start=new Date(x.started_at).getTime(),end=x.ended_at?new Date(x.ended_at).getTime():Infinity;
+  return Number.isFinite(start)&&start<=at&&at<end;
+ })||null;
+}
+function ulaanbaatarDateTimeInput(value=new Date()){
+ const d=new Date(value.getTime()+8*60*60*1000);
+ return d.toISOString().slice(0,16);
+}
+function formatUlaanbaatarDateTime(value){
+ if(!value)return '—';
+ return new Intl.DateTimeFormat('mn-MN',{timeZone:'Asia/Ulaanbaatar',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(value));
+}
+function productionHourStartIso(day,hour){
+ return new Date(day+'T'+String(hour).padStart(2,'0')+':00:00+08:00').toISOString();
+}
+function equipmentBlockAssignmentCard(item){
+ if(!isBlockAssignmentEquipment(item))return '';
+ const current=currentBlockAssignment(item.id),legacy=locationFor(item.id);
+ const timeline=blockAssignmentListFor(item.id).filter(x=>String(x.id)!==String(current?.id)).slice(0,3);
+ const block=current?.block_code||legacy?.block_code||'Бүртгээгүй',level=current?.level_name||legacy?.level_name||'';
+ const since=current?.started_at?'Эхэлсэн: '+formatUlaanbaatarDateTime(current.started_at):(!current&&legacy?.block_code?'Эхлэх цаг бүртгээгүй':'Одоогоор блок оноогоогүй');
+ return '<div class="equipment-block-assignment" data-block-assignment-card="'+esc(item.id)+'" style="margin-top:10px;padding:10px;border:1px solid #65533a;border-radius:9px;background:#29251f">'+
+  '<div style="font-size:12px;font-weight:800;color:#e5c58c">⛏ Олборлолтын блок</div>'+
+  '<div style="margin:6px 0 9px"><strong style="font-size:15px;color:#fff">'+esc(block+(level?' / '+level:''))+'</strong><small style="display:block;color:#c8bdac;margin-top:3px">'+esc(since)+'</small></div>'+
+  '<div class="form-grid" style="gap:7px"><label style="font-size:11px;color:#c8bdac">Шинэ блок<input data-block-switch-code="'+esc(item.id)+'" maxlength="40" placeholder="BL64" style="width:100%;box-sizing:border-box"></label>'+
+  '<label style="font-size:11px;color:#c8bdac">Түвшин<input data-block-switch-level="'+esc(item.id)+'" maxlength="80" placeholder="980" style="width:100%;box-sizing:border-box"></label></div>'+
+  '<label style="display:block;font-size:11px;color:#c8bdac;margin-top:7px">Блокт орсон цаг (UTC+8)<input data-block-switch-start="'+esc(item.id)+'" type="datetime-local" value="'+esc(ulaanbaatarDateTimeInput())+'" style="display:block;width:100%;box-sizing:border-box;margin-top:4px"></label>'+
+  '<button type="button" data-save-equipment-block="'+esc(item.id)+'" style="margin-top:8px">Блок шилжүүлэх</button>'+
+  (timeline.length?'<div style="border-top:1px solid #514532;margin-top:9px;padding-top:7px"><small style="color:#b9ad98">Өмнөх блокийн түүх</small>'+timeline.map(x=>'<div style="font-size:10px;color:#d0c4b0;margin-top:5px">'+esc(x.block_code+' / '+x.level_name)+' · '+esc(formatUlaanbaatarDateTime(x.started_at))+' – '+esc(formatUlaanbaatarDateTime(x.ended_at))+'</div>').join('')+'</div>':'')+
+ '</div>';
+}
+async function saveEquipmentBlockAssignment(equipmentId,button){
+ if(!statusEditorU5())return toast('Блокийн бүртгэл өөрчлөх эрх хүрэлцэхгүй.');
+ const item=equipment.find(x=>String(x.id)===String(equipmentId)),root=button?.closest('[data-block-assignment-card]');
+ if(!item||!isBlockAssignmentEquipment(item)||!root)return;
+ const block=String(root.querySelector('[data-block-switch-code]')?.value||'').trim().toUpperCase();
+ const level=String(root.querySelector('[data-block-switch-level]')?.value||'').trim();
+ const localStart=String(root.querySelector('[data-block-switch-start]')?.value||'').trim();
+ if(!/^BL[0-9]+[A-ZА-ЯӨҮ0-9-]*$/i.test(block))return toast('Блокийг BL64 хэлбэрээр оруулна уу.');
+ if(!level||level.length>80)return toast('Түвшинг бөглөнө үү.');
+ if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(localStart))return toast('Блокт орсон огноо, цагийг сонгоно уу.');
+ const startedAt=new Date(localStart+':00+08:00');
+ if(!Number.isFinite(startedAt.getTime()))return toast('Огноо, цагийн утга буруу байна.');
+ const current=currentBlockAssignment(equipmentId);
+ if(current&&current.block_code===block&&current.level_name===level)return toast('Энэ блок аль хэдийн идэвхтэй байна.');
+ const summary=item.name+'\n'+(current?current.block_code+' / '+current.level_name:'Өмнөх блок бүртгэлгүй')+' → '+block+' / '+level+'\nШилжсэн цаг: '+formatUlaanbaatarDateTime(startedAt.toISOString());
+ if(!await AppDialog.confirm(summary,{title:'Блок шилжүүлэх',confirmText:'Блок шилжүүлэх'}))return;
+ button.disabled=true;button.textContent='Хадгалж байна…';
+ try{
+  await apiRpc('set_equipment_block_assignment',{p_equipment_id:Number(equipmentId),p_block_code:block,p_level_name:level,p_started_at:startedAt.toISOString()});
+  equipmentBlockAssignments=await apiAll('equipment_block_assignments?select=*&order=started_at.desc');
+  blockLocations=await api('equipment_block_locations?select=*');
+  await saveOfflineSnapshot();renderEquipment();
+  toast(item.name+' · '+block+' / '+level+' блокийн шилжилт хадгалагдлаа.');
+ }catch(error){
+  toast('Блок шилжүүлэх алдаа: '+String(error?.message||error));
+  button.disabled=false;button.textContent='Блок шилжүүлэх';
+ }
+}
+
 function equipmentLocationCard(item){
- if(!locationEquipment(item))return '';
- const loc=locationFor(item.id),id=esc(item.id);
+ const loc=locationFor(item.id),id=esc(item.id),selectedId=loc?.location_id||'';
  const materialSelect=isLoadingEquipment(item)
   ?'<div class="equipment-material" style="margin-top:10px;padding-top:9px;border-top:1px solid #3b394b"><label style="display:block;font-size:12px;color:#c8c5d8">⛏ Материал<select data-equipment-material="'+id+'" style="width:100%;margin-top:6px;box-sizing:border-box"><option value="">Материал сонгох</option>'+MATERIAL_TYPES.map(x=>'<option value="'+esc(x)+'"'+(loc?.material_type===x?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select></label><button type="button" data-save-equipment-material="'+id+'" style="margin-top:7px">Материал хадгалах</button></div>'
   :'';
- return '<div class="equipment-location" style="margin-top:10px;padding:10px;border:1px solid #454545;border-radius:9px;background:#242331"><b>📍 Байршил</b><p>Одоогийн: <strong>'+esc([loc?.block_code,loc?.level_name].filter(Boolean).join(' / ')||'Тодорхойгүй')+'</strong></p><div class="form-grid"><label>Блок<input data-block-input="'+id+'" placeholder="BL36" value="'+esc(loc?.block_code||'')+'"></label><label>Түвшин<input data-level-input="'+id+'" placeholder="970–960" value="'+esc(loc?.level_name||'')+'"></label></div><button type="button" data-change-block="'+id+'">Байршил хадгалах</button>'+materialSelect+'</div>';
+ return '<div class="equipment-location" style="margin-top:10px;padding:10px;border:1px solid #454545;border-radius:9px;background:#242331"><b>📍 Байршил</b><p style="margin:5px 0 7px"><strong>'+(locationSummaryForEquipment(item.id)?esc(locationSummaryForEquipment(item.id)):'Байршил сонгоогүй')+'</strong></p><select data-equipment-location="'+id+'" style="width:100%;min-width:0;box-sizing:border-box">'+workLocationOptions(selectedId)+'</select><small style="display:block;margin-top:4px;color:#bcb8ce">Сонголт өөрчлөгдөхөд автоматаар хадгална.</small>'+materialSelect+'</div>';
 }
 function equipmentWorkingLoadingCard(item){
  if(!isDumpTruck(item))return '';
  const current=loadingAssignmentFor(item.id)?.loading_equipment_id,loader=loadingEquipmentForDump(item.id);
- return '<div class="equipment-working-loader" style="margin-top:9px;padding:9px;border:1px solid #4a465d;border-radius:9px;background:#211f2d"><label style="display:block;font-size:12px;color:#c8c5d8">🚜 Ажиллаж буй экскаватор / ачигч<select data-loading-equipment-id="'+esc(item.id)+'" style="width:100%;margin-top:6px;box-sizing:border-box"><option value="">Ачих техник сонгох</option>'+equipment.filter(isLoadingEquipment).map(x=>'<option value="'+esc(x.id)+'"'+(String(x.id)===String(current)?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label><small style="display:block;margin-top:5px;color:#bcb8ce">' +(loader?'Материал: '+esc(locationFor(loader.id)?.material_type||'тохируулаагүй')+' · Байршил: '+esc([locationFor(loader.id)?.block_code,locationFor(loader.id)?.level_name].filter(Boolean).join(' / ')||'тодорхойгүй'):'Ачих техник сонгоогүй байна')+'</small></div>';
+ const block=loader?currentBlockAssignment(loader.id):null;
+ const blockText=block?block.block_code+' / '+block.level_name:'блок оноогоогүй';
+ return '<div class="equipment-working-loader" style="margin-top:9px;padding:9px;border:1px solid #4a465d;border-radius:9px;background:#211f2d"><label style="display:block;font-size:12px;color:#c8c5d8">🚜 Ажиллаж буй экскаватор / ачигч<select data-loading-equipment-id="'+esc(item.id)+'" style="width:100%;margin-top:6px;box-sizing:border-box"><option value="">Ачих техник сонгох</option>'+equipment.filter(isLoadingEquipment).map(x=>'<option value="'+esc(x.id)+'"'+(String(x.id)===String(current)?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label><small style="display:block;margin-top:5px;color:#bcb8ce">'+(loader?'Блок: '+esc(blockText)+' · Материал: '+esc(locationFor(loader.id)?.material_type||'тохируулаагүй')+' · Байршил: '+esc(locationSummaryForEquipment(loader.id)||'тодорхойгүй'):'Ачих техник сонгоогүй байна')+'</small></div>';
 }
-function blockFields(item){
- if(!locationEquipment(item))return '';
- const loc=locationFor(item.id);
- return '<div class="card"><b>Ажлын байршил · '+esc(item.name)+'</b><p><small>Одоогийн: '+esc([loc?.block_code,loc?.level_name].filter(Boolean).join(' · ')||'Тодорхойгүй')+'</small></p><div class="form-grid"><label>Блок<input id="newBlock" value="'+esc(loc?.block_code||'')+'"></label><label>Түвшин<input id="newLevel" value="'+esc(loc?.level_name||'')+'"></label></div><button type="button" id="confirmBlockChange">Байршил хадгалах</button></div>';
-}
-async function changeBlock(equipmentId){
- const item=equipment.find(x=>String(x.id)===String(equipmentId??document.getElementById('productionEquipment')?.value));
- if(!locationEquipment(item))return toast('Энэ техникт байршил тохируулах боломжгүй.');
- const block=(equipmentId!=null?document.querySelector('[data-block-input="'+CSS.escape(String(equipmentId))+'"]')?.value:document.getElementById('newBlock')?.value||'').trim().toUpperCase();
- const level=(equipmentId!=null?document.querySelector('[data-level-input="'+CSS.escape(String(equipmentId))+'"]')?.value:document.getElementById('newLevel')?.value||'').trim();
- if(!/^BL[0-9]+[A-ZА-ЯӨҮ0-9-]*$/i.test(block)||!level)return toast('Блокийг BL30 хэлбэрээр, түвшинг бөглөнө үү.');
- const old=locationFor(item.id);if(old?.block_code===block&&old?.level_name===level)return toast('Байршил өөрчлөгдөөгүй байна.');
- if(!await AppDialog.confirm(item.name+'\nӨмнөх байршил: '+(old?.block_code||'—')+' / '+(old?.level_name||'—')+'\nШинэ байршил: '+block+' / '+level,{title:'Байршил өөрчлөх',confirmText:'Байршил хадгалах'}))return;
- try{await apiRpc('change_equipment_block',{p_equipment_id:item.id,p_new_block:block,p_new_level:level});blockLocations=await api('equipment_block_locations?select=*');await saveOfflineSnapshot();renderEquipment();renderProduction();toast('Байршил хадгалагдлаа.');}
- catch(error){toast('Байршил хадгалах алдаа: '+error.message);}
-}
-async function saveDumpLoadingAssignment(dumpId,loadingId,input){
- if(!statusEditorU5())return toast('Ачих техникийн холбоос өөрчлөх эрх хүрэлцэхгүй.');
- const previous=loadingAssignmentFor(dumpId)?.loading_equipment_id||'';if(String(previous)===String(loadingId||''))return;
+async function saveEquipmentLocation(equipmentId,locationId,input){
+ if(!statusEditorU5())return toast('Байршил өөрчлөх эрх хүрэлцэхгүй.');
+ const item=equipment.find(x=>String(x.id)===String(equipmentId));if(!item)return;
+ const previous=String(locationFor(equipmentId)?.location_id||'');
+ if(previous===String(locationId||''))return;
  if(input)input.disabled=true;
- try{await apiRpc('set_dump_loading_equipment',{p_dump_equipment_id:Number(dumpId),p_loading_equipment_id:loadingId?Number(loadingId):null});workingAssignments=await api('equipment_loading_assignments?select=*');await saveOfflineSnapshot();renderEquipment();
-  if(document.getElementById('production')?.style.display!=='none'){(productionDraftRowsByGroup.truck||[]).forEach(row=>{if(String(row.equipmentId)===String(dumpId)){row.dumpId=loadingId||'';row.dump_operator_name=loadingId?getOperator(loadingId):'';row.material=loadingId?(locationFor(loadingId)?.material_type||''):'';}});renderProductionRows();}
-  toast(loadingId?'Ачих техник холбогдлоо. Бүтээлд автоматаар ашиглана.':'Ачих техникийн холбоос салгагдлаа.');
- }catch(error){if(input)input.value=String(previous);toast('Ачих техник хадгалах алдаа: '+error.message);}finally{if(input)input.disabled=false;}
-}
-async function saveEquipmentMaterial(equipmentId){
- const item=equipment.find(x=>String(x.id)===String(equipmentId)),input=document.querySelector('[data-equipment-material="'+CSS.escape(String(equipmentId))+'"]');
- if(!item||!isLoadingEquipment(item)||!input)return;
- if(!statusEditorU5())return toast('Материал тохируулах эрх хүрэлцэхгүй.');
- const old=locationFor(equipmentId)?.material_type||'',material=input.value||null;if((material||'')===old)return toast('Материал өөрчлөгдөөгүй байна.');
- const button=document.querySelector('[data-save-equipment-material="'+CSS.escape(String(equipmentId))+'"]');if(button){button.disabled=true;button.textContent='Хадгалж байна…';}
- try{await apiRpc('set_equipment_material',{p_equipment_id:Number(equipmentId),p_material_type:material});blockLocations=await api('equipment_block_locations?select=*');await saveOfflineSnapshot();renderEquipment();
-  if(document.getElementById('production')?.style.display!=='none'){captureProductionRows();(productionDraftRowsByGroup.truck||[]).forEach(row=>{if(String(row.dumpId)===String(equipmentId))row.material=material||'';});renderProductionRows();}
-  toast(material?'Материал хадгалагдлаа. Бүтээлд автоматаар санал болгоно.':'Материалын тохиргоог цэвэрлэлээ.');
- }catch(error){toast('Материал хадгалах алдаа: '+error.message);}finally{if(button){button.disabled=false;button.textContent='Материал хадгалах';}}
+ try{
+  await apiRpc('set_equipment_location',{p_equipment_id:Number(equipmentId),p_location_id:locationId?Number(locationId):null});
+  blockLocations=await api('equipment_block_locations?select=*');await saveOfflineSnapshot();renderEquipment();
+  if(document.getElementById('production')?.style.display!=='none'){
+   captureProductionRows();
+   Object.values(productionDraftRowsByGroup).flat().forEach(row=>{if(String(row.equipmentId)===String(equipmentId))row.locationId=locationId||'';});
+   renderProductionRows();
+  }
+  toast(locationId?'Байршил хадгалагдлаа.':'Техникийн байршлыг цэвэрлэлээ.');
+ }catch(error){if(input)input.value=previous;toast('Байршил хадгалах алдаа: '+error.message);}
+ finally{if(input)input.disabled=false;}
 }
 
 const MATERIAL_TYPES = ["Хөрс", "Замын дэвсэлт", "Шимт хөрс", "Сульфидын хүдэр", "Балансын бус Сульфидын хүдэр", "Исэлдсэн хүдэр", "Балансын бус исэлдсэн хүдэр", "Бутлуур", "Бусад", "Далан", "Сульфидын хүдэр их", "Сульфидын хүдэр бага"];
@@ -1502,25 +1649,36 @@ function hydrateProductionDraftRows(day,group){
  records.forEach(record=>{
   const item=equipment.find(x=>String(x.id)===String(record.equipment_id));
   if(!item||productionGroup(item)!==group)return;
-  const isDrillRow=group==='drill';
+  const isDrillRow=group==='drill',locationId=workLocationIdForRecord(record);
+  const locationLabel=record.location_label||record.block_code||'';
   const key=isDrillRow
-   ?JSON.stringify([String(record.equipment_id),record.block_code||'',record.production_type||'',record.comment||''])
-   :JSON.stringify([String(record.equipment_id),record.material_type||'',String(record.dump_equipment_id||''),record.hole_count??'',record.production_type||'',record.comment||'']);
+   ?JSON.stringify([String(record.equipment_id),locationId||locationLabel,record.production_type||'',record.comment||''])
+   :JSON.stringify([String(record.equipment_id),record.material_type||'',String(record.dump_equipment_id||''),locationId||locationLabel,record.hole_count??'',record.production_type||'',record.comment||'']);
   let row=byKey.get(key);
   if(!row){
-   row={equipmentId:String(record.equipment_id),material:record.material_type||'',dumpId:record.dump_equipment_id?String(record.dump_equipment_id):'',holeCount:record.hole_count==null?'':String(record.hole_count),blockCode:record.block_code||'',productionType:isDrillRow?(record.production_type==='Сэргээлт'||record.production_type==='Сэргээлсэн цооног'?'Сэргээлсэн цооног':'Өрөмдсөн цооног'):(record.production_type||'Өрмийн бүтээл'),comment:record.comment||'',hours:{},holesByHour:{},_savedByHour:{},_recordMetaByHour:{}};
+   row={equipmentId:String(record.equipment_id),material:record.material_type||'',dumpId:record.dump_equipment_id?String(record.dump_equipment_id):'',locationId,locationLabel,holeCount:record.hole_count==null?'':String(record.hole_count),blockCode:record.block_code||'',productionType:isDrillRow?(record.production_type==='Сэргээлт'||record.production_type==='Сэргээлсэн цооног'?'Сэргээлсэн цооног':'Өрөмдсөн цооног'):(record.production_type||'Өрмийн бүтээл'),comment:record.comment||'',hours:{},holesByHour:{},_savedByHour:{},_recordMetaByHour:{}};
    byKey.set(key,row);
   }
-  const h=Number(record.hour_slot);
-  row.hours[h]=String(record.amount??'');
+  const h=Number(record.hour_slot);row.hours[h]=String(record.amount??'');
   if(isDrillRow)row.holesByHour[h]=String(record.hole_count??'0');
-  row._savedByHour[h]=record.id;
-  row._recordMetaByHour[h]=record;
+  row._savedByHour[h]=record.id;row._recordMetaByHour[h]=record;
   if(!row.operator_name&&record.operator_name)row.operator_name=record.operator_name;
   if(!row.dump_operator_name&&record.dump_operator_name)row.dump_operator_name=record.dump_operator_name;
  });
  productionDraftRowsByGroup[group]=byKey.size?[...byKey.values()]:[{}];
  productionDraftLoadedKeys[group]=productionDraftKey(day,group);
+}
+function productionLocationOptions(selectedId,legacyLabel=''){
+ const selected=String(selectedId||''),active=workLocations.filter(x=>x.is_active!==false);
+ let html='<option value="">Байршил сонгох</option>';
+ if(selected&&!active.some(x=>String(x.id)===selected)){
+  const old=workLocationFor(selected);
+  html+='<option value="'+esc(selected)+'" selected>'+esc(old?workLocationDisplay(old):(legacyLabel||'Хуучин байршил'))+'</option>';
+ }else if(!selected&&legacyLabel){
+  html='<option value="" selected>Хуучин бүртгэл: '+esc(legacyLabel)+'</option>'+html;
+ }
+ html+=active.map(x=>'<option value="'+esc(x.id)+'"'+(String(x.id)===selected?' selected':'')+'>'+esc(workLocationDisplay(x))+'</option>').join('');
+ return html;
 }
 function productionEquipmentOptions(selected){
  const allowed=equipment.filter(x=>productionGroup(x)===activeProductionGroup);
@@ -1573,13 +1731,15 @@ function productionRowHtml(state,index){
  const defaultDumpId=state.dumpId||loadingAssignmentFor(item?.id)?.loading_equipment_id||'';
  const dump=equipment.find(x=>String(x.id)===String(defaultDumpId));
  const truck=!!item&&is830(item),drill=activeProductionGroup==='drill'||(!!item&&isDrill(item));
- const op=state.operator_name||getOperator(item?.id),dumpOp=state.dump_operator_name||getOperator(dump?.id);
- const hours=productionShiftHours();
+ const op=state.operator_name||getOperator(item?.id),hours=productionShiftHours();
+ const defaultLocationId=locationFor(item?.id)?.location_id||locationFor(dump?.id)?.location_id||'';
+ const currentLocationId=state.locationId||defaultLocationId;
+ const currentLocationLabel=state.locationLabel||state.blockCode||'';
+ const locationOptions=productionLocationOptions(currentLocationId,currentLocationLabel);
  const remove='<div class="production-fixed-cell"><button type="button" data-remove-production-row="'+index+'">×</button></div>';
  if(drill){
   const holeTypes=['Өрөмдсөн цооног','Сэргээлсэн цооног'];
   const typeOptions=holeTypes.map(x=>'<option value="'+esc(x)+'"'+((state.productionType||'Өрөмдсөн цооног')===x?' selected':'')+'>'+esc(x)+'</option>').join('');
-  const blocks=[...new Set([...blockLocations,...productionLogs].map(x=>String(x.block_code||'').trim()).filter(Boolean))];
   const hourCells=hours.map(h=>'<div class="drill-hour-pair">'+
    '<div class="production-hour-cell"><input aria-label="'+h+' цагийн цооногийн тоо" data-field="holes-'+h+'" type="number" min="0" step="1" value="'+esc(state.holesByHour?.[h]??'')+'" placeholder="–"></div>'+
    '<div class="production-hour-cell"><input aria-label="'+h+' цагийн метр" data-field="hour-'+h+'" type="number" min="0" step="0.1" value="'+esc(state.hours?.[h]??'')+'" placeholder="–"></div>'+
@@ -1590,7 +1750,7 @@ function productionRowHtml(state,index){
    '<div class="production-fixed-cell row-number">'+(index+1)+'</div>'+
    '<div class="production-fixed-cell"><select data-field="equipmentId">'+productionEquipmentOptions(state.equipmentId)+'</select></div>'+
    '<div class="production-fixed-cell"><span class="production-operator-value">'+esc(op||'Оператор оноогоогүй')+'</span></div>'+
-   '<div class="production-fixed-cell"><input data-field="blockCode" list="productionDrillBlocks" value="'+esc(state.blockCode||locationFor(item?.id)?.block_code||'')+'" placeholder="BL61" aria-label="Байршлын блок"></div>'+
+   '<div class="production-fixed-cell"><select data-field="locationId">'+locationOptions+'</select></div>'+
    '<div class="production-fixed-cell"><select data-field="productionType">'+typeOptions+'</select></div>'+
    '<div class="production-hour-cells drill-hour-cells">'+hourCells+'</div>'+
    '<div class="production-fixed-cell drill-total">'+totalHoles+'</div>'+
@@ -1600,7 +1760,7 @@ function productionRowHtml(state,index){
  }
  const materialValue=state.material||locationFor(defaultDumpId)?.material_type||'';
  const materialOptions='<option value="">Материал сонгох</option>'+MATERIAL_TYPES.map(x=>'<option value="'+esc(x)+'"'+(materialValue===x?' selected':'')+'>'+esc(x)+'</option>').join('');
- const dumpOptions='<option value="">Ачих техник сонгох</option>'+equipment.filter(isLoadingEquipment).map(x=>'<option value="'+esc(x.id)+'"'+(String(x.id)===String(defaultDumpId)?' selected':'')+'>'+esc(x.name)+'</option>').join('');
+ const dumpOptions='<option value="">Ачих техник сонгох</option>'+equipment.filter(isLoadingEquipment).map(x=>{const b=currentBlockAssignment(x.id);return '<option value="'+esc(x.id)+'"'+(String(x.id)===String(defaultDumpId)?' selected':'')+'>'+esc(x.name+(b?' · '+b.block_code+'/'+b.level_name:''))+'</option>';}).join('');
  const hourCells=hours.map(h=>'<div class="production-hour-cell"><small>'+String(h).padStart(2,'0')+'–'+String((h+1)%24).padStart(2,'0')+'</small><input data-field="hour-'+h+'" type="number" min="0" step="1" value="'+esc(state.hours?.[h]??'')+'" placeholder="–"></div>').join('');
  return '<div class="production-entry-row" data-row-index="'+index+'">'+
   '<div class="production-fixed-cell row-number">'+(index+1)+'</div>'+
@@ -1608,6 +1768,7 @@ function productionRowHtml(state,index){
   '<div class="production-fixed-cell"><span class="production-operator-value">'+esc(op||'Оператор оноогоогүй')+'</span></div>'+
   '<div class="production-fixed-cell"><select data-field="material">'+materialOptions+'</select></div>'+
   '<div class="production-fixed-cell"><select data-field="dumpId">'+(truck?dumpOptions:'<option value="">—</option>')+'</select></div>'+
+  '<div class="production-fixed-cell"><select data-field="locationId">'+locationOptions+'</select></div>'+
   '<div class="production-hour-cells">'+hourCells+'</div>'+
   '<div class="production-fixed-cell production-trip-total"><strong class="production-row-trip-count">'+productionTripsForRow(state)+'</strong><small>рейс</small></div>'+
   remove+
@@ -1621,6 +1782,7 @@ function renderProductionRows(){
   if(!row.equipmentId&&allowed.length)row.equipmentId=String(allowed[0].id);
   if(activeProductionGroup==='truck'&&row.equipmentId&&!row.dumpId)row.dumpId=String(loadingAssignmentFor(row.equipmentId)?.loading_equipment_id||'');
   if(activeProductionGroup==='truck'&&row.dumpId&&!row.material)row.material=locationFor(row.dumpId)?.material_type||'';
+  if(!row.locationId)row.locationId=locationFor(row.equipmentId)?.location_id||locationFor(row.dumpId)?.location_id||'';
  });
  host.innerHTML=rows.map(productionRowHtml).join('');
  updateProductionTotals();
@@ -1629,13 +1791,13 @@ function renderProduction(){
  captureProductionRows();
  const day=document.getElementById('productionDate')?.value||localDateValue();
  document.getElementById('production').innerHTML=
- '<div class="card production-entry-card"><b>Ээлжийн бүтээлийн бүртгэл</b><p><small>Нэг мөрөнд нэг техник, оператор, чиглэл. Хадгалсан бүтээл цагийн нүдэндээ харагдана. Хоосон нүд өмнөх утгаа хэвээр хадгална; 0 гэж оруулбал тэгээр шинэчилнэ.</small></p>'+
+ '<div class="card production-entry-card"><b>Ээлжийн бүтээлийн бүртгэл</b><p><small>Нэг мөрөнд нэг техник, оператор, материал. Хадгалсан бүтээл цагийн нүдэндээ харагдана. Хоосон нүд өмнөх утгаа хэвээр хадгална; 0 гэж оруулбал тэгээр шинэчилнэ. ' + (activeProductionGroup==='truck'?'Дампны рейс тухайн цагийн эхлэлд сонгосон ачих техникийн идэвхтэй блокт холбогдоно.':'Өрмийн бүтээл тухайн цагийн эхлэлд өрмийн техникийн идэвхтэй блокт холбогдоно.') + '</small></p>'+
  '<div class="production-tabs"><button type="button" data-production-group="truck" class="'+(activeProductionGroup==='truck'?'primary':'')+'">Дамп</button><button type="button" data-production-group="drill" class="'+(activeProductionGroup==='drill'?'primary':'')+'">Өрөм</button></div>'+
  '<div class="form-grid"><label>Ээлжийн огноо<input id="productionDate" type="date" value="'+esc(day)+'"></label><label>Ээлж<select id="productionShift"><option value="day"'+(activeProductionShift==='day'?' selected':'')+'>Өдрийн ээлж · 07:00–19:00</option><option value="night"'+(activeProductionShift==='night'?' selected':'')+'>Шөнийн ээлж · 19:00–07:00</option></select></label></div>'+
  '<div class="production-grid-scroll"><div class="production-excel-grid '+(activeProductionGroup==='drill'?'drill-grid':'truck-grid')+'">'+
  (activeProductionGroup==='drill'
  ?'<div class="production-excel-head drill-production-head"><span>№</span><span>Техник</span><span>Өрмийн мастер</span><span>Байршил</span><span>Цооногийн төрөл</span><div class="production-hour-head drill-hour-head">'+productionShiftHours().map(h=>'<div class="drill-hour-group"><b>'+String(h).padStart(2,'0')+'–'+String((h+1)%24).padStart(2,'0')+'</b><div><small>Цооног</small><small>Метр</small></div></div>').join('')+'</div><span>Нийт цооног</span><span>Нийт метр</span><span></span></div>'
- :'<div class="production-excel-head"><span>№</span><span>Техникийн парк дугаар</span><span>Оператор</span><span>Материал</span><span>Ачих техник</span><div class="production-hour-head">'+productionShiftHours().map(h=>'<span>'+String(h).padStart(2,'0')+'–'+String((h+1)%24).padStart(2,'0')+'</span>').join('')+'</div><span>Нийт рейс</span><span></span></div>')+
+ :'<div class="production-excel-head"><span>№</span><span>Техникийн парк дугаар</span><span>Оператор</span><span>Материал</span><span>Ачих техник</span><span>Байршил</span><div class="production-hour-head">'+productionShiftHours().map(h=>'<span>'+String(h).padStart(2,'0')+'–'+String((h+1)%24).padStart(2,'0')+'</span>').join('')+'</div><span>Нийт рейс</span><span></span></div>')+
  '<div id="productionRows"></div><div id="productionMaterialTotals" class="production-material-totals"></div></div></div>'+
  (activeProductionGroup==='drill'?'<datalist id="productionDrillBlocks">'+[...new Set([...blockLocations,...productionLogs].map(x=>String(x.block_code||'').trim()).filter(Boolean))].map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>':'')+
  '<div class="production-grid-actions"><button type="button" id="addProductionRow">＋ Мөр нэмэх</button><button type="button" class="primary" id="saveProduction">Ээлжийн бүтээлийг хадгалах</button></div></div>';
@@ -1665,7 +1827,9 @@ async function saveProductionOnce(){
   const productionMaterial=drill?null:(d.material||locationFor(dumpId)?.material_type||'');
   if(!drill&&!productionMaterial)throw Error((i+1)+'-р мөр: материал сонгоно уу. Экскаватор / ачигч дээр материал тохируулаагүй бол эндээс сонгож болно.');
   if(drill&&!d.productionType)throw Error((i+1)+'-р мөр: цооногийн төрөл сонгоно уу.');
-  const target=truck?dump:item,loc=locationFor(target?.id)||{};
+  const defaultLocationId=locationFor(item.id)?.location_id||locationFor(dump?.id)?.location_id||null;
+  const selectedLocation=workLocationFor(d.locationId||defaultLocationId);
+  const legacyLocation=locationFor(truck?dump?.id:item.id)||{};
   for(const h of hours){
    const raw=d.hours?.[h],rawHoles=d.holesByHour?.[h];
    if(drill?(raw==null||raw==='')&&(rawHoles==null||rawHoles===''):(raw==null||raw===''))continue;
@@ -1678,6 +1842,12 @@ async function saveProductionOnce(){
    const savedId=d._savedByHour?.[h];
    if(!savedId)productionSlotMode(productionDate,h);
    const savedRecord=d._recordMetaByHour?.[h]||productionLogs.find(x=>String(x.id)===String(savedId));
+   const blockEquipmentId=truck?dumpId:drill?item.id:null;
+   const blockAssignment=blockEquipmentId?blockAssignmentAt(blockEquipmentId,productionHourStartIso(productionDate,h)):null;
+   if(blockEquipmentId&&!blockAssignment&&!savedRecord?.block_code&&!savedRecord?.block_assignment_id){
+    const blockOwner=equipment.find(x=>String(x.id)===String(blockEquipmentId));
+    throw Error((i+1)+'-р мөр, '+String(h).padStart(2,'0')+':00 цагт '+(blockOwner?.name||'Ачих техник')+' дээр хүчинтэй блок бүртгэл алга. Equipment хэсэгт блокийн эхлэх цагийг бүртгэнэ үү.');
+   }
    const payload={
     production_date:productionDate,hour_slot:h,equipment_id:item.id,equipment_name:item.name,
     measure_type:equipmentMeasure(item),amount,
@@ -1686,8 +1856,12 @@ async function saveProductionOnce(){
     dump_equipment_id:dumpId,
     dump_operator_name:dumpId?(d.dump_operator_name||savedRecord?.dump_operator_name||getOperator(dumpId)||null):null,
     material_type:productionMaterial||null,
-    block_code:drill?(String(d.blockCode||'').trim().toUpperCase()||savedRecord?.block_code||loc.block_code||null):(savedRecord?.block_code??loc.block_code??null),
-    level_name:savedRecord?.level_name??loc.level_name??null,comment:String(d.comment||'').trim()||null
+    location_id:selectedLocation?.id??savedRecord?.location_id??null,
+    location_label:selectedLocation?workLocationDisplay(selectedLocation):(savedRecord?.location_label||null),
+    block_assignment_id:blockAssignment?.id??savedRecord?.block_assignment_id??null,
+    block_code:blockAssignment?.block_code??savedRecord?.block_code??(blockEquipmentId?null:legacyLocation.block_code??null),
+    level_name:blockAssignment?.level_name??savedRecord?.level_name??(blockEquipmentId?null:legacyLocation.level_name??null),
+    comment:String(d.comment||'').trim()||null
    };
    if(savedId)updates.push({id:savedId,payload});
    else inserts.push(payload);
@@ -2084,11 +2258,10 @@ document.addEventListener("click", async function(event) {
     exportAll();
     return;
   }
-  const changeLocation = event.target.closest('[data-change-block]');
-  if (changeLocation) { changeBlock(changeLocation.dataset.changeBlock); return; }
   const saveMaterialButton=event.target.closest('[data-save-equipment-material]');
   if(saveMaterialButton){await saveEquipmentMaterial(saveMaterialButton.dataset.saveEquipmentMaterial);return;}
-  if (event.target.id === "confirmBlockChange") { changeBlock(); return; }
+  const saveBlockButton=event.target.closest('[data-save-equipment-block]');
+  if(saveBlockButton){await saveEquipmentBlockAssignment(saveBlockButton.dataset.saveEquipmentBlock,saveBlockButton);return;}
   const prodGroup = event.target.closest("[data-production-group]");
   if (prodGroup) { captureProductionRows(); activeProductionGroup=prodGroup.dataset.productionGroup; document.getElementById('productionRows')?.replaceChildren(); renderProduction(); return; }
   if (event.target.id === "addProductionRow") { captureProductionRows(); productionDraftRowsByGroup[activeProductionGroup].push({}); renderProductionRows(); return; }
@@ -2099,6 +2272,8 @@ document.addEventListener("click", async function(event) {
 });
 
 document.addEventListener("change", async function(event) {
+  const locationSelect=event.target.closest("[data-equipment-location]");
+  if(locationSelect){await saveEquipmentLocation(locationSelect.dataset.equipmentLocation,locationSelect.value,locationSelect);return;}
   const loadingSelect=event.target.closest("[data-loading-equipment-id]");
   if(loadingSelect){await saveDumpLoadingAssignment(loadingSelect.dataset.loadingEquipmentId,loadingSelect.value,loadingSelect);return;}
   if (!event.target.matches("[data-operator-id]")) return;
@@ -2121,17 +2296,19 @@ document.addEventListener("change", function(event) {
     renderProduction();
   }
   const productionField=event.target.closest('.production-entry-row [data-field]');
-  if(productionField&&(productionField.dataset.field==='equipmentId'||productionField.dataset.field==='dumpId')){
+  if(productionField&&(productionField.dataset.field==='equipmentId'||productionField.dataset.field==='dumpId'||productionField.dataset.field==='locationId')){
     captureProductionRows();
     const rowEl=productionField.closest('.production-entry-row'),index=Number(rowEl.dataset.rowIndex);
     const drafts=productionDraftRowsByGroup[activeProductionGroup],prior=drafts[index]||{};
-    if(productionField.dataset.field==='equipmentId'){
+    if(productionField.dataset.field==='locationId'){
+      drafts[index]={...prior,locationId:productionField.value};
+    }else if(productionField.dataset.field==='equipmentId'){
       const nextItem=equipment.find(x=>String(x.id)===String(productionField.value));
       const nextLoader=is830(nextItem)?String(loadingAssignmentFor(nextItem.id)?.loading_equipment_id||''):'';
-      drafts[index]={...prior,equipmentId:productionField.value,dumpId:nextLoader,material:nextLoader?(locationFor(nextLoader)?.material_type||''):'',_savedByHour:{},_recordMetaByHour:{},operator_name:'',dump_operator_name:nextLoader?getOperator(nextLoader):''};
+      drafts[index]={...prior,equipmentId:productionField.value,dumpId:nextLoader,material:nextLoader?(locationFor(nextLoader)?.material_type||''):'',locationId:locationFor(productionField.value)?.location_id||locationFor(nextLoader)?.location_id||'',_savedByHour:{},_recordMetaByHour:{},operator_name:'',dump_operator_name:nextLoader?getOperator(nextLoader):''};
     }else{
       const nextLoader=productionField.value;
-      drafts[index]={...prior,dumpId:nextLoader,dump_operator_name:getOperator(nextLoader),material:nextLoader?(locationFor(nextLoader)?.material_type||''):''};
+      drafts[index]={...prior,dumpId:nextLoader,dump_operator_name:getOperator(nextLoader),material:nextLoader?(locationFor(nextLoader)?.material_type||''):'',locationId:locationFor(prior.equipmentId)?.location_id||locationFor(nextLoader)?.location_id||''};
     }
     renderProductionRows();
   }
@@ -2163,7 +2340,7 @@ async function applySession(session) {
       loadKmLatestQ7();
     }
   } else {
-    equipment = []; events = []; productionLogs = []; blockLocations = []; workingAssignments = [];
+    equipment = []; events = []; productionLogs = []; blockLocations = []; workLocations = []; workingAssignments = []; equipmentBlockAssignments = [];
     sharedOperators = {}; operatorSyncReady = false;
     document.getElementById("authPassword").value = "";
   }
@@ -3453,6 +3630,8 @@ const interval=15000,paths={
  operators:'equipment_operator_names?select=equipment_id,operator_name&order=equipment_id',
  locations:'equipment_block_locations?select=*',
  loadingAssignments:'equipment_loading_assignments?select=*',
+ workLocations:'work_locations?select=*&order=is_active.desc,location_name.asc',
+ blockAssignments:'equipment_block_assignments?select=*&order=started_at.desc',
  events:'equipment_events?select=id,equipment_id,status,start_time,end_time,operator_name,smu,km,comment&order=start_time.desc,id.desc',
  production:'production_logs?select=*&order=created_at.desc,id.desc'
 };
@@ -3513,6 +3692,7 @@ function requestScope(where){
   const day=value('productionDate');
   if(day)return {key:[where,day].join('|'),day,hour:null};
  }
+ if(where==='workLocationRegistry')return {key:where};
  return null;
 }
 async function scopedRead(path,signal){
@@ -3540,9 +3720,10 @@ async function tick(){
   if(!scope||(where==='eq'&&equipmentBusy()))return;
   const options={cache:'no-store',signal:controller.signal};
   const jobs={};
-  if(where==='eq'||where==='production'){
+  if(where==='eq'||where==='production'||where==='workLocationRegistry'){
    jobs.equipment=api(paths.equipment,options);jobs.operators=api(paths.operators,options);
    jobs.locations=api(paths.locations,options);jobs.loadingAssignments=api(paths.loadingAssignments,options);
+   jobs.workLocations=api(paths.workLocations,options);jobs.blockAssignments=api(paths.blockAssignments,options);
   }
   if(scope.lo)jobs.events=scopedRead(paths.events+'&start_time=gte.'+encodeURIComponent(scope.lo.toISOString())+'&start_time=lt.'+encodeURIComponent(scope.hi.toISOString()),controller.signal);
   if(where==='report'||where==='production')jobs.production=scopedRead(paths.production+'&production_date=eq.'+encodeURIComponent(scope.day)+(where==='production'&&Number.isInteger(scope.hour)?'&hour_slot=eq.'+scope.hour:''),controller.signal);
@@ -3551,17 +3732,20 @@ async function tick(){
   const data=Object.fromEntries(keys.map((key,i)=>[key,values[i]]));
   if(where==='eq'&&!equipmentBusy()){
    const names=Object.fromEntries(data.operators.map(row=>[String(row.equipment_id),String(row.operator_name||'')]));
-   const locationChanged=!equal(blockLocations,data.locations),loadingChanged=!equal(workingAssignments,data.loadingAssignments);
-   if(!equal(equipment,data.equipment)||!equal(Object.entries(sharedOperators).sort(),Object.entries(names).sort())||!operatorSyncReady||locationChanged||loadingChanged){
-    equipment=data.equipment;sharedOperators=names;blockLocations=data.locations;workingAssignments=data.loadingAssignments;operatorSyncReady=true;updateEquipmentView();
+   const locationChanged=!equal(blockLocations,data.locations),masterChanged=!equal(workLocations,data.workLocations),loadingChanged=!equal(workingAssignments,data.loadingAssignments),blockChanged=!equal(equipmentBlockAssignments,data.blockAssignments);
+   if(!equal(equipment,data.equipment)||!equal(Object.entries(sharedOperators).sort(),Object.entries(names).sort())||!operatorSyncReady||locationChanged||masterChanged||loadingChanged||blockChanged){
+    equipment=data.equipment;sharedOperators=names;blockLocations=data.locations;workLocations=data.workLocations;workingAssignments=data.loadingAssignments;equipmentBlockAssignments=data.blockAssignments;operatorSyncReady=true;updateEquipmentView();
    }
   }
   if(where==='production'){
    const names=Object.fromEntries(data.operators.map(row=>[String(row.equipment_id),String(row.operator_name||'')]));
-   const locationChanged=!equal(blockLocations,data.locations),loadingChanged=!equal(workingAssignments,data.loadingAssignments);
-   if(!equal(equipment,data.equipment)||!equal(Object.entries(sharedOperators).sort(),Object.entries(names).sort())||locationChanged||loadingChanged){
-    captureProductionRows();equipment=data.equipment;sharedOperators=names;blockLocations=data.locations;workingAssignments=data.loadingAssignments;operatorSyncReady=true;renderProductionRows();
+   const locationChanged=!equal(blockLocations,data.locations),masterChanged=!equal(workLocations,data.workLocations),loadingChanged=!equal(workingAssignments,data.loadingAssignments),blockChanged=!equal(equipmentBlockAssignments,data.blockAssignments);
+   if(!equal(equipment,data.equipment)||!equal(Object.entries(sharedOperators).sort(),Object.entries(names).sort())||locationChanged||masterChanged||loadingChanged||blockChanged){
+    captureProductionRows();equipment=data.equipment;sharedOperators=names;blockLocations=data.locations;workLocations=data.workLocations;workingAssignments=data.loadingAssignments;equipmentBlockAssignments=data.blockAssignments;operatorSyncReady=true;renderProductionRows();
    }
+  }
+  if(where==='workLocationRegistry'&&(!equal(workLocations,data.workLocations)||!equal(equipmentBlockAssignments,data.blockAssignments))){
+   workLocations=data.workLocations;equipmentBlockAssignments=data.blockAssignments;renderWorkLocationRegistry();
   }
   if(where==='production'&&data.operators){
    const names=Object.fromEntries(data.operators.map(row=>[String(row.equipment_id),String(row.operator_name||'')]));
@@ -3589,7 +3773,7 @@ async function tick(){
 // Read-only, event-driven invalidation. Existing 15-second polling remains the fallback.
 // PostgreSQL tables must be in the Supabase realtime publication to emit changes.
 function installEttsRealtimeBridge(client,getUserId,source){
- const tables=['equipment_events','equipment_operator_names','equipment','production_logs','status_types','ets_operator_registry_v1','equipment_block_locations','equipment_loading_assignments'];
+ const tables=['equipment_events','equipment_operator_names','equipment','production_logs','status_types','ets_operator_registry_v1','equipment_block_locations','equipment_loading_assignments','work_locations','equipment_block_assignments'];
  const state={channel:null,userId:null,status:'idle',retryAfter:0,refreshTimer:null,lastEventAt:null,lastSubscribedAt:null};
  let sequence=0;
  function stop(){
