@@ -792,7 +792,7 @@ async function restoreOfflineSnapshot() {
     equipment=s.equipment;statuses=s.statuses;events=s.events||[];operatorRoster=s.operatorRoster||[];
     window.dataEventEventsLoadError = null;
     productionLogs=s.productionLogs||[];drillPlanRows=s.drillPlanRows||[];sharedOperators=s.sharedOperators||{};
-    blockLocations=s.blockLocations||[];workLocations=s.workLocations||[];workingAssignments=s.workingAssignments||[];operatorSyncReady=true;
+    blockLocations=s.blockLocations||[];workLocations=s.workLocations||[];workingAssignments=s.workingAssignments||[];equipmentBlockAssignments=s.equipmentBlockAssignments||[];operatorSyncReady=true;
     render();renderProduction();renderReport();
     document.dispatchEvent(new CustomEvent('data-offline-snapshot-loaded'));
     return true;
@@ -801,7 +801,7 @@ async function restoreOfflineSnapshot() {
 async function saveOfflineSnapshot(){
   const uid=activeSession?.user?.id;
   if(!window.DataOffline||!uid||!equipment.length||!statuses.length)return false;
-  const snapshot={equipment,statuses,events,productionLogs,drillPlanRows,sharedOperators,blockLocations,workLocations,workingAssignments,operatorRoster};
+  const snapshot={equipment,statuses,events,productionLogs,drillPlanRows,sharedOperators,blockLocations,workLocations,workingAssignments,equipmentBlockAssignments,operatorRoster};
   try{
     await DataOffline.saveSnapshot(uid,snapshot);
     document.dispatchEvent(new CustomEvent('data-offline-snapshot-saved'));
@@ -842,6 +842,7 @@ async function loadData() {
     try {blockLocations=await api('equipment_block_locations?select=*');}catch(_){blockLocations=[];}
     try {workLocations=await apiAll('work_locations?select=*&order=is_active.desc,effective_date.desc,id.desc');}catch(error){workLocations=[];console.warn('Байршлын бүртгэл ачаалсангүй:',error);}
     try {workingAssignments=await api('equipment_loading_assignments?select=*');}catch(error){workingAssignments=[];console.warn('Самосвалын ачих техникийн холбоос ачаалсангүй:',error);}
+    try {equipmentBlockAssignments=await apiAll('equipment_block_assignments?select=*&order=started_at.desc');}catch(error){equipmentBlockAssignments=[];console.warn('Блокийн шилжилтийн түүх ачаалсангүй:',error);}
     // Operator names are shared in Supabase, not browser storage.
     const operatorRows = await api("equipment_operator_names?select=equipment_id,operator_name");
     sharedOperators = Object.fromEntries(operatorRows.map(row => [String(row.equipment_id), String(row.operator_name || "")]));
@@ -1194,6 +1195,7 @@ function renderEquipment(){
         '<button class="status-trigger" data-open-status="' + esc(x.id) + '">Төлөв сонгох ▾</button>' +
         meterCardQ6(x) +
         equipmentLocationCard(x) +
+        equipmentBlockAssignmentCard(x) +
       '</div>';
     }).join("") +
     '</div>';
@@ -1440,6 +1442,7 @@ function isDrill(item) {
 let blockLocations = [];
 let workLocations = [];
 let workingAssignments = [];
+let equipmentBlockAssignments = [];
 
 
 function isExcavator(item){return !!item && /pc\s*3000|pc\s*4000|(?:^|[^0-9])994(?:h)?(?:[^0-9]|$)|экскаватор|excavator/i.test(String(item.name||'')+' '+String(item.equipment_type||''));}
@@ -1472,6 +1475,76 @@ function locationSummaryForEquipment(equipmentId){
 }
 function loadingAssignmentFor(dumpId){return workingAssignments.find(x=>String(x.dump_equipment_id)===String(dumpId));}
 function loadingEquipmentForDump(dumpId){const link=loadingAssignmentFor(dumpId);return link?equipment.find(x=>String(x.id)===String(link.loading_equipment_id)):null;}
+
+function isBlockAssignmentEquipment(item){return isLoadingEquipment(item)||isDrill(item);}
+function blockAssignmentListFor(equipmentId){
+ return equipmentBlockAssignments.filter(x=>String(x.equipment_id)===String(equipmentId)).sort((a,b)=>new Date(b.started_at).getTime()-new Date(a.started_at).getTime());
+}
+function currentBlockAssignment(equipmentId){return blockAssignmentListFor(equipmentId).find(x=>!x.ended_at)||null;}
+function blockAssignmentAt(equipmentId,instant){
+ const at=instant instanceof Date?instant.getTime():new Date(instant).getTime();
+ if(!Number.isFinite(at)||!equipmentId)return null;
+ return blockAssignmentListFor(equipmentId).find(x=>{
+  const start=new Date(x.started_at).getTime(),end=x.ended_at?new Date(x.ended_at).getTime():Infinity;
+  return Number.isFinite(start)&&start<=at&&at<end;
+ })||null;
+}
+function ulaanbaatarDateTimeInput(value=new Date()){
+ const d=new Date(value.getTime()+8*60*60*1000);
+ return d.toISOString().slice(0,16);
+}
+function formatUlaanbaatarDateTime(value){
+ if(!value)return '—';
+ return new Intl.DateTimeFormat('mn-MN',{timeZone:'Asia/Ulaanbaatar',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(value));
+}
+function productionHourStartIso(day,hour){
+ return new Date(day+'T'+String(hour).padStart(2,'0')+':00:00+08:00').toISOString();
+}
+function equipmentBlockAssignmentCard(item){
+ if(!isBlockAssignmentEquipment(item))return '';
+ const current=currentBlockAssignment(item.id),legacy=locationFor(item.id);
+ const timeline=blockAssignmentListFor(item.id).filter(x=>String(x.id)!==String(current?.id)).slice(0,3);
+ const block=current?.block_code||legacy?.block_code||'Бүртгээгүй',level=current?.level_name||legacy?.level_name||'';
+ const since=current?.started_at?'Эхэлсэн: '+formatUlaanbaatarDateTime(current.started_at):(!current&&legacy?.block_code?'Эхлэх цаг бүртгээгүй':'Одоогоор блок оноогоогүй');
+ return '<div class="equipment-block-assignment" data-block-assignment-card="'+esc(item.id)+'" style="margin-top:10px;padding:10px;border:1px solid #65533a;border-radius:9px;background:#29251f">'+
+  '<div style="font-size:12px;font-weight:800;color:#e5c58c">⛏ Олборлолтын блок</div>'+
+  '<div style="margin:6px 0 9px"><strong style="font-size:15px;color:#fff">'+esc(block+(level?' / '+level:''))+'</strong><small style="display:block;color:#c8bdac;margin-top:3px">'+esc(since)+'</small></div>'+
+  '<div class="form-grid" style="gap:7px"><label style="font-size:11px;color:#c8bdac">Шинэ блок<input data-block-switch-code="'+esc(item.id)+'" maxlength="40" placeholder="BL64" style="width:100%;box-sizing:border-box"></label>'+
+  '<label style="font-size:11px;color:#c8bdac">Түвшин<input data-block-switch-level="'+esc(item.id)+'" maxlength="80" placeholder="980" style="width:100%;box-sizing:border-box"></label></div>'+
+  '<label style="display:block;font-size:11px;color:#c8bdac;margin-top:7px">Блокт орсон цаг (UTC+8)<input data-block-switch-start="'+esc(item.id)+'" type="datetime-local" value="'+esc(ulaanbaatarDateTimeInput())+'" style="display:block;width:100%;box-sizing:border-box;margin-top:4px"></label>'+
+  '<button type="button" data-save-equipment-block="'+esc(item.id)+'" style="margin-top:8px">Блок шилжүүлэх</button>'+
+  (timeline.length?'<div style="border-top:1px solid #514532;margin-top:9px;padding-top:7px"><small style="color:#b9ad98">Өмнөх блокийн түүх</small>'+timeline.map(x=>'<div style="font-size:10px;color:#d0c4b0;margin-top:5px">'+esc(x.block_code+' / '+x.level_name)+' · '+esc(formatUlaanbaatarDateTime(x.started_at))+' – '+esc(formatUlaanbaatarDateTime(x.ended_at))+'</div>').join('')+'</div>':'')+
+ '</div>';
+}
+async function saveEquipmentBlockAssignment(equipmentId,button){
+ if(!statusEditorU5())return toast('Блокийн бүртгэл өөрчлөх эрх хүрэлцэхгүй.');
+ const item=equipment.find(x=>String(x.id)===String(equipmentId)),root=button?.closest('[data-block-assignment-card]');
+ if(!item||!isBlockAssignmentEquipment(item)||!root)return;
+ const block=String(root.querySelector('[data-block-switch-code]')?.value||'').trim().toUpperCase();
+ const level=String(root.querySelector('[data-block-switch-level]')?.value||'').trim();
+ const localStart=String(root.querySelector('[data-block-switch-start]')?.value||'').trim();
+ if(!/^BL[0-9]+[A-ZА-ЯӨҮ0-9-]*$/i.test(block))return toast('Блокийг BL64 хэлбэрээр оруулна уу.');
+ if(!level||level.length>80)return toast('Түвшинг бөглөнө үү.');
+ if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(localStart))return toast('Блокт орсон огноо, цагийг сонгоно уу.');
+ const startedAt=new Date(localStart+':00+08:00');
+ if(!Number.isFinite(startedAt.getTime()))return toast('Огноо, цагийн утга буруу байна.');
+ const current=currentBlockAssignment(equipmentId);
+ if(current&&current.block_code===block&&current.level_name===level)return toast('Энэ блок аль хэдийн идэвхтэй байна.');
+ const summary=item.name+'\n'+(current?current.block_code+' / '+current.level_name:'Өмнөх блок бүртгэлгүй')+' → '+block+' / '+level+'\nШилжсэн цаг: '+formatUlaanbaatarDateTime(startedAt.toISOString());
+ if(!await AppDialog.confirm(summary,{title:'Блок шилжүүлэх',confirmText:'Блок шилжүүлэх'}))return;
+ button.disabled=true;button.textContent='Хадгалж байна…';
+ try{
+  await apiRpc('set_equipment_block_assignment',{p_equipment_id:Number(equipmentId),p_block_code:block,p_level_name:level,p_started_at:startedAt.toISOString()});
+  equipmentBlockAssignments=await apiAll('equipment_block_assignments?select=*&order=started_at.desc');
+  blockLocations=await api('equipment_block_locations?select=*');
+  await saveOfflineSnapshot();renderEquipment();
+  toast(item.name+' · '+block+' / '+level+' блокийн шилжилт хадгалагдлаа.');
+ }catch(error){
+  toast('Блок шилжүүлэх алдаа: '+String(error?.message||error));
+  button.disabled=false;button.textContent='Блок шилжүүлэх';
+ }
+}
+
 function equipmentLocationCard(item){
  const loc=locationFor(item.id),id=esc(item.id),selectedId=loc?.location_id||'';
  const materialSelect=isLoadingEquipment(item)
@@ -1767,6 +1840,12 @@ async function saveProductionOnce(){
    const savedId=d._savedByHour?.[h];
    if(!savedId)productionSlotMode(productionDate,h);
    const savedRecord=d._recordMetaByHour?.[h]||productionLogs.find(x=>String(x.id)===String(savedId));
+   const blockEquipmentId=truck?dumpId:drill?item.id:null;
+   const blockAssignment=blockEquipmentId?blockAssignmentAt(blockEquipmentId,productionHourStartIso(productionDate,h)):null;
+   if(blockEquipmentId&&!blockAssignment&&!savedRecord?.block_code&&!savedRecord?.block_assignment_id){
+    const blockOwner=equipment.find(x=>String(x.id)===String(blockEquipmentId));
+    throw Error((i+1)+'-р мөр, '+String(h).padStart(2,'0')+':00 цагт '+(blockOwner?.name||'Ачих техник')+' дээр хүчинтэй блок бүртгэл алга. Equipment хэсэгт блокийн эхлэх цагийг бүртгэнэ үү.');
+   }
    const payload={
     production_date:productionDate,hour_slot:h,equipment_id:item.id,equipment_name:item.name,
     measure_type:equipmentMeasure(item),amount,
@@ -1777,8 +1856,9 @@ async function saveProductionOnce(){
     material_type:productionMaterial||null,
     location_id:selectedLocation?.id??savedRecord?.location_id??null,
     location_label:selectedLocation?workLocationDisplay(selectedLocation):(savedRecord?.location_label||null),
-    block_code:selectedLocation?.block_code??savedRecord?.block_code??legacyLocation.block_code??null,
-    level_name:selectedLocation?.level_name??savedRecord?.level_name??legacyLocation.level_name??null,
+    block_assignment_id:blockAssignment?.id??savedRecord?.block_assignment_id??null,
+    block_code:blockAssignment?.block_code??savedRecord?.block_code??(blockEquipmentId?null:legacyLocation.block_code??null),
+    level_name:blockAssignment?.level_name??savedRecord?.level_name??(blockEquipmentId?null:legacyLocation.level_name??null),
     comment:String(d.comment||'').trim()||null
    };
    if(savedId)updates.push({id:savedId,payload});
@@ -2178,6 +2258,8 @@ document.addEventListener("click", async function(event) {
   }
   const saveMaterialButton=event.target.closest('[data-save-equipment-material]');
   if(saveMaterialButton){await saveEquipmentMaterial(saveMaterialButton.dataset.saveEquipmentMaterial);return;}
+  const saveBlockButton=event.target.closest('[data-save-equipment-block]');
+  if(saveBlockButton){await saveEquipmentBlockAssignment(saveBlockButton.dataset.saveEquipmentBlock,saveBlockButton);return;}
   const prodGroup = event.target.closest("[data-production-group]");
   if (prodGroup) { captureProductionRows(); activeProductionGroup=prodGroup.dataset.productionGroup; document.getElementById('productionRows')?.replaceChildren(); renderProduction(); return; }
   if (event.target.id === "addProductionRow") { captureProductionRows(); productionDraftRowsByGroup[activeProductionGroup].push({}); renderProductionRows(); return; }
@@ -2256,7 +2338,7 @@ async function applySession(session) {
       loadKmLatestQ7();
     }
   } else {
-    equipment = []; events = []; productionLogs = []; blockLocations = []; workLocations = []; workingAssignments = [];
+    equipment = []; events = []; productionLogs = []; blockLocations = []; workLocations = []; workingAssignments = []; equipmentBlockAssignments = [];
     sharedOperators = {}; operatorSyncReady = false;
     document.getElementById("authPassword").value = "";
   }
