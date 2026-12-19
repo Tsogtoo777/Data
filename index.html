@@ -345,7 +345,31 @@ table{border-collapse:collapse;font-variant-numeric:tabular-nums}table th,table 
 body #eq .current .status-chip{background:transparent!important;color:var(--ui-text)!important;border:0!important;padding:0;font-size:12px;font-weight:650}
 #eq .status-trigger{margin:3px 0 7px;padding:7px 9px;min-height:32px;color:var(--ui-text);background:#2b3038;border-color:#515b68}
 #eq .readings-row-q7{gap:8px;margin:5px 0}#eq .readings-row-q7 input{font-size:14px;min-height:32px}#eq .readings-row-q7 small{font-size:10px;color:var(--ui-muted);min-height:14px}
-#eq .eq{padding:8px!important}#eq .equipment-location{margin-top:6px!important;padding:6px 7px!important;background:#1e232a;border-color:var(--ui-line)!important;border-radius:6px!important}#eq .equipment-location p{font-size:11px;margin:3px 0!important}#eq .equipment-location details>summary{list-style:none}#eq .equipment-location details>summary::-webkit-details-marker{display:none}#eq .equipment-block-assignment{margin-top:6px!important;padding:6px 7px!important}#eq .equipment-block-assignment details>summary{list-style:none}#eq .equipment-block-assignment details>summary::-webkit-details-marker{display:none}#eq .equipment-block-assignment button{padding:5px 8px;min-height:27px;font-size:10px}#eq .equipment-working-loader{margin-top:6px!important;padding:6px 7px!important}#eq .equipment-material-details>summary strong{font-weight:700}#eq .equipment-location select,#eq .equipment-working-loader select{font-size:10px}#eq .equipment-block-assignment input{font-size:10px}
+#eq .eq{padding:8px!important}
+#eq .equipment-location-block{margin-top:6px;padding:6px 7px;border:1px solid var(--ui-line,#414751);border-radius:7px;background:#20232c}
+#eq .equipment-location-block .elc-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:center}
+#eq .equipment-location-block .elc-value{display:flex;flex-direction:column;gap:2px;min-width:0}
+#eq .equipment-location-block .elc-value small{font-size:9px;line-height:1.2;color:#aeb8c6}
+#eq .equipment-location-block .elc-value strong{font-size:11px;line-height:1.25;color:#f0f1f4;overflow-wrap:anywhere}
+#eq .equipment-location-block .elc-value span{font-size:9px;line-height:1.2;color:#aeb8c6}
+#eq .equipment-location-block .elc-details{display:flex;gap:10px;flex-wrap:wrap;margin-top:5px;padding-top:4px;border-top:1px solid #3a3e49}
+#eq .equipment-location-block .elc-detail{min-width:0}
+#eq .equipment-location-block .elc-detail>summary{cursor:pointer;list-style:none;font-size:9px;line-height:1.3;color:#b8c1ce;white-space:nowrap}
+#eq .equipment-location-block .elc-detail>summary::-webkit-details-marker{display:none}
+#eq .equipment-location-block .elc-detail[open]>summary{color:#f0c78c}
+#eq .equipment-location-block .elc-control{display:flex;align-items:center;gap:4px;margin-top:5px}
+#eq .equipment-location-block select,#eq .equipment-location-block input{min-width:0;max-width:100%;box-sizing:border-box;min-height:27px;padding:4px 6px;font-size:10px}
+#eq .equipment-location-block .elc-control select{width:190px}
+#eq .equipment-location-block button{min-height:26px;padding:4px 7px;font-size:9px;white-space:nowrap}
+#eq .equipment-location-block .elc-block-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:5px;max-width:260px}
+#eq .equipment-location-block .elc-block-fields label{display:flex;flex-direction:column;gap:3px;font-size:9px;color:#b8c1ce;min-width:0}
+#eq .equipment-location-block .elc-block-fields .elc-time{grid-column:1/-1}
+#eq .equipment-location-block .elc-block-fields button{justify-self:start}
+#eq .equipment-location-block .elc-history-list{display:grid;gap:4px;margin-top:5px}
+#eq .equipment-location-block .elc-history-list>div{display:flex;flex-direction:column;gap:2px}
+#eq .equipment-location-block .elc-history-list strong{font-size:10px;color:#e9e2d4}
+#eq .equipment-location-block .elc-history-list small{font-size:9px;color:#aeb8c6}
+#eq .equipment-location{margin-top:6px!important;padding:6px 7px!important;background:#1e232a;border-color:var(--ui-line)!important;border-radius:6px!important}#eq .equipment-location p{font-size:11px;margin:3px 0!important}#eq .equipment-location details>summary{list-style:none}#eq .equipment-location details>summary::-webkit-details-marker{display:none}#eq .equipment-block-assignment{margin-top:6px!important;padding:6px 7px!important}#eq .equipment-block-assignment details>summary{list-style:none}#eq .equipment-block-assignment details>summary::-webkit-details-marker{display:none}#eq .equipment-block-assignment button{padding:5px 8px;min-height:27px;font-size:10px}#eq .equipment-working-loader{margin-top:6px!important;padding:6px 7px!important}#eq .equipment-material-details>summary strong{font-weight:700}#eq .equipment-location select,#eq .equipment-working-loader select{font-size:10px}#eq .equipment-block-assignment input{font-size:10px}
 @media(min-width:1100px){#eq .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:1600px){#eq .grid{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(min-width:2100px){#eq .grid{grid-template-columns:repeat(5,minmax(0,1fr))}}@media(max-width:700px){#eq .grid{grid-template-columns:1fr}}
 
 #eq .current:has(.status-cat0){border-left-color:#2DAA70;background:color-mix(in srgb,#2DAA70 12%,#252a32)}
@@ -1282,8 +1306,7 @@ function renderEquipment(){
         '<div class="current" data-offline-status-for="' + esc(x.id) + '">' + (window.DataEventOfflineBridge?.visualStatusHtml?.(x) || '<span class="status-chip ' + statusClass(x.current_status || "Бэлэн нөөцөнд зогсож байна | ЭЦС") + '">' + esc(x.current_status || "Бэлэн нөөцөнд зогсож байна | ЭЦС") + '</span>') + '</div>' +
         '<button class="status-trigger" data-open-status="' + esc(x.id) + '">Төлөв сонгох ▾</button>' +
         meterCardQ6(x) +
-        equipmentLocationCard(x) +
-        equipmentBlockAssignmentCard(x) +
+        equipmentLocationBlockCard(x) +
       '</div>';
     }).join("") +
     '</div>';
@@ -1641,6 +1664,32 @@ async function saveEquipmentBlockAssignment(equipmentId,button){
  }
 }
 
+function equipmentLocationBlockCard(item){
+ const loc=locationFor(item.id),id=esc(item.id);
+ const selectedId=loc?.location_id||'',selectedLocation=workLocationFor(selectedId);
+ const locationName=selectedLocation?workLocationDisplay(selectedLocation):'Сонгоогүй';
+ const materialValue=loc?.material_type||'';
+ const hasBlock=isBlockAssignmentEquipment(item);
+ const current=hasBlock?currentBlockAssignment(item.id):null;
+ const legacy=hasBlock?loc:null;
+ const block=current?.block_code||legacy?.block_code||'Бүртгэлгүй',level=current?.level_name||legacy?.level_name||'';
+ const since=current?.started_at?formatUlaanbaatarDateTime(current.started_at):'Эхлэх цаг бүртгэгдээгүй';
+ const history=hasBlock?blockAssignmentListFor(item.id).filter(x=>String(x.id)!==String(current?.id)):[];
+ const materialDetails=isLoadingEquipment(item)
+  ?'<details class="elc-detail"><summary>Материал · <strong>'+esc(materialValue||'Сонгоогүй')+'</strong></summary><div class="elc-control"><select data-equipment-material="'+id+'"><option value="">Материал сонгох</option>'+MATERIAL_TYPES.map(x=>'<option value="'+esc(x)+'"'+(materialValue===x?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select><button type="button" data-save-equipment-material="'+id+'">Хадгалах</button></div></details>'
+  :'';
+ const locationDetails='<details class="elc-detail"><summary>Байршил өөрчлөх</summary><div class="elc-control"><select data-equipment-location="'+id+'">'+workLocationOptions(selectedId)+'</select></div></details>';
+ const blockDetails=hasBlock
+  ?'<details class="elc-detail"><summary>Блок солих</summary><div class="elc-block-fields"><label>Шинэ блок<input data-block-switch-code="'+id+'" maxlength="40" placeholder="BL64"></label><label>Түвшин<input data-block-switch-level="'+id+'" maxlength="80" placeholder="980"></label><label class="elc-time">Блокт орсон цаг · UTC+8<input data-block-switch-start="'+id+'" type="datetime-local" value="'+esc(ulaanbaatarDateTimeInput())+'"></label><button type="button" data-save-equipment-block="'+id+'">Блок шилжүүлэх</button></div></details>'
+  :'';
+ const historyDetails=history.length
+  ?'<details class="elc-detail elc-history"><summary>Блокийн түүх · '+history.length+'</summary><div class="elc-history-list">'+history.map(x=>'<div><strong>'+esc(x.block_code+' / '+x.level_name)+'</strong><small>'+esc(formatUlaanbaatarDateTime(x.started_at))+' – '+esc(formatUlaanbaatarDateTime(x.ended_at))+'</small></div>').join('')+'</div></details>'
+  :'';
+ const blockSummary=hasBlock
+  ?'<div class="elc-value"><small>⛏ Олборлолтын блок</small><strong>'+esc(block+(level?' / '+level:''))+'</strong><span>'+(current?'Эхэлсэн · '+esc(since):esc(since))+'</span></div>'
+  :'';
+ return '<div class="equipment-location-block" data-block-assignment-card="'+id+'"><div class="elc-summary"><div class="elc-value"><small>📍 Байршил</small><strong>'+esc(locationName)+'</strong></div>'+blockSummary+'</div><div class="elc-details">'+locationDetails+materialDetails+blockDetails+historyDetails+'</div></div>';
+}
 function equipmentLocationCard(item){
  const loc=locationFor(item.id),id=esc(item.id),selectedId=loc?.location_id||'';
  const selectedLocation=workLocationFor(selectedId);
