@@ -599,11 +599,6 @@ nav{top:100px!important}
     </div>
     <div id="eventDetailStep" style="display:none">
       <div class="current"><b>Сонгосон төлөв:</b><br><span id="selectedStatusLabel"></span></div>
-      <div id="commentField" style="display:none">
-        <label>Тайлбар / Comment
-          <textarea id="eventComment" rows="3" placeholder="Шалтгаан, хийсэн ажил, нэмэлт тайлбар..." style="margin-top:6px"></textarea>
-        </label>
-      </div>
       <div id="smuFields" style="display:block;margin-top:10px">
         <div class="smu-note">SMU/KM оруулах боломжтой (заавал биш).</div>
         <div class="form-grid">
@@ -624,7 +619,7 @@ nav{top:100px!important}
 const norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/рс/g,'pc').replace(/[\s/_-]/g,'');
 function family(text){
  const s=norm(text);
- for(const [key,re] of [['water',/усны|усалга|water|sprinkl/],['drill',/өрм|өрөм|drill|di650|sandvik|410/],['pc3000',/pc3000/],['pc4000',/pc4000/],['830',/830/],['wa900',/wa900/],['cat16m',/(?:сат|cat)(?:grader|автогрейдер)?16[мm]|автогрейдер|grader/],['dozer',/бульдозер|bulldozer|dozer/]])if(re.test(s))return key;
+ for(const [key,re] of [['water',/усны|усалга|water|sprinkl/],['drill',/өрм|өрөм|drill|di650|sandvik|410/],['pc3000',/pc\s*-?3000|рс\s*-?3000/],['pc4000',/pc\s*-?4000|рс\s*-?4000/],['830',/830/],['wa900',/wa\s*-?900/],['wa470',/wa\s*-?470/],['loader994',/994h|994\s*h|wheelloader/],['cat16m',/(?:сат|cat)(?:grader|автогрейдер)?16[мm]|автогрейдер|grader/],['dozer',/бульдозер|bulldozer|dozer|d10|k375/]])if(re.test(s))return key;
  return null;
 }
 function candidates(roster,equipment){const key=family((equipment.name||'')+' '+(equipment.equipment_type||''));return (roster||[]).filter(x=>x.is_active!==false&&(x.all_equipment===true||(!!key&&Array.isArray(x.equipment_families)&&x.equipment_families.includes(key))));}
@@ -930,7 +925,7 @@ function needsSmu(status) {
   return true;
 }
 
-function needsComment(status) {
+function needsStatusDetails(status) {
   const s = String(status || "").toLowerCase();
   return s.includes("засвар") || s.includes("эвдрэл") ||
          s.includes("оношилгоо механик") || s.includes("idle") || s.includes("down");
@@ -993,16 +988,14 @@ function openStatusModal(equipmentId) {
 function chooseStatus(status) {
   if(statusActionBusyU5 || !statusEditorU5())return;
   selectedStatus = status;
-  if(!needsComment(status)){setStatus(selectedEquipmentId,status,{});return;}
+  if(!needsStatusDetails(status)){setStatus(selectedEquipmentId,status,{});return;}
   document.getElementById("selectedStatusLabel").textContent = status;
-  document.getElementById("eventComment").value = "";
   document.getElementById("eventSmu").value = "";
   document.getElementById("eventKm").value = "";
-  document.getElementById("commentField").style.display = needsComment(status) ? "block" : "none";
   document.getElementById("smuFields").style.display = "block";
   document.getElementById("statusStep").style.display = "none";
   document.getElementById("eventDetailStep").style.display = "block";
-  queueMicrotask(()=>document.getElementById("eventComment").focus());
+  queueMicrotask(()=>document.getElementById("eventSmu").focus());
 }
 
 function closeStatusModal() {
@@ -1901,7 +1894,6 @@ document.addEventListener("click", async function(event) {
 
   if (event.target.id === "saveEvent" && selectedEquipmentId !== null && selectedStatus) {
     setStatus(selectedEquipmentId, selectedStatus, {
-      comment: document.getElementById("eventComment").value,
       smu: document.getElementById("eventSmu").value,
       km: document.getElementById("eventKm").value
     });
@@ -4019,9 +4011,11 @@ const FAMILIES=[
  {key:'pc3000',label:'PC3000',aliases:['pc3000','рс3000','pc 3000']},
  {key:'pc4000',label:'PC4000',aliases:['pc4000','рс4000','pc 4000']},
  {key:'wa900',label:'WA900',aliases:['wa900','wa 900']},
+ {key:'wa470',label:'WA470',aliases:['wa470','wa 470']},
+ {key:'loader994',label:'CAT 994H',aliases:['994h','cat 994h','wheel loader 994h']},
  {key:'drill',label:'Өрөм',aliases:['өрөм','drill','sandvik','di650','410']},
  {key:'cat16m',label:'CAT 16M',aliases:['cat16m','cat 16m','сат16м','16m','автогрейдер','grader']},
- {key:'dozer',label:'Бульдозер',aliases:['бульдозер','dozer','bulldozer','k375']},
+ {key:'dozer',label:'Бульдозер',aliases:['бульдозер','dozer','bulldozer','k375','d10']},
  {key:'water',label:'Усны машин',aliases:['усны машин','усалга','water truck','water']}
 ];
 let editingId=null,busy=false,searchTerm='',showInactive=false;
