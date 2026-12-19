@@ -248,6 +248,9 @@ select option{background:#101010;color:var(--mak-orange)}
 
 
 /* Multi-material loading groups: one compact heading per loader/material, then its dump rows */
+.production-material-group{display:block;width:100%;min-width:1600px}
+.production-material-group>summary{list-style:none;cursor:pointer}
+.production-material-group>summary::-webkit-details-marker{display:none}
 .production-material-group-heading{
  display:flex;align-items:center;justify-content:space-between;gap:10px;
  width:100%;min-width:1600px;box-sizing:border-box;
@@ -257,6 +260,7 @@ select option{background:#101010;color:var(--mak-orange)}
 }
 .production-material-group-heading strong{font-size:10px;font-weight:800}
 .production-material-group-heading span{font-size:9px;color:#b7adc9;white-space:nowrap}
+.production-material-group-rows{display:block}
 .production-entry-row .production-fixed-cell select:disabled{opacity:1;color:#eee8f8;cursor:not-allowed}
 #eq .equipment-location-block .elc-material-list{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
 #eq .equipment-location-block .elc-material-list>small{font-size:9px;color:#9da8b7}
@@ -1801,28 +1805,38 @@ async function saveDumpLoadingAssignment(dumpId,loadingId,input){
   const isProductionVisible=document.getElementById('production')?.style.display!=='none';
   if(isProductionVisible)captureProductionRows();
   const truckDrafts=productionDraftRowsByGroup.truck||(productionDraftRowsByGroup.truck=[]);
+  const transferableMaterials=new Set();
   truckDrafts.forEach(row=>{
    if(String(row.equipmentId)!==String(dumpId))return;
    const hasSaved=Object.keys(row._savedByHour||{}).length>0;
-   if(hasSaved)return;
+   if(hasSaved)return; // Saved hours keep their historical loader/material.
+   if(next&&MATERIAL_TYPES.includes(String(row.material||'')))transferableMaterials.add(String(row.material));
    row.dumpId=next;
    row.dump_operator_name=next?getOperator(next):'';
-   row.material=next?materialForLoadingEquipment(next):'';
+   if(next&&!row.material)row.material=materialForLoadingEquipment(next);
    row._autoMaterialFromLoaderId=next;
-   row._autoAssignedDumpRow=true;
+   row._autoAssignedDumpRow=!!next;
    row.locationId=locationFor(dumpId)?.location_id||locationFor(next)?.location_id||row.locationId||'';
   });
-  if(next)syncAssignedDumpProductionRows(truckDrafts);
+  if(next){
+   const configured=new Set(materialTypesForLoadingEquipment(next));
+   for(const material of transferableMaterials){
+    if(!configured.has(material)){
+     await apiRpc('add_equipment_loading_material',{p_equipment_id:Number(next),p_material_type:material});
+    }
+   }
+   loadingEquipmentMaterials=await apiAll('equipment_loading_materials?select=*&order=loading_equipment_id,material_type');
+   syncAssignedDumpProductionRows(truckDrafts);
+  }
   await saveOfflineSnapshot();
   renderEquipment();
   if(isProductionVisible&&activeProductionGroup==='truck')renderProductionRows();
-  toast(next?'Ачих техник, материалын анхны сонголт автоматаар холбогдлоо.':'Ачих техникийн холбоос салгагдлаа.');
+  toast(next?'Ачих техник холбогдлоо. Материалын бүлгүүд тус тусдаа хадгалагдлаа.':'Ачих техникийн холбоос салгагдлаа.');
  }catch(error){
   if(input)input.value=previous;
-  toast('Ачих техник хадгалах алдаа: '+String(error?.message||error));
+  toast('Ачих техникийн холбоос хадгалах алдаа: '+String(error?.message||error));
  }finally{if(input)input.disabled=false;}
 }
-
 let activeProductionGroup = "truck";
 function productionGroup(item){return is830(item)?"truck":isDrill(item)?"drill":null;}
 function productionSlotMode(day,hour,now=new Date()){
@@ -2086,9 +2100,7 @@ function renderProductionRows(){
  const rows=productionDraftRowsByGroup[activeProductionGroup]||(productionDraftRowsByGroup[activeProductionGroup]=[{}]);
  const allowed=equipment.filter(x=>productionGroup(x)===activeProductionGroup);
  const hasLinkedDump=activeProductionGroup==='truck'&&(workingAssignments||[]).some(x=>x.dump_equipment_id&&x.loading_equipment_id);
- if(hasLinkedDump&&rows.length===1&&!rows[0]?.equipmentId&&!rows[0]?._manualNewRow){
-  rows.splice(0,1);
- }
+ if(hasLinkedDump&&rows.length===1&&!rows[0]?.equipmentId&&!rows[0]._manualNewRow)rows.splice(0,1);
  rows.forEach(row=>{
   if(!row.equipmentId&&allowed.length){
    if(activeProductionGroup==='truck'&&hasLinkedDump&&!row._manualNewRow)return;
@@ -2104,29 +2116,31 @@ function renderProductionRows(){
    if(!row.material||(!Object.keys(row._savedByHour||{}).length&&row._autoMaterialFromLoaderId===String(row.dumpId)&&!loaderMaterials.includes(row.material))){
     row.material=loaderMaterials[0]||'';
    }
-   if(row._autoAssignedDumpRow&&row.material&&!loaderMaterials.includes(row.material)){
-    // Keep rows already recorded in this shift visible even if their material was later deactivated.
-   }
   }
   if(!row.locationId)row.locationId=locationFor(row.equipmentId)?.location_id||locationFor(row.dumpId)?.location_id||'';
  });
  if(activeProductionGroup==='truck')syncAssignedDumpProductionRows(rows);
  const rowMarkup=rows.map((state,index)=>({state,index,html:productionRowHtml(state,index)}));
  if(activeProductionGroup==='truck'){
+  const wasOpen=new Set([...host.querySelectorAll('details.production-material-group[open]')].map(x=>x.dataset.materialGroup));
   const grouped=new Map();
   rowMarkup.forEach(entry=>{
-   const loaderId=String(entry.state.dumpId||'');
-   const material=String(entry.state.material||'');
+   const loaderId=String(entry.state.dumpId||''),material=String(entry.state.material||'');
    const key=loaderId&&material?JSON.stringify([loaderId,material]):'manual:'+entry.index;
-   if(!grouped.has(key))grouped.set(key,{loaderId,material,entries:[],manual:!(loaderId&&material)});
+   if(!grouped.has(key))grouped.set(key,{key,loaderId,material,entries:[],manual:!(loaderId&&material)});
    grouped.get(key).entries.push(entry);
   });
+  let groupIndex=0;
   host.innerHTML=[...grouped.values()].map(group=>{
    const body=group.entries.map(entry=>entry.html).join('');
    if(group.manual)return body;
    const loader=equipment.find(x=>String(x.id)===group.loaderId);
    const dumpCount=new Set(group.entries.map(x=>String(x.state.equipmentId))).size;
-   return '<div class="production-material-group-heading"><strong>🚜 '+esc(loader?.name||'Ачих техник')+' · '+esc(group.material)+'</strong><span>'+dumpCount+' дамп</span></div>'+body;
+   const open=wasOpen.size?wasOpen.has(group.key):groupIndex===0;
+   groupIndex++;
+   return '<details class="production-material-group" data-material-group="'+esc(group.key)+'"'+(open?' open':'')+'>'+
+    '<summary class="production-material-group-heading"><strong>🚜 '+esc(loader?.name||'Ачих техник')+' · '+esc(group.material)+'</strong><span>'+dumpCount+' дамп · '+(open?'Хураах':'Дэлгэх')+'</span></summary>'+
+    '<div class="production-material-group-rows">'+body+'</div></details>';
   }).join('');
  }else{
   host.innerHTML=rowMarkup.map(x=>x.html).join('');
@@ -2138,7 +2152,7 @@ function renderProduction(){
  captureProductionRows();
  const day=document.getElementById('productionDate')?.value||localDateValue();
  document.getElementById('production').innerHTML=
- '<div class="card production-entry-card"><b>Ээлжийн бүтээлийн бүртгэл</b><p><small>Нэг мөрөнд нэг техник, оператор, материал. Хадгалсан бүтээл цагийн нүдэндээ харагдана. Хоосон нүд өмнөх утгаа хэвээр хадгална; 0 гэж оруулбал тэгээр шинэчилнэ. ' + (activeProductionGroup==='truck'?'Дампны рейс тухайн цагийн эхлэлд сонгосон ачих техникийн идэвхтэй блокт холбогдоно.':'Өрмийн бүтээл тухайн цагийн эхлэлд өрмийн техникийн идэвхтэй блокт холбогдоно.') + '</small></p>'+
+ '<div class="card production-entry-card"><b>Ээлжийн бүтээлийн бүртгэл</b><p><small>Нэг мөрөнд нэг техник, оператор, материал. Хадгалсан бүтээл цагийн нүдэндээ харагдана. Хоосон нүд өмнөх утгаа хэвээр хадгална; 0 гэж оруулбал тэгээр шинэчилнэ. ' + (activeProductionGroup==='truck'?'Экскаватор дээр бүртгэсэн материал бүрээр бүлэг үүсэж, тухайн экскаваторт холбогдсон дампууд автоматаар мөр болно.':'Өрмийн бүтээл тухайн цагийн эхлэлд өрмийн техникийн идэвхтэй блокт холбогдоно.') + '</small></p>'+
  '<div class="production-tabs"><button type="button" data-production-group="truck" class="'+(activeProductionGroup==='truck'?'primary':'')+'">Дамп</button><button type="button" data-production-group="drill" class="'+(activeProductionGroup==='drill'?'primary':'')+'">Өрөм</button></div>'+
  '<div class="form-grid"><label>Ээлжийн огноо<input id="productionDate" type="date" value="'+esc(day)+'"></label><label>Ээлж<select id="productionShift"><option value="day"'+(activeProductionShift==='day'?' selected':'')+'>Өдрийн ээлж · 07:00–19:00</option><option value="night"'+(activeProductionShift==='night'?' selected':'')+'>Шөнийн ээлж · 19:00–07:00</option></select></label></div>'+
  '<div class="production-grid-scroll"><div class="production-excel-grid '+(activeProductionGroup==='drill'?'drill-grid':'truck-grid')+'">'+
