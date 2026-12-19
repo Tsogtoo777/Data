@@ -4130,7 +4130,6 @@ function render(){
  const canEdit=roleCanManage();
  host.innerHTML='<div class="or-head"><div><div class="or-eyebrow">CENTRAL OPERATOR DIRECTORY</div><h2>Операторын нэгдсэн бүртгэл</h2><p>Албан тушаал нь үндсэн ажлын байр; ажиллах техникүүд нь олон сонголттой тусдаа эрх байна.</p></div><div class="or-head-actions">'+
  '<button type="button" id="orTemplate">Excel загвар</button><button type="button" id="orImport">Excel импортлох</button><button type="button" id="orExport">Excel татах</button><input id="orFile" type="file" accept=".xlsx,.xls,.csv,.json" hidden></div></div>'+
- '<div class="or-local-note"><b>Төвлөрсөн бүртгэл</b><span>Supabase-д хадгалагдана. Нэвтрэх эрхтэй компьютер бүрт ижил жагсаалт харагдана. Оператор олон төрлийн техник дээр ажилладаг бол “Ажиллах техникүүд” хэсгээс хэд хэдэн ангиллыг зэрэг сонгоно. Албан тушаалд өөрчлөлт орохгүй.</span></div>'+
  (operatorRegistryLoadError?'<div class="or-error">Операторын сан уншигдсангүй: '+esc(operatorRegistryLoadError)+'</div>':'')+
  '<div class="or-layout">'+
  '<form id="centralOperatorForm" class="or-card" '+(canEdit?'':'hidden')+'><div class="or-eyebrow">OPERATOR DETAILS</div><h3 id="centralOperatorFormTitle">Шинэ оператор бүртгэх</h3>'+
@@ -4153,8 +4152,6 @@ function render(){
  #operators .or-eyebrow{font-size:10px;letter-spacing:1.25px;font-weight:850;color:#ffad70}
  #operators .or-head-actions,#operators .or-form-actions,#operators .or-row-actions{display:flex;gap:7px;flex-wrap:wrap}
  #operators .or-head-actions button{font-size:12px}
- #operators .or-local-note{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;margin:10px 0 14px;border:1px solid #566b54;border-radius:10px;background:#202b27;color:#d5e9da;font-size:12px}
- #operators .or-local-note b{white-space:nowrap;color:#9de0b0}
  #operators .or-card{background:var(--ui-panel,#22262d);border:1px solid var(--ui-line,#414751);border-radius:12px;padding:16px;min-width:0}
  #operators .or-layout{display:grid;grid-template-columns:minmax(270px,.7fr) minmax(0,1.6fr);gap:12px}
  #operators label{display:block;margin:11px 0;color:var(--ui-muted,#b1bac6);font-size:12px}
@@ -4182,7 +4179,7 @@ function render(){
  #operators .or-form-actions{justify-content:flex-end;margin-top:14px}
  #operators .or-error{padding:10px 12px;margin:8px 0;background:#3c2525;border:1px solid #754444;border-radius:8px;color:#ffb5b5;font-size:12px}
  @media(max-width:1000px){#operators .or-layout{grid-template-columns:1fr}}
- @media(max-width:650px){#operators .or-head-actions{width:100%}#operators .or-head-actions button{flex:1 1 44%}#operators .or-local-note{display:block}#operators .or-local-note span{display:block;margin-top:4px}#operators .or-card{padding:12px}}
+ @media(max-width:650px){#operators .or-head-actions{width:100%}#operators .or-head-actions button{flex:1 1 44%}#operators .or-card{padding:12px}}
  `;
  document.head.append(style);
  const form=$('centralOperatorForm');
