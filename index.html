@@ -1315,7 +1315,8 @@ function renderEquipment(){
 function renderWorkLocationRegistry(){
  const host=document.getElementById('workLocationRegistry');if(!host)return;
  const canManage=statusEditorU5();
- const rows=[...workLocations].sort((a,b)=>a.is_active===b.is_active?String(a.location_name||'').localeCompare(String(b.location_name||''),'mn'):(a.is_active===false?1:-1));
+ let rows=[...workLocations].sort((a,b)=>a.is_active===b.is_active?String(a.location_name||'').localeCompare(String(b.location_name||''),'mn'):(a.is_active===false?1:-1));
+ const sortWorkLocations=()=>[...workLocations].sort((a,b)=>a.is_active===b.is_active?String(a.location_name||'').localeCompare(String(b.location_name||''),'mn'):(a.is_active===false?1:-1));
  host.innerHTML=
   '<div class="wl-head"><div><div class="wl-eyebrow">WORK LOCATION MASTER</div><h2>Байршлын бүртгэл</h2><p>Байршлыг нэг удаа бүртгээд бүх техникээс сонгоно.</p></div><div class="wl-count">'+rows.filter(x=>x.is_active!==false).length+' идэвхтэй · '+rows.length+' нийт</div></div>' +
   (canManage?'<form id="workLocationForm" class="wl-form"><input id="workLocationId" type="hidden"><div class="wl-form-title"><h3 id="workLocationFormTitle">Шинэ байршил нэмэх</h3></div><div class="wl-fields"><label>Байршлын нэр<input id="workLocationName" maxlength="100" placeholder="Жишээ: Засварын талбай, ЗҮТ, Агуулах, ШТС" required></label></div><div class="wl-actions"><button type="button" id="workLocationReset">Цэвэрлэх</button><button type="submit" class="wl-primary" id="workLocationSave">Байршил хадгалах</button></div><p id="workLocationMessage" role="status"></p></form>':'')+
@@ -1357,7 +1358,7 @@ function renderWorkLocationRegistry(){
    event.preventDefault();if(!statusEditorU5())return;
    const id=document.getElementById('workLocationId').value||null,name=document.getElementById('workLocationName').value.trim();
    const message=document.getElementById('workLocationMessage'),button=document.getElementById('workLocationSave');message.textContent='';message.classList.remove('is-error');button.disabled=true;button.textContent='Хадгалж байна…';
-   try{await apiRpc('save_work_location',{p_location_id:id?Number(id):null,p_location_name:name,p_block_code:null,p_level_name:null,p_effective_date:null});workLocations=await apiAll('work_locations?select=*&order=is_active.desc,location_name.asc');blockLocations=await api('equipment_block_locations?select=*');await saveOfflineSnapshot();resetForm();drawTable();renderEquipment();renderProduction();toast(id?'Байршлын нэр шинэчлэгдлээ.':'Байршил бүртгэгдлээ.');}
+   try{await apiRpc('save_work_location',{p_location_id:id?Number(id):null,p_location_name:name,p_block_code:null,p_level_name:null,p_effective_date:null});workLocations=await apiAll('work_locations?select=*&order=is_active.desc,location_name.asc');rows=sortWorkLocations();blockLocations=await api('equipment_block_locations?select=*');await saveOfflineSnapshot();resetForm();drawTable();renderEquipment();renderProduction();toast(id?'Байршлын нэр шинэчлэгдлээ.':'Байршил бүртгэгдлээ.');}
    catch(error){message.textContent='Хадгалах алдаа: '+String(error?.message||error);message.classList.add('is-error');}
    finally{button.disabled=false;button.textContent=document.getElementById('workLocationId').value?'Өөрчлөлт хадгалах':'Байршил хадгалах';}
   });
@@ -1367,7 +1368,7 @@ function renderWorkLocationRegistry(){
    if(toggle){
     const row=rows.find(x=>String(x.id)===String(toggle.dataset.wlToggle));if(!row)return;const next=row.is_active===false;
     if(!await AppDialog.confirm(workLocationDisplay(row)+(next?' байршлыг дахин идэвхжүүлэх үү?':' байршлыг идэвхгүй болгох уу?'),{title:'Байршлын төлөв',confirmText:next?'Идэвхжүүлэх':'Идэвхгүй болгох',danger:!next}))return;
-    try{await apiRpc('set_work_location_active',{p_location_id:Number(row.id),p_is_active:next});workLocations=await apiAll('work_locations?select=*&order=is_active.desc,location_name.asc');await saveOfflineSnapshot();drawTable();renderEquipment();renderProduction();}
+    try{await apiRpc('set_work_location_active',{p_location_id:Number(row.id),p_is_active:next});workLocations=await apiAll('work_locations?select=*&order=is_active.desc,location_name.asc');rows=sortWorkLocations();await saveOfflineSnapshot();drawTable();renderEquipment();renderProduction();}
     catch(error){await AppDialog.alert('Байршлын төлөв өөрчилж чадсангүй: '+error.message,{title:'Алдаа'});}
    }
   };
