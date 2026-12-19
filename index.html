@@ -627,7 +627,7 @@ function family(text){
  for(const [key,re] of [['water',/усны|усалга|water|sprinkl/],['drill',/өрм|өрөм|drill|di650|sandvik|410/],['pc3000',/pc3000/],['pc4000',/pc4000/],['830',/830/],['wa900',/wa900/],['cat16m',/(?:сат|cat)(?:grader|автогрейдер)?16[мm]|автогрейдер|grader/],['dozer',/бульдозер|bulldozer|dozer/]])if(re.test(s))return key;
  return null;
 }
-function candidates(roster,equipment){const key=family((equipment.name||'')+' '+(equipment.equipment_type||''));return key?roster.filter(x=>Array.isArray(x.equipment_families)?x.equipment_families.includes(key):family(x.position)===key):[];}
+function candidates(roster,equipment){const key=family((equipment.name||'')+' '+(equipment.equipment_type||''));return (roster||[]).filter(x=>x.is_active!==false&&(x.all_equipment===true||(!!key&&Array.isArray(x.equipment_families)&&x.equipment_families.includes(key))));}
 const api={family,candidates};if(typeof module!=='undefined')module.exports=api;else root.DataEventOperators=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
 </script>
@@ -663,6 +663,8 @@ let events = [];
 let productionLogs = [];
 let drillPlanRows = [];
 let sharedOperators = {};
+let operatorRoster = [];
+let operatorRegistryLoadError = null;
 let operatorSyncReady = false;
 
 function esc(value) {
@@ -788,7 +790,7 @@ async function restoreOfflineSnapshot() {
     const saved=await DataOffline.getSnapshot(uid);
     if(!saved?.data?.equipment?.length||!saved?.data?.statuses?.length)return false;
     const s=saved.data;
-    equipment=s.equipment;statuses=s.statuses;events=s.events||[];
+    equipment=s.equipment;statuses=s.statuses;events=s.events||[];operatorRoster=s.operatorRoster||[];
     window.dataEventEventsLoadError = null;
     productionLogs=s.productionLogs||[];drillPlanRows=s.drillPlanRows||[];sharedOperators=s.sharedOperators||{};
     blockLocations=s.blockLocations||[];operatorSyncReady=true;
@@ -800,7 +802,7 @@ async function restoreOfflineSnapshot() {
 async function saveOfflineSnapshot(){
   const uid=activeSession?.user?.id;
   if(!window.DataOffline||!uid||!equipment.length||!statuses.length)return false;
-  const snapshot={equipment,statuses,events,productionLogs,drillPlanRows,sharedOperators,blockLocations};
+  const snapshot={equipment,statuses,events,productionLogs,drillPlanRows,sharedOperators,blockLocations,operatorRoster};
   try{
     await DataOffline.saveSnapshot(uid,snapshot);
     document.dispatchEvent(new CustomEvent('data-offline-snapshot-saved'));
@@ -842,6 +844,14 @@ async function loadData() {
     // Operator names are shared in Supabase, not browser storage.
     const operatorRows = await api("equipment_operator_names?select=equipment_id,operator_name");
     sharedOperators = Object.fromEntries(operatorRows.map(row => [String(row.equipment_id), String(row.operator_name || "")]));
+    try {
+      operatorRoster = await apiAll("ets_operator_registry_v1?select=id,employee_code,full_name,position_title,equipment_families,all_equipment,is_active,notes,created_at,updated_at&order=full_name.asc");
+      operatorRegistryLoadError = null;
+    } catch (operatorError) {
+      operatorRoster = [];
+      operatorRegistryLoadError = String(operatorError?.message || operatorError);
+      console.error("Операторын нэгдсэн бүртгэл уншиж чадсангүй:", operatorError);
+    }
     operatorSyncReady = true;
     // Persist the usable reference data BEFORE rendering any secondary views.
     // Rendering can throw on a browser feature without losing offline readiness.
@@ -3998,51 +4008,321 @@ document.head.append(css);
 })();
 </script>
 
-<script id="local-operator-registry-v1">
-function readLocalOperatorRoster(){try{const x=JSON.parse(localStorage.getItem('data_event_operator_roster_v1')||'[]');return Array.isArray(x)?x.filter(v=>v&&typeof v==='object'):[];}catch(_){return [];}}
-function getOperatorRoster(){return DATA_OPERATOR_ROSTER.concat(readLocalOperatorRoster());}
+
+<script id="central-operator-registry-v2">
+function getOperatorRoster(){return Array.isArray(operatorRoster)?operatorRoster:[];}
 (function(){
-'use strict';const KEY='data_event_operator_roster_v1';
-const FAMILIES=[{key:'830',label:'Komatsu 830'},{key:'pc3000',label:'PC3000'},{key:'pc4000',label:'PC4000'},{key:'wa900',label:'WA900'},{key:'drill',label:'Өрөм'},{key:'cat16m',label:'CAT 16M'},{key:'dozer',label:'Бульдозер'},{key:'water',label:'Усны машин'}];
-let editingId=null;const read=readLocalOperatorRoster;
-function write(rows){localStorage.setItem(KEY,JSON.stringify(rows));}
-function familyOptions(selected){const set=new Set(selected||[]);return FAMILIES.map(f=>'<option value="'+esc(f.key)+'"'+(set.has(f.key)?' selected':'')+'>'+esc(f.label)+'</option>').join('');}
-function renderTable(){
- const host=document.getElementById('operatorRegistryList');if(!host)return;
- const q=String(document.getElementById('operatorRegistrySearch')?.value||'').trim().toLocaleLowerCase(),rows=read().filter(x=>([x.code,x.name,x.position].join(' ')).toLocaleLowerCase().includes(q));
- host.innerHTML=rows.length?'<div class="or-table-wrap"><table class="or-table"><thead><tr><th>Ажилтны код</th><th>Овог нэр</th><th>Албан тушаал</th><th>Техникийн ангилал</th><th>Үйлдэл</th></tr></thead><tbody>'+rows.map(x=>'<tr><td><b>'+esc(x.code)+'</b></td><td>'+esc(x.name)+'</td><td>'+esc(x.position)+'</td><td>'+esc((x.equipment_families||[]).map(k=>FAMILIES.find(f=>f.key===k)?.label||k).join(', ')||'Албан тушаалаар автоматаар')+'</td><td><div class="or-row-actions"><button type="button" data-local-operator-edit="'+esc(x.id)+'">Засах</button><button type="button" class="or-danger" data-local-operator-delete="'+esc(x.id)+'">Устгах</button></div></td></tr>').join('')+'</tbody></table></div>':'<div class="or-empty">Одоогоор нэмсэн оператор алга. Эхний оператороо бүртгээрэй.</div>';
- const count=document.getElementById('operatorRegistryCount');if(count)count.textContent=read().length+' нэмэлт оператор · '+DATA_OPERATOR_ROSTER.length+' суурь оператор';
+'use strict';
+const TABLE='ets_operator_registry_v1';
+const FAMILIES=[
+ {key:'830',label:'Komatsu 830E',aliases:['830','830e','komatsu 830','komatsu-830e']},
+ {key:'pc3000',label:'PC3000',aliases:['pc3000','рс3000','pc 3000']},
+ {key:'pc4000',label:'PC4000',aliases:['pc4000','рс4000','pc 4000']},
+ {key:'wa900',label:'WA900',aliases:['wa900','wa 900']},
+ {key:'drill',label:'Өрөм',aliases:['өрөм','drill','sandvik','di650','410']},
+ {key:'cat16m',label:'CAT 16M',aliases:['cat16m','cat 16m','сат16м','16m','автогрейдер','grader']},
+ {key:'dozer',label:'Бульдозер',aliases:['бульдозер','dozer','bulldozer','k375']},
+ {key:'water',label:'Усны машин',aliases:['усны машин','усалга','water truck','water']}
+];
+let editingId=null,busy=false,searchTerm='',showInactive=false;
+const $=id=>document.getElementById(id);
+const norm=v=>String(v??'').normalize('NFKC').toLocaleLowerCase().trim();
+function roleCanManage(){return !!activeSession?.user&&['event_editor','master','dispatcher','management','admin'].includes(String(activeSession.user.app_metadata?.role||'').toLowerCase());}
+function rows(){return getOperatorRoster();}
+function familyLabels(keys){return (keys||[]).map(k=>FAMILIES.find(x=>x.key===k)?.label||k);}
+function renderFamilyOptions(selected){
+ const set=new Set(selected||[]);
+ return FAMILIES.map(f=>'<option value="'+esc(f.key)+'"'+(set.has(f.key)?' selected':'')+'>'+esc(f.label)+'</option>').join('');
 }
-function resetForm(){editingId=null;const form=document.getElementById('localOperatorForm');if(!form)return;form.reset();document.getElementById('localOperatorFormTitle').textContent='Шинэ оператор бүртгэх';document.getElementById('localOperatorSave').textContent='Оператор хадгалах';}
+function labelOf(row){return row.full_name||row.name||'';}
+function codeOf(row){return row.employee_code||row.code||'';}
+function positionOf(row){return row.position_title||row.position||'';}
+function familyList(row){return Array.isArray(row.equipment_families)?row.equipment_families:[];}
+function equipmentScope(row){
+ if(row.all_equipment)return 'Бүх техник';
+ const labels=familyLabels(familyList(row));
+ return labels.length?labels.join(', '):'Техник оноогоогүй';
+}
+function setMessage(message,isError=false){
+ const node=$('operatorRegistryMessage');if(!node)return;
+ node.textContent=message||'';node.classList.toggle('is-error',!!isError);
+}
+function resetForm(){
+ editingId=null;
+ const form=$('centralOperatorForm');if(!form)return;
+ form.reset();
+ $('centralOperatorCode').disabled=false;
+ $('centralOperatorFormTitle').textContent='Шинэ оператор бүртгэх';
+ $('centralOperatorSave').textContent='Бүртгэл хадгалах';
+ $('centralOperatorActive').checked=true;
+ $('centralOperatorAll').checked=false;
+ [...$('centralOperatorFamilies').options].forEach(o=>o.selected=false);
+ $('centralOperatorFamilies').disabled=false;
+ setMessage('');
+}
+function formData(){
+ const code=$('centralOperatorCode').value.trim().toUpperCase();
+ const name=$('centralOperatorName').value.trim();
+ const position=$('centralOperatorPosition').value.trim();
+ const all=$('centralOperatorAll').checked;
+ const families=[...$('centralOperatorFamilies').selectedOptions].map(x=>x.value);
+ if(!code||!name||!position)throw Error('Ажилтны код, овог нэр, албан тушаалыг бөглөнө үү.');
+ if(!all&&!families.length)throw Error('Ажиллах техникийн ангиллыг сонгоно уу. Нэгээс олон техник сонгож болно.');
+ return {
+  employee_code:code,
+  full_name:name,
+  position_title:position,
+  equipment_families:all?[]:families,
+  all_equipment:all,
+  is_active:$('centralOperatorActive').checked,
+  notes:$('centralOperatorNotes').value.trim()||null
+ };
+}
+async function saveCurrent(){
+ if(busy)return;
+ if(!roleCanManage())throw Error('Операторын бүртгэл засах эрх хүрэлцэхгүй.');
+ const payload=formData(),save=$('centralOperatorSave');
+ busy=true;save.disabled=true;save.textContent='Хадгалж байна…';
+ try{
+  if(editingId){
+   await api(TABLE+'?id=eq.'+encodeURIComponent(editingId),{
+    method:'PATCH',
+    headers:{Prefer:'return=minimal'},
+    body:JSON.stringify({...payload,updated_at:new Date().toISOString(),updated_by:activeSession.user.id})
+   });
+  }else{
+   await api(TABLE,{
+    method:'POST',
+    headers:{Prefer:'return=minimal'},
+    body:JSON.stringify({...payload,created_by:activeSession.user.id,updated_by:activeSession.user.id})
+   });
+  }
+  operatorRoster=await apiAll(TABLE+'?select=id,employee_code,full_name,position_title,equipment_families,all_equipment,is_active,notes,created_at,updated_at&order=full_name.asc');
+  resetForm();renderTable();renderEquipment();
+  setMessage('Supabase төвлөрсөн бүртгэлд хадгаллаа.');
+ }finally{busy=false;if(save){save.disabled=false;save.textContent=editingId?'Өөрчлөлт хадгалах':'Бүртгэл хадгалах';}}
+}
+function editRow(id){
+ const row=rows().find(x=>String(x.id)===String(id));if(!row)return;
+ editingId=row.id;
+ $('centralOperatorCode').value=codeOf(row);
+ $('centralOperatorName').value=labelOf(row);
+ $('centralOperatorPosition').value=positionOf(row);
+ $('centralOperatorAll').checked=!!row.all_equipment;
+ $('centralOperatorActive').checked=row.is_active!==false;
+ $('centralOperatorNotes').value=row.notes||'';
+ $('centralOperatorCode').disabled=true;
+ [...$('centralOperatorFamilies').options].forEach(o=>o.selected=familyList(row).includes(o.value));
+ $('centralOperatorFamilies').disabled=!!row.all_equipment;
+ $('centralOperatorFormTitle').textContent='Операторын мэдээлэл засах';
+ $('centralOperatorSave').textContent='Өөрчлөлт хадгалах';
+ setMessage('Албан тушаал болон ажиллах техникийн ангилал тусдаа хадгалагдана.');
+ $('centralOperatorName').focus();
+}
+function renderTable(){
+ const host=$('operatorRegistryList');if(!host)return;
+ const q=norm($('operatorRegistrySearch')?.value||'');
+ const filtered=rows().filter(x=>{
+  if(!showInactive&&x.is_active===false)return false;
+  return [codeOf(x),labelOf(x),positionOf(x),equipmentScope(x)].some(v=>norm(v).includes(q));
+ });
+ host.innerHTML=filtered.length?'<div class="or-table-wrap"><table class="or-table"><thead><tr><th>Код</th><th>Овог нэр</th><th>Үндсэн албан тушаал</th><th>Ажиллах техникүүд</th><th>Төлөв</th><th>Үйлдэл</th></tr></thead><tbody>'+
+ filtered.map(x=>'<tr class="'+(x.is_active===false?'is-inactive':'')+'"><td><b>'+esc(codeOf(x))+'</b></td><td>'+esc(labelOf(x))+'</td><td>'+esc(positionOf(x))+'</td><td>'+esc(equipmentScope(x))+'</td><td><span class="or-status '+(x.is_active===false?'off':'on')+'">'+(x.is_active===false?'Идэвхгүй':'Идэвхтэй')+'</span></td><td><div class="or-row-actions">'+(roleCanManage()?'<button type="button" data-op-edit="'+esc(x.id)+'">Засах</button><button type="button" class="'+(x.is_active===false?'or-primary':'or-danger')+'" data-op-toggle="'+esc(x.id)+'">'+(x.is_active===false?'Идэвхжүүлэх':'Идэвхгүй болгох')+'</button>':'Харах')+'</div></td></tr>').join('')+
+ '</tbody></table></div>':'<div class="or-empty">Оператор олдсонгүй. Excel-ээс импортлох эсвэл шинэ бүртгэл нэмнэ үү.</div>';
+ $('operatorRegistryCount').textContent=rows().length+' оператор · '+rows().filter(x=>x.is_active!==false).length+' идэвхтэй';
+}
 function render(){
- const host=document.getElementById('operators');if(!host)return;
- host.innerHTML='<div class="or-head"><div><div class="or-eyebrow">LOCAL OPERATOR DIRECTORY</div><h2>Операторын бүртгэл</h2><p>Нэр, ажилтны код, албан тушаал, ажиллах техникийн ангиллыг бүртгэнэ.</p></div><div class="or-head-actions"><button type="button" id="orExport">Нөөц файл татах</button><button type="button" id="orImport">Нөөц файл оруулах</button><input id="orImportFile" type="file" accept=".json,application/json" hidden></div></div><div class="or-local-note"><b>Төхөөрөмж дээр хадгалагдана</b><span>Энэ бүртгэл Supabase руу бичигдэхгүй. Одоогийн браузер болон төхөөрөмж дээр хадгалагдана. Өөр компьютер руу шилжүүлэхдээ нөөц файлыг ашиглана.</span></div><div class="or-layout"><form id="localOperatorForm" class="or-card"><div class="or-eyebrow">OPERATOR DETAILS</div><h3 id="localOperatorFormTitle">Шинэ оператор бүртгэх</h3><label>Ажилтны код<input id="localOperatorCode" maxlength="40" autocomplete="off" placeholder="Жишээ: ETS0788" required></label><label>Овог нэр<input id="localOperatorName" maxlength="120" autocomplete="off" placeholder="Овог нэр" required></label><label>Албан тушаал<input id="localOperatorPosition" maxlength="160" autocomplete="off" placeholder="Жишээ: Komatsu 830 оператор" required></label><label>Ажиллах техникийн ангилал <small>(олныг сонгож болно)</small><select id="localOperatorFamilies" multiple size="5">'+familyOptions([])+'</select></label><p class="or-hint">Ангилал сонгоогүй бол албан тушаалын нэрээр тохирох техникийг автоматаар шүүнэ.</p><div class="or-form-actions"><button type="button" id="localOperatorReset">Цэвэрлэх</button><button type="submit" class="or-primary" id="localOperatorSave">Оператор хадгалах</button></div><p id="localOperatorMessage" role="status"></p></form><section class="or-card"><div class="or-list-head"><div><div class="or-eyebrow">REGISTERED OPERATORS</div><h3>Нэмсэн операторууд</h3><small id="operatorRegistryCount"></small></div><input id="operatorRegistrySearch" type="search" placeholder="Код, нэр, албан тушаалаар хайх" aria-label="Оператор хайх"></div><div id="operatorRegistryList"></div></section></div>';
+ const host=$('operators');if(!host)return;
+ const canEdit=roleCanManage();
+ host.innerHTML='<div class="or-head"><div><div class="or-eyebrow">CENTRAL OPERATOR DIRECTORY</div><h2>Операторын нэгдсэн бүртгэл</h2><p>Албан тушаал нь үндсэн ажлын байр; ажиллах техникүүд нь олон сонголттой тусдаа эрх байна.</p></div><div class="or-head-actions">'+
+ '<button type="button" id="orTemplate">Excel загвар</button><button type="button" id="orImport">Excel импортлох</button><button type="button" id="orExport">Excel татах</button><button type="button" id="orLocalImport">Энэ браузерийн хуучин бүртгэлийг шилжүүлэх</button><input id="orFile" type="file" accept=".xlsx,.xls,.csv,.json" hidden></div></div>'+
+ '<div class="or-local-note"><b>Төвлөрсөн бүртгэл</b><span>Supabase-д хадгалагдана. Нэвтрэх эрхтэй компьютер бүрт ижил жагсаалт харагдана. Оператор олон төрлийн техник дээр ажилладаг бол “Ажиллах техникүүд” хэсгээс хэд хэдэн ангиллыг зэрэг сонгоно. Албан тушаалд өөрчлөлт орохгүй.</span></div>'+
+ (operatorRegistryLoadError?'<div class="or-error">Операторын сан уншигдсангүй: '+esc(operatorRegistryLoadError)+'</div>':'')+
+ '<div class="or-layout">'+
+ '<form id="centralOperatorForm" class="or-card" '+(canEdit?'':'hidden')+'><div class="or-eyebrow">OPERATOR DETAILS</div><h3 id="centralOperatorFormTitle">Шинэ оператор бүртгэх</h3>'+
+ '<label>Ажилтны код<input id="centralOperatorCode" maxlength="40" autocomplete="off" placeholder="Жишээ: ETS0788" required></label>'+
+ '<label>Овог нэр<input id="centralOperatorName" maxlength="120" autocomplete="off" placeholder="Овог нэр" required></label>'+
+ '<label>Үндсэн албан тушаал<input id="centralOperatorPosition" maxlength="160" autocomplete="off" placeholder="Хүний нөөцийн албан тушаал" required></label>'+
+ '<div class="or-field-title">Ажиллах техникийн ангилал <small>Олон сонголттой</small></div><label class="or-all"><input type="checkbox" id="centralOperatorAll"> Бүх төрлийн техник дээр ажиллах эрхтэй</label>'+
+ '<label>Сонгох техникүүд<select id="centralOperatorFamilies" multiple size="8">'+renderFamilyOptions([])+'</select></label>'+
+ '<p class="or-hint">Жишээ: PC4000 болон PC3000 хоёуланг сонгож болно. Энэ сонголт нь албан тушаалыг өөрчлөхгүй.</p>'+
+ '<label class="or-inline"><input type="checkbox" id="centralOperatorActive" checked> Идэвхтэй бүртгэл</label>'+
+ '<label>Нэмэлт тэмдэглэл<textarea id="centralOperatorNotes" rows="2" maxlength="1000" placeholder="Сургалт, түр орлон ажиллах зэрэг"></textarea></label>'+
+ '<div class="or-form-actions"><button type="button" id="orReset">Цэвэрлэх</button><button type="submit" class="or-primary" id="centralOperatorSave">Бүртгэл хадгалах</button></div><p id="operatorRegistryMessage" role="status"></p></form>'+
+ '<section class="or-card"><div class="or-list-head"><div><div class="or-eyebrow">CENTRAL RECORDS</div><h3>Бүртгэлтэй операторууд</h3><small id="operatorRegistryCount"></small></div><div class="or-filter"><input id="operatorRegistrySearch" type="search" placeholder="Код, нэр, албан тушаалаар хайх"><label><input id="orShowInactive" type="checkbox"> Идэвхгүйг харуулах</label></div></div><div id="operatorRegistryList"></div></section>'+
+ '</div>';
  const style=document.createElement('style');style.textContent=`
- #operators{max-width:1800px;margin:auto;padding:12px 0 34px;color:var(--ui-text,#edf0f4)}#operators .or-head{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin:4px 0 14px}#operators h2{font-size:24px;margin:4px 0 5px}#operators h3{font-size:16px;margin:5px 0 12px}#operators p{color:var(--ui-muted,#b1bac6);font-size:12px;margin:4px 0}#operators .or-eyebrow{font-size:10px;letter-spacing:1.25px;font-weight:850;color:#ffad70}#operators .or-head-actions,#operators .or-form-actions,#operators .or-row-actions{display:flex;gap:7px;flex-wrap:wrap}#operators .or-local-note{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;margin:10px 0 14px;border:1px solid #566b54;border-radius:10px;background:#202b27;color:#d5e9da;font-size:12px}#operators .or-local-note b{white-space:nowrap;color:#9de0b0}#operators .or-card{background:var(--ui-panel,#22262d);border:1px solid var(--ui-line,#414751);border-radius:12px;padding:16px;min-width:0}#operators .or-layout{display:grid;grid-template-columns:minmax(260px,.72fr) minmax(0,1.6fr);gap:12px}#operators label{display:block;margin:11px 0;color:var(--ui-muted,#b1bac6);font-size:12px}#operators label input,#operators label select{display:block;width:100%;box-sizing:border-box;margin-top:5px;background:#171d25;color:#edf0f4;border:1px solid #485361;border-radius:8px;padding:9px;min-height:36px}#operators label select[multiple]{height:auto;min-height:132px}#operators .or-hint,#operators #localOperatorMessage{font-size:11px;color:var(--ui-muted,#aeb9c7);line-height:1.5}#operators .or-primary{background:var(--ui-accent,#ff842e);border-color:var(--ui-accent,#ff842e);color:#171b20}#operators .or-list-head{display:flex;justify-content:space-between;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:12px}#operators .or-list-head input{min-width:min(300px,100%);padding:8px 10px;border-radius:8px;border:1px solid #485361;background:#171d25;color:#edf0f4}#operators .or-table-wrap{overflow:auto;max-height:65vh;border:1px solid var(--ui-line,#414751);border-radius:9px}#operators .or-table{width:100%;border-collapse:collapse;min-width:680px;font-size:12px}#operators .or-table th,#operators .or-table td{padding:9px 10px;text-align:left;border-bottom:1px solid #3a444f;vertical-align:middle}#operators .or-table th{position:sticky;top:0;background:#252d37;color:#c7d1dd}#operators .or-table td{color:#e4eaf1}#operators .or-danger{color:#ffabab}#operators .or-empty{padding:30px 12px;text-align:center;color:var(--ui-muted,#b1bac6);border:1px dashed #596474;border-radius:9px}#operators .or-form-actions{justify-content:flex-end;margin-top:14px}@media(max-width:900px){#operators .or-layout{grid-template-columns:1fr}}@media(max-width:560px){#operators .or-head-actions{width:100%}#operators .or-head-actions button{flex:1}#operators .or-local-note{display:block}#operators .or-local-note span{display:block;margin-top:4px}}
- `;document.head.append(style);
- host.querySelector('#localOperatorForm').addEventListener('submit',e=>{
-  e.preventDefault();const code=document.getElementById('localOperatorCode').value.trim().toUpperCase(),name=document.getElementById('localOperatorName').value.trim(),position=document.getElementById('localOperatorPosition').value.trim(),families=[...document.getElementById('localOperatorFamilies').selectedOptions].map(x=>x.value);
-  if(!code||!name||!position){document.getElementById('localOperatorMessage').textContent='Код, овог нэр, албан тушаалыг бөглөнө үү.';return;}
-  const builtin=DATA_OPERATOR_ROSTER.find(x=>String(x.code).toUpperCase()===code);if(builtin&&!editingId){document.getElementById('localOperatorMessage').textContent='Энэ ажилтны код суурь жагсаалтад байна. Давхар бүртгэх шаардлагагүй.';return;}
-  const rows=read(),duplicate=rows.find(x=>String(x.code).toUpperCase()===code&&x.id!==editingId);if(duplicate){document.getElementById('localOperatorMessage').textContent='Ижил ажилтны кодтой оператор байна.';return;}
-  const next={id:editingId||crypto.randomUUID(),code,name,position,equipment_families:families};try{write(editingId?rows.map(x=>x.id===editingId?next:x):rows.concat(next));}catch(error){document.getElementById('localOperatorMessage').textContent='Хадгалж чадсангүй: '+error.message;return;}
-  resetForm();renderTable();renderEquipmentIfVisible();document.getElementById('localOperatorMessage').textContent='Энэ төхөөрөмжид амжилттай хадгаллаа.';
+ #operators{max-width:1800px;margin:auto;padding:12px 0 34px;color:var(--ui-text,#edf0f4)}
+ #operators .or-head{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin:4px 0 14px}
+ #operators h2{font-size:24px;margin:4px 0 5px}#operators h3{font-size:16px;margin:5px 0 12px}
+ #operators p{color:var(--ui-muted,#b1bac6);font-size:12px;margin:4px 0;line-height:1.5}
+ #operators .or-eyebrow{font-size:10px;letter-spacing:1.25px;font-weight:850;color:#ffad70}
+ #operators .or-head-actions,#operators .or-form-actions,#operators .or-row-actions{display:flex;gap:7px;flex-wrap:wrap}
+ #operators .or-head-actions button{font-size:12px}
+ #operators .or-local-note{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;margin:10px 0 14px;border:1px solid #566b54;border-radius:10px;background:#202b27;color:#d5e9da;font-size:12px}
+ #operators .or-local-note b{white-space:nowrap;color:#9de0b0}
+ #operators .or-card{background:var(--ui-panel,#22262d);border:1px solid var(--ui-line,#414751);border-radius:12px;padding:16px;min-width:0}
+ #operators .or-layout{display:grid;grid-template-columns:minmax(270px,.7fr) minmax(0,1.6fr);gap:12px}
+ #operators label{display:block;margin:11px 0;color:var(--ui-muted,#b1bac6);font-size:12px}
+ #operators label input:not([type=checkbox]),#operators label textarea,#operators label select{display:block;width:100%;box-sizing:border-box;margin-top:5px;background:#171d25;color:#edf0f4;border:1px solid #485361;border-radius:8px;padding:9px;min-height:36px}
+ #operators label select[multiple]{height:auto;min-height:170px}
+ #operators .or-field-title{font-size:12px;font-weight:800;margin-top:14px}
+ #operators .or-field-title small{font-weight:500;color:#aeb9c7}
+ #operators .or-all,#operators .or-inline{display:flex;gap:8px;align-items:center}
+ #operators .or-all input,#operators .or-inline input,#operators .or-filter input[type=checkbox]{width:auto;min-height:0}
+ #operators .or-hint,#operators #operatorRegistryMessage{font-size:11px;color:var(--ui-muted,#aeb9c7);line-height:1.5}
+ #operators #operatorRegistryMessage.is-error{color:#ffaaaa}
+ #operators .or-primary{background:var(--ui-accent,#ff842e);border-color:var(--ui-accent,#ff842e);color:#171b20}
+ #operators .or-list-head{display:flex;justify-content:space-between;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:12px}
+ #operators .or-list-head input[type=search]{min-width:min(280px,100%);padding:8px 10px;border-radius:8px;border:1px solid #485361;background:#171d25;color:#edf0f4}
+ #operators .or-filter{display:grid;gap:5px}
+ #operators .or-filter label{margin:0;display:flex;align-items:center;gap:6px}
+ #operators .or-table-wrap{overflow:auto;max-height:65vh;border:1px solid var(--ui-line,#414751);border-radius:9px}
+ #operators .or-table{width:100%;border-collapse:collapse;min-width:850px;font-size:12px}
+ #operators .or-table th,#operators .or-table td{padding:9px 10px;text-align:left;border-bottom:1px solid #3a444f;vertical-align:middle}
+ #operators .or-table th{position:sticky;top:0;background:#252d37;color:#c7d1dd;z-index:1}
+ #operators .or-table td{color:#e4eaf1}#operators .or-table tr.is-inactive td{opacity:.6}
+ #operators .or-danger{color:#ffabab}#operators .or-status{font-size:10px;border-radius:99px;padding:3px 8px;white-space:nowrap}
+ #operators .or-status.on{background:#193a2d;color:#9ee5b9}.or-status.off{background:#3a2b2b;color:#ffb7b7}
+ #operators .or-empty{padding:30px 12px;text-align:center;color:var(--ui-muted,#b1bac6);border:1px dashed #596474;border-radius:9px}
+ #operators .or-form-actions{justify-content:flex-end;margin-top:14px}
+ #operators .or-error{padding:10px 12px;margin:8px 0;background:#3c2525;border:1px solid #754444;border-radius:8px;color:#ffb5b5;font-size:12px}
+ @media(max-width:1000px){#operators .or-layout{grid-template-columns:1fr}}
+ @media(max-width:650px){#operators .or-head-actions{width:100%}#operators .or-head-actions button{flex:1 1 44%}#operators .or-local-note{display:block}#operators .or-local-note span{display:block;margin-top:4px}#operators .or-card{padding:12px}}
+ `;
+ document.head.append(style);
+ const form=$('centralOperatorForm');
+ if(form)form.addEventListener('submit',async ev=>{ev.preventDefault();try{await saveCurrent();}catch(error){setMessage('Хадгалж чадсангүй: '+error.message,true);} });
+ if($('orReset'))$('orReset').onclick=resetForm;
+ if($('operatorRegistrySearch'))$('operatorRegistrySearch').oninput=renderTable;
+ if($('orShowInactive'))$('orShowInactive').onchange=()=>{showInactive=$('orShowInactive').checked;renderTable();};
+ if($('centralOperatorAll'))$('centralOperatorAll').onchange=()=>{$('centralOperatorFamilies').disabled=$('centralOperatorAll').checked;if($('centralOperatorAll').checked)[...$('centralOperatorFamilies').options].forEach(o=>o.selected=false);};
+ $('operatorRegistryList').addEventListener('click',async ev=>{
+  const edit=ev.target.closest('[data-op-edit]'),toggle=ev.target.closest('[data-op-toggle]');
+  if(edit){editRow(edit.dataset.opEdit);return;}
+  if(toggle){
+   const row=rows().find(x=>String(x.id)===String(toggle.dataset.opToggle));if(!row)return;
+   const activate=row.is_active===false,yes=await AppDialog.confirm(codeOf(row)+' · '+labelOf(row)+(activate?' операторыг дахин идэвхжүүлэх үү?':' операторыг идэвхгүй болгох уу?'),{title:activate?'Оператор идэвхжүүлэх':'Оператор идэвхгүй болгох',confirmText:activate?'Идэвхжүүлэх':'Идэвхгүй болгох',danger:!activate});
+   if(!yes)return;
+   try{await api(TABLE+'?id=eq.'+encodeURIComponent(row.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({is_active:activate,updated_at:new Date().toISOString(),updated_by:activeSession.user.id})});operatorRoster=await apiAll(TABLE+'?select=id,employee_code,full_name,position_title,equipment_families,all_equipment,is_active,notes,created_at,updated_at&order=full_name.asc');renderTable();renderEquipment();}
+   catch(error){await AppDialog.alert('Төлөв өөрчилж чадсангүй: '+error.message,{title:'Алдаа'});}
+  }
  });
- host.querySelector('#localOperatorReset').onclick=resetForm;host.querySelector('#operatorRegistrySearch').addEventListener('input',renderTable);
- host.querySelector('#operatorRegistryList').addEventListener('click',async ev=>{
-  const eb=ev.target.closest('[data-local-operator-edit]'),db=ev.target.closest('[data-local-operator-delete]');
-  if(eb){const row=read().find(x=>x.id===eb.dataset.localOperatorEdit);if(!row)return;editingId=row.id;document.getElementById('localOperatorCode').value=row.code;document.getElementById('localOperatorName').value=row.name;document.getElementById('localOperatorPosition').value=row.position;[...document.getElementById('localOperatorFamilies').options].forEach(o=>o.selected=(row.equipment_families||[]).includes(o.value));document.getElementById('localOperatorFormTitle').textContent='Операторын мэдээлэл засах';document.getElementById('localOperatorSave').textContent='Өөрчлөлт хадгалах';document.getElementById('localOperatorCode').focus();return;}
-  if(db){const row=read().find(x=>x.id===db.dataset.localOperatorDelete);if(!row)return;const yes=await AppDialog.confirm(row.code+' · '+row.name+' операторыг энэ төхөөрөмжийн бүртгэлээс устгах уу?',{title:'Оператор устгах',confirmText:'Устгах',danger:true});if(!yes)return;write(read().filter(x=>x.id!==row.id));renderTable();renderEquipmentIfVisible();}
- });
- host.querySelector('#orExport').onclick=()=>{const payload={version:1,exported_at:new Date().toISOString(),operators:read()},blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='data-event-local-operators.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);};
- host.querySelector('#orImport').onclick=()=>host.querySelector('#orImportFile').click();
- host.querySelector('#orImportFile').addEventListener('change',async ev=>{
-  const file=ev.target.files?.[0];if(!file)return;try{if(file.size>2*1024*1024)throw Error('Нөөц файл 2 MB-аас их байна.');const parsed=JSON.parse(await file.text()),incoming=Array.isArray(parsed)?parsed:parsed.operators;if(!Array.isArray(incoming))throw Error('Операторын жагсаалт олдсонгүй.');
-   const rows=read(),seen=new Set(rows.map(x=>String(x.code).toUpperCase())),clean=[];for(const x of incoming){if(!x||!String(x.code||'').trim()||!String(x.name||'').trim()||!String(x.position||'').trim())continue;const code=String(x.code).trim().toUpperCase();if(seen.has(code))continue;const families=Array.isArray(x.equipment_families)?x.equipment_families.filter(k=>FAMILIES.some(f=>f.key===k)):[];clean.push({id:crypto.randomUUID(),code,name:String(x.name).trim(),position:String(x.position).trim(),equipment_families:families});seen.add(code);}
-   write(rows.concat(clean));renderTable();renderEquipmentIfVisible();await AppDialog.alert(clean.length+' оператор импортлогдлоо. Давхардсан кодыг алгасав.',{title:'Нөөц файл орууллаа'});
-  }catch(error){await AppDialog.alert(error.message,{title:'Файл оруулахад алдаа гарлаа'});}finally{ev.target.value='';}
- });
+ $('orTemplate').onclick=downloadTemplate;
+ $('orImport').onclick=()=>$('orFile').click();
+ $('orLocalImport').onclick=importLegacyLocal;
+ $('orExport').onclick=exportExcel;
+ $('orFile').addEventListener('change',handleFile);
+ if(!canEdit&&form)form.hidden=true;
  renderTable();
+}
+function downloadTemplate(){
+ const ws=XLSX.utils.aoa_to_sheet([
+ ['Ажилтны код','Овог нэр','Үндсэн албан тушаал','Ажиллах техникүүд','Бүх техник','Идэвхтэй','Нэмэлт тэмдэглэл'],
+ ['ETS0788','Жишээ: Д.Бат','Экскаваторын оператор','PC3000; PC4000','Үгүй','Тийм','Олон техник сонгож болно']
+ ]);
+ ws['!cols']=[{wch:18},{wch:24},{wch:32},{wch:34},{wch:14},{wch:14},{wch:32}];
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Оператор');XLSX.writeFile(wb,'Data_Event_Operator_Template.xlsx');
+}
+function parseBool(value,defaultValue=false){
+ const v=norm(value);
+ if(!v)return defaultValue;
+ return ['true','1','yes','y','тийм','бүх техник','all'].includes(v);
+}
+function parseFamilies(value){
+ if(Array.isArray(value))return [...new Set(value.filter(k=>FAMILIES.some(f=>f.key===k)))];
+ const v=String(value??'').trim();if(!v)return [];
+ const parts=v.split(/[;,|\n]+/).map(norm).filter(Boolean),keys=new Set();
+ for(const part of parts){
+  const exact=FAMILIES.find(f=>norm(f.key)===part||norm(f.label)===part||f.aliases.some(a=>norm(a)===part));
+  if(exact){keys.add(exact.key);continue;}
+  for(const f of FAMILIES)if(f.aliases.some(a=>part.includes(norm(a)))||part.includes(norm(f.label)))keys.add(f.key);
+ }
+ return [...keys];
+}
+function headerValue(row,aliases){
+ const keys=Object.keys(row);
+ const key=keys.find(k=>aliases.includes(norm(k)));
+ return key===undefined?undefined:row[key];
+}
+function normalizeImportRow(row,existingByCode){
+ const code=String(headerValue(row,['ажилтны код','ажилтны дугаар','код','employee code','employee_code','code'])??'').trim().toUpperCase();
+ const name=String(headerValue(row,['овог нэр','овог, нэр','нэр','full name','full_name','name'])??'').trim();
+ const position=String(headerValue(row,['үндсэн албан тушаал','албан тушаал','position','position title','position_title'])??'').trim();
+ if(!code&&!name&&!position)return null;
+ if(!code||!name||!position)throw Error('Excel-ийн мөр бүрт ажилтны код, овог нэр, албан тушаал байх ёстой. Алдаатай мөр: '+JSON.stringify(row));
+ const familyValue=headerValue(row,['ажиллах техникүүд','ажиллах техник','техникийн ангилал','техник','equipment families','equipment_families','equipment']);
+ const allValue=headerValue(row,['бүх техник','бүх төрлийн техник','all equipment','all_equipment']);
+ const activeValue=headerValue(row,['идэвхтэй','active','is_active']);
+ const notesValue=headerValue(row,['нэмэлт тэмдэглэл','тэмдэглэл','notes']);
+ const current=existingByCode.get(code);
+ const families=familyValue===undefined?(current?.equipment_families||[]):parseFamilies(familyValue);
+ const all=allValue===undefined?!!current?.all_equipment:parseBool(allValue,false);
+ const active=activeValue===undefined?(current?.is_active??true):parseBool(activeValue,true);
+ return {employee_code:code,full_name:name,position_title:position,equipment_families:all?[]:families,all_equipment:all,is_active:active,notes:notesValue===undefined?(current?.notes||null):(String(notesValue).trim()||null)};
+}
+async function upsertRows(records){
+ if(!roleCanManage())throw Error('Бүртгэл импортлох эрх шаардлагатай.');
+ if(!records.length)throw Error('Импортлох мэдээлэл олдсонгүй.');
+ // One PostgREST upsert request is a single database statement/transaction.
+ await api(TABLE+'?on_conflict=employee_code',{
+  method:'POST',
+  headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
+  body:JSON.stringify(records.map(x=>({...x,updated_by:activeSession.user.id})))
+ });
+ operatorRoster=await apiAll(TABLE+'?select=id,employee_code,full_name,position_title,equipment_families,all_equipment,is_active,notes,created_at,updated_at&order=full_name.asc');
+ renderTable();renderEquipment();
+}
+async function handleFile(ev){
+ const file=ev.target.files?.[0];if(!file)return;
+ try{
+  let raw=[];
+  if(/\.json$/i.test(file.name)){
+   const parsed=JSON.parse(await file.text());raw=Array.isArray(parsed)?parsed:(parsed.operators||[]);
+   raw=raw.map(x=>({'Ажилтны код':x.employee_code||x.code,'Овог нэр':x.full_name||x.name,'Үндсэн албан тушаал':x.position_title||x.position,'Ажиллах техникүүд':x.equipment_families||x.equipment,'Бүх техник':x.all_equipment?'Тийм':'Үгүй','Идэвхтэй':x.is_active===false?'Үгүй':'Тийм','Нэмэлт тэмдэглэл':x.notes||''}));
+  }else{
+   const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+   const sheet=wb.Sheets[wb.SheetNames[0]];if(!sheet)throw Error('Excel sheet олдсонгүй.');
+   raw=XLSX.utils.sheet_to_json(sheet,{defval:''});
+  }
+  if(!raw.length)throw Error('Excel файл хоосон байна.');
+  const existing=new Map(rows().map(x=>[codeOf(x).toUpperCase(),x])),seen=new Set(),records=[];
+  for(const row of raw){const item=normalizeImportRow(row,existing);if(!item)continue;if(seen.has(item.employee_code))throw Error('Excel дотор давхардсан ажилтны код байна: '+item.employee_code);seen.add(item.employee_code);records.push(item);}
+  if(!records.length)throw Error('Импортлох мөр олдсонгүй.');
+  const missing=records.filter(x=>!x.all_equipment&&!x.equipment_families.length);
+  if(missing.length)throw Error(missing.length+' ажилтанд ажиллах техник сонгоогүй байна. Албан тушаалаас автоматаар техник таамаглахгүй; Excel дээр “Ажиллах техникүүд” эсвэл “Бүх техник” баганыг бөглөнө үү. Жишээ код: '+missing.slice(0,8).map(x=>x.employee_code).join(', '));
+  const changed=records.filter(x=>existing.has(x.employee_code)).length;
+  const yes=await AppDialog.confirm('Excel-ээс '+records.length+' оператор импортлох гэж байна.\nШинэ: '+(records.length-changed)+'\nОдоо байгаа кодоор шинэчлэх: '+changed+'\nАлбан тушаал болон техникийн эрх тусдаа хадгалагдана. Үргэлжлүүлэх үү?',{title:'Оператор бөөнөөр импортлох',confirmText:'Импортлох',tone:'warning'});
+  if(!yes)return;
+  await upsertRows(records);
+  await AppDialog.alert(records.length+' оператор Supabase-д амжилттай хадгалагдлаа.',{title:'Импорт амжилттай'});
+ }catch(error){await AppDialog.alert(error.message||String(error),{title:'Excel импортын алдаа',tone:'warning'});}
+ finally{ev.target.value='';}
+}
+async function importLegacyLocal(){
+ try{
+  const old=JSON.parse(localStorage.getItem('data_event_operator_roster_v1')||'[]');
+  if(!Array.isArray(old)||!old.length){await AppDialog.alert('Энэ браузерт шилжүүлэх хуучин оператор олдсонгүй.');return;}
+  const existing=new Map(rows().map(x=>[codeOf(x).toUpperCase(),x]));
+  const records=old.map(x=>normalizeImportRow({
+   'Ажилтны код':x.employee_code||x.code,
+   'Овог нэр':x.full_name||x.name,
+   'Үндсэн албан тушаал':x.position_title||x.position,
+   'Ажиллах техникүүд':x.equipment_families||[],
+   'Бүх техник':x.all_equipment?'Тийм':'Үгүй',
+   'Идэвхтэй':x.is_active===false?'Үгүй':'Тийм',
+   'Нэмэлт тэмдэглэл':x.notes||''
+  },existing)).filter(Boolean);
+  const missing=records.filter(x=>!x.all_equipment&&!x.equipment_families.length);
+  if(missing.length)throw Error(missing.length+' хуучин операторт ажиллах техник тодорхойгүй байна. Эхлээд Excel/бүртгэлийн хуудаснаас техникээ онооно уу.');
+  const yes=await AppDialog.confirm(old.length+' хуучин операторыг энэ браузераас Supabase-д шилжүүлэх үү? Хуучин localStorage нөөцийг автоматаар устгахгүй.',{title:'Хуучин бүртгэл шилжүүлэх',confirmText:'Шилжүүлэх'});
+  if(!yes)return;await upsertRows(records);await AppDialog.alert(records.length+' оператор шилжлээ. Хуучин локал нөөц хэвээр үлдсэн.',{title:'Шилжүүлэлт амжилттай'});
+ }catch(error){await AppDialog.alert(error.message||String(error),{title:'Шилжүүлэлтийн алдаа'});}
+}
+function exportExcel(){
+ const values=[['Ажилтны код','Овог нэр','Үндсэн албан тушаал','Ажиллах техникүүд','Бүх техник','Идэвхтэй','Нэмэлт тэмдэглэл'],...rows().map(x=>[codeOf(x),labelOf(x),positionOf(x),familyLabels(familyList(x)).join('; '),x.all_equipment?'Тийм':'Үгүй',x.is_active===false?'Үгүй':'Тийм',x.notes||''])];
+ const ws=XLSX.utils.aoa_to_sheet(values);ws['!cols']=[{wch:18},{wch:24},{wch:32},{wch:36},{wch:14},{wch:14},{wch:32}];
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Оператор');XLSX.writeFile(wb,'Data_Event_Operators.xlsx');
 }
 function renderEquipmentIfVisible(){if(document.getElementById('eq')?.style.display!=='none')renderEquipment();}
 window.renderOperatorRegistry=render;
