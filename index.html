@@ -1478,16 +1478,19 @@ function renderEquipment(){
  const canManage=statusEditorU5();
  const assignedIds=new Set(equipmentPanelItems.map(row=>String(row.equipment_id)));
  const unassigned=equipment.filter(x=>!assignedIds.has(String(x.id)));
- const selectedPanel=equipmentPanels.find(x=>String(x.id)===String(activeEquipmentPanelId))||equipmentPanels[0]||null;
- if(selectedPanel)activeEquipmentPanelId=String(selectedPanel.id);
- else activeEquipmentPanelId=null;
+ const unassignedSelected=activeEquipmentPanelId==='unassigned';
+ const selectedPanel=unassignedSelected?null:(equipmentPanels.find(x=>String(x.id)===String(activeEquipmentPanelId))||equipmentPanels[0]||null);
+ if(!unassignedSelected){
+  if(selectedPanel)activeEquipmentPanelId=String(selectedPanel.id);
+  else activeEquipmentPanelId=null;
+ }
  const tabs=equipmentPanels.map((panel,index)=>{
   const count=equipmentPanelItems.filter(row=>String(row.panel_id)===String(panel.id)).length;
   const active=selectedPanel&&String(selectedPanel.id)===String(panel.id);
   return '<button type="button" class="eq-panel-tab '+(active?'active':'')+'" data-equipment-panel-tab="'+esc(panel.id)+'" aria-pressed="'+(active?'true':'false')+'">'+
    '<span class="eq-panel-tab-name">'+esc(panel.name)+'</span><span class="eq-panel-tab-count">'+count+'</span></button>';
  }).join('');
- const unassignedActive=!selectedPanel;
+ const unassignedActive=unassignedSelected||!selectedPanel;
  const unassignedTab=unassigned.length
   ?'<button type="button" class="eq-panel-tab '+(unassignedActive?'active':'')+'" data-equipment-panel-tab="unassigned" aria-pressed="'+(unassignedActive?'true':'false')+'"><span class="eq-panel-tab-name">Хуваарилаагүй</span><span class="eq-panel-tab-count">'+unassigned.length+'</span></button>'
   :'';
@@ -2111,10 +2114,10 @@ function renderWorkLocationRegistry(){
    '#workLocationRegistry h2{font-size:24px;margin:4px 0 5px}#workLocationRegistry h3{font-size:16px;margin:5px 0 12px}',
    '#workLocationRegistry p{color:#b1bac6;font-size:12px;margin:4px 0;line-height:1.5}',
    '#workLocationRegistry .wl-count,#workLocationRegistry .wl-form,#workLocationRegistry .wl-list{background:#22262d;border:1px solid #414751;border-radius:12px}',
-   '#workLocationRegistry .wl-count{padding:9px 12px;font-size:12px}#workLocationRegistry .wl-form,#workLocationRegistry .wl-list{padding:16px;margin:12px 0}',
-   '#workLocationRegistry .wl-fields{display:grid;grid-template-columns:minmax(180px,1.5fr) repeat(3,minmax(130px,1fr));gap:12px;margin:12px 0}',
-   '#workLocationRegistry label{display:block;font-size:12px;color:#b1bac6;min-width:0}#workLocationRegistry label input{display:block;width:100%;box-sizing:border-box;margin-top:5px;min-height:39px;padding:9px 10px;border:1px solid #485361;border-radius:8px;background:#171d25;color:#edf0f4}',
-   '#workLocationRegistry .wl-actions{justify-content:flex-end;padding-top:11px;border-top:1px solid #3a444f}#workLocationRegistry .wl-primary{background:#ff842e;border:1px solid #ff842e;color:#171b20;font-weight:800}',
+   '#workLocationRegistry .wl-count{padding:8px 11px;font-size:11px}#workLocationRegistry .wl-form{padding:12px;margin:10px 0}#workLocationRegistry .wl-list{padding:14px;margin:10px 0}',
+   '#workLocationRegistry .wl-fields{display:grid;grid-template-columns:minmax(180px,1.5fr) repeat(3,minmax(130px,1fr));gap:9px;margin:8px 0}',
+   '#workLocationRegistry label{display:block;font-size:12px;color:#b1bac6;min-width:0}#workLocationRegistry label input{display:block;width:100%;box-sizing:border-box;margin-top:4px;min-height:34px;padding:7px 9px;border:1px solid #485361;border-radius:8px;background:#171d25;color:#edf0f4}',
+   '#workLocationRegistry .wl-actions{justify-content:flex-end;padding-top:8px;border-top:1px solid #3a444f}#workLocationRegistry .wl-primary{background:#ff842e;border:1px solid #ff842e;color:#171b20;font-weight:800}',
    '#workLocationRegistry .wl-filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap}#workLocationRegistry .wl-filters input[type=search]{width:min(320px,100%);box-sizing:border-box;padding:9px 10px;border:1px solid #485361;border-radius:8px;background:#171d25;color:#edf0f4}',
    '#workLocationRegistry .wl-filters label{display:flex;align-items:center;gap:6px}#workLocationRegistry .wl-filters input[type=checkbox]{width:auto;min-height:0}',
    '#workLocationRegistry .wl-table-wrap{overflow:auto;max-height:62vh;border:1px solid #414751;border-radius:9px}#workLocationRegistry .wl-table{width:100%;min-width:540px;border-collapse:collapse;font-size:12px}',
@@ -2190,8 +2193,7 @@ function renderEquipmentRegistry() {
           '<label>Карт дээр харагдах нэр<input id="equipmentRegistryDisplayName" maxlength="50" placeholder="Жишээ: WA900" required autocomplete="off"></label>' +
           '<label>Техникийн төрөл<select id="equipmentRegistryType" required><option value="">Төрөл сонгох</option>' +
             EQUIPMENT_TYPE_OPTIONS.map(type=>'<option value="'+esc(type)+'">'+esc(type)+'</option>').join('') +
-            '<option value="__custom">Бусад төрөл…</option></select></label>' +
-          '<label id="equipmentRegistryCustomWrap" class="er-custom" hidden>Техникийн төрлийг бичих<input id="equipmentRegistryCustomType" maxlength="80" placeholder="Жишээ: Гэрэлтүүлгийн цамхаг"></label>' +
+            '</select></label>' +
         '</div>' +
         '<div class="er-form-footer"><small>Албан ёсны нэр импорт, Excel/ERP тулгалтад ашиглагдана. Картын нэр самбар дээр харагдана. Хоёр нэр давхцахгүй байна. Анхны төлөв автоматаар тохирно.</small><button id="equipmentRegistrySubmit" class="er-primary" type="submit">＋ Техник бүртгэх</button></div>' +
         '<p id="equipmentRegistryMessage" class="er-message" role="status"></p>' +
@@ -2206,14 +2208,14 @@ function renderEquipmentRegistry() {
   #equipmentRegistry p{color:var(--ui-muted,#b1bac6);font-size:12px;margin:4px 0;line-height:1.5}
   #equipmentRegistry .er-eyebrow{font-size:10px;letter-spacing:1.25px;font-weight:850;color:#ffad70}
   #equipmentRegistry .er-count{border:1px solid var(--ui-line,#414751);border-radius:9px;padding:8px 12px;background:var(--ui-panel,#22262d);font-size:12px;color:#dbe3ed}
-  #equipmentRegistry .er-form,#equipmentRegistry .er-list{background:var(--ui-panel,#22262d);border:1px solid var(--ui-line,#414751);border-radius:12px;padding:16px;margin-bottom:12px}
+  #equipmentRegistry .er-form,#equipmentRegistry .er-list{background:var(--ui-panel,#22262d);border:1px solid var(--ui-line,#414751);border-radius:12px;margin-bottom:10px}#equipmentRegistry .er-form{padding:12px}#equipmentRegistry .er-list{padding:14px}
   #equipmentRegistry .er-form-title,#equipmentRegistry .er-form-footer,#equipmentRegistry .er-list-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
   #equipmentRegistry .er-form-title>span{font-size:10px;border:1px solid #725338;color:#f0c08e;border-radius:99px;padding:4px 8px}
-  #equipmentRegistry .er-fields{display:grid;grid-template-columns:minmax(220px,1fr) minmax(220px,1fr) minmax(220px,1fr);gap:12px;margin:12px 0}
-  #equipmentRegistry label{display:block;font-size:12px;color:var(--ui-muted,#b1bac6)}
-  #equipmentRegistry label input,#equipmentRegistry label select{box-sizing:border-box;width:100%;margin-top:6px;min-height:40px;padding:9px 10px;border:1px solid #485361;border-radius:8px;background:#171d25;color:#edf0f4;font:inherit}
+  #equipmentRegistry .er-fields{display:grid;grid-template-columns:minmax(220px,1fr) minmax(220px,1fr) minmax(220px,1fr);gap:9px;margin:8px 0}
+  #equipmentRegistry label{display:block;font-size:11px;color:var(--ui-muted,#b1bac6)}
+  #equipmentRegistry label input,#equipmentRegistry label select{box-sizing:border-box;width:100%;margin-top:4px;min-height:35px;padding:7px 9px;border:1px solid #485361;border-radius:8px;background:#171d25;color:#edf0f4;font:inherit}
   #equipmentRegistry .er-custom[hidden]{display:none}
-  #equipmentRegistry .er-form-footer{padding-top:12px;border-top:1px solid #3a444f}
+  #equipmentRegistry .er-form-footer{padding-top:9px;border-top:1px solid #3a444f}
   #equipmentRegistry .er-form-footer small{max-width:680px;color:var(--ui-muted,#aeb9c7);font-size:11px;line-height:1.5}
   #equipmentRegistry .er-primary{background:var(--ui-accent,#ff842e);border:1px solid var(--ui-accent,#ff842e);color:#171b20;font-weight:800;padding:9px 14px}
   #equipmentRegistry .er-message{min-height:15px;margin-top:8px!important;color:#a7e0b6!important}
@@ -2245,21 +2247,11 @@ function renderEquipmentRegistry() {
   if(!canManage)return;
   const form=document.getElementById("equipmentRegistryForm");
   const typeSelect=document.getElementById("equipmentRegistryType");
-  const customWrap=document.getElementById("equipmentRegistryCustomWrap");
-  typeSelect.addEventListener("change",()=>{
-    const show=typeSelect.value==="__custom";
-    customWrap.hidden=!show;
-    document.getElementById("equipmentRegistryCustomType").required=show;
-    if(show)document.getElementById("equipmentRegistryCustomType").focus();
-  });
   form.addEventListener("submit",async event=>{
     event.preventDefault();
     const name=document.getElementById("equipmentRegistryName").value.trim();
     const displayName=document.getElementById("equipmentRegistryDisplayName").value.trim();
-    const selectedType=typeSelect.value;
-    const equipmentType=selectedType==="__custom"
-      ? document.getElementById("equipmentRegistryCustomType").value.trim()
-      : selectedType;
+    const equipmentType=typeSelect.value;
     const message=document.getElementById("equipmentRegistryMessage");
     const submit=document.getElementById("equipmentRegistrySubmit");
     message.textContent="";
@@ -3726,7 +3718,7 @@ document.addEventListener("click", function(event) {
   const panelTab=event.target.closest("[data-equipment-panel-tab]");
   if(panelTab){
     const next=panelTab.dataset.equipmentPanelTab;
-    activeEquipmentPanelId=next==='unassigned'?null:String(next);
+    activeEquipmentPanelId=next==='unassigned'?'unassigned':String(next);
     renderEquipment();
     return;
   }
@@ -5968,8 +5960,7 @@ window.renderOperatorRegistry=render;
       '<div class="er-fields">'+
        '<label>Албан ёсны нэр<input id="equipmentRegistryEditName" maxlength="120" required autocomplete="off"></label>'+
        '<label>Карт дээр харагдах нэр<input id="equipmentRegistryEditDisplayName" maxlength="50" required autocomplete="off"></label>'+
-       '<label>Техникийн төрөл<select id="equipmentRegistryEditType" required><option value="">Төрөл сонгох</option>'+options+'<option value="__custom">Бусад төрөл…</option></select></label>'+
-       '<label id="equipmentRegistryEditCustomWrap" hidden>Техникийн төрлийг бичих<input id="equipmentRegistryEditCustomType" maxlength="80" placeholder="Төрлийг бичнэ үү"></label>'+
+       '<label>Техникийн төрөл<select id="equipmentRegistryEditType" required><option value="">Төрөл сонгох</option>'+options+'</select></label>'+
       '</div>'+
       '<div class="er-form-footer"><small>Үндсэн ID, одоогийн төлөв болон event-ийн түүх өөрчлөгдөхгүй.</small><div class="er-actions"><button type="button" id="equipmentRegistryEditCancel">Болих</button><button class="er-primary" id="equipmentRegistryEditSubmit" type="submit">Өөрчлөлт хадгалах</button></div></div>'+
       '<p id="equipmentRegistryEditMessage" class="er-message" role="status"></p></form>');
@@ -5993,7 +5984,7 @@ window.renderOperatorRegistry=render;
   }
   if(!host.dataset.erEditStyle){
    const style=document.createElement('style');
-   style.textContent='#equipmentRegistry .er-edit[hidden]{display:none!important}#equipmentRegistry .er-edit .er-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}#equipmentRegistry .er-edit .er-actions{display:flex;gap:8px;flex-wrap:wrap}#equipmentRegistry .er-edit-button{min-height:28px;padding:5px 10px;font-size:11px}@media(max-width:900px){#equipmentRegistry .er-edit .er-fields{grid-template-columns:1fr 1fr}}@media(max-width:600px){#equipmentRegistry .er-edit .er-fields{grid-template-columns:1fr}}';
+   style.textContent='#equipmentRegistry .er-edit[hidden]{display:none!important}#equipmentRegistry .er-edit .er-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}#equipmentRegistry .er-edit .er-actions{display:flex;gap:8px;flex-wrap:wrap}#equipmentRegistry .er-edit-button{min-height:28px;padding:5px 10px;font-size:11px}@media(max-width:900px){#equipmentRegistry .er-edit .er-fields{grid-template-columns:1fr 1fr}}@media(max-width:600px){#equipmentRegistry .er-edit .er-fields{grid-template-columns:1fr}}';
    document.head.append(style);host.dataset.erEditStyle='1';
   }
  }
@@ -6008,15 +5999,19 @@ window.renderOperatorRegistry=render;
    if(edit){
     const row=equipment.find(x=>String(x.id)===String(edit.dataset.erEdit));if(!row)return;
     const form=host.querySelector('#equipmentRegistryEditForm');if(!form)return;
-    const type=form.querySelector('#equipmentRegistryEditType'),custom=form.querySelector('#equipmentRegistryEditCustomType'),wrap=form.querySelector('#equipmentRegistryEditCustomWrap');
+    const type=form.querySelector('#equipmentRegistryEditType');
     form.querySelector('#equipmentRegistryEditId').value=String(row.id);
     form.querySelector('#equipmentRegistryEditCode').textContent='ID '+row.id;
     form.querySelector('#equipmentRegistryEditName').value=row.name||'';
     form.querySelector('#equipmentRegistryEditDisplayName').value=row.display_name||'';
-    if(TYPE_OPTIONS.includes(String(row.equipment_type||''))){type.value=row.equipment_type;custom.value='';}
-    else if(row.equipment_type){type.value='__custom';custom.value=row.equipment_type;}
-    else{type.value='';custom.value='';}
-    wrap.hidden=type.value!=='__custom';custom.required=!wrap.hidden;
+    type.querySelectorAll('option[data-existing-type]').forEach(option=>option.remove());
+    const currentType=String(row.equipment_type||'');
+    if(currentType&&!TYPE_OPTIONS.includes(currentType)){
+     const existingTypeOption=document.createElement('option');
+     existingTypeOption.value=currentType;existingTypeOption.textContent=currentType;
+     existingTypeOption.dataset.existingType='1';type.append(existingTypeOption);
+    }
+    type.value=currentType;
     const msg=form.querySelector('#equipmentRegistryEditMessage');msg.textContent='Зөвхөн нэр, картын нэр, төрлийг засна. Одоогийн төлөв өөрчлөгдөхгүй.';msg.classList.remove('is-error');
     form.hidden=false;form.scrollIntoView({behavior:'smooth',block:'center'});
     form.querySelector('#equipmentRegistryEditName').focus();
@@ -6027,13 +6022,6 @@ window.renderOperatorRegistry=render;
     return;
    }
   });
-  host.addEventListener('change',event=>{
-   if(event.target.id==='equipmentRegistryEditType'){
-    const form=host.querySelector('#equipmentRegistryEditForm');if(!form)return;
-    const custom=form.querySelector('#equipmentRegistryEditCustomType'),wrap=form.querySelector('#equipmentRegistryEditCustomWrap');
-    wrap.hidden=event.target.value!=='__custom';custom.required=!wrap.hidden;
-   }
-  });
   host.addEventListener('submit',async event=>{
    const form=event.target;
    if(form?.id!=='equipmentRegistryEditForm')return;
@@ -6042,9 +6030,7 @@ window.renderOperatorRegistry=render;
    const row=equipment.find(x=>String(x.id)===String(id));
    const name=form.querySelector('#equipmentRegistryEditName').value.trim();
    const displayName=form.querySelector('#equipmentRegistryEditDisplayName').value.trim();
-   const type=form.querySelector('#equipmentRegistryEditType').value;
-   const custom=form.querySelector('#equipmentRegistryEditCustomType').value.trim();
-   const equipmentType=type==='__custom'?custom:type;
+   const equipmentType=form.querySelector('#equipmentRegistryEditType').value;
    const msg=form.querySelector('#equipmentRegistryEditMessage'),submit=form.querySelector('#equipmentRegistryEditSubmit');
    const fail=message=>{msg.textContent=message;msg.classList.add('is-error');};
    msg.textContent='';msg.classList.remove('is-error');
