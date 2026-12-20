@@ -1537,6 +1537,15 @@ function ensureEquipmentPanelStyles(){
   '#eq .eq-compact-card .equipment-location-block .elc-material-tag{padding:2px 4px;font-size:8px;line-height:1.1}',
   '#eq .eq-compact-card .equipment-location-block .elc-details{gap:7px;margin-top:3px;padding-top:3px}',
   '#eq .eq-compact-card .equipment-location-block .elc-summary-combined{grid-template-columns:minmax(0,1fr)}',
+  '#eq .eq-compact-card .equipment-location-block .elc-location-summary-row{display:grid!important;grid-template-columns:14px auto minmax(0,1fr)!important;align-items:center;gap:5px;min-width:0;width:100%}',
+  '#eq .eq-compact-card .equipment-location-block .elc-location-summary-row .elc-location-icon{display:inline-flex;align-items:center;justify-content:center;font-size:10px;line-height:1}',
+  '#eq .eq-compact-card .equipment-location-block .elc-location-summary-row small{display:inline-flex!important;font-size:9px!important;line-height:1.2;color:#aeb8c6;white-space:nowrap}',
+  '#eq .eq-compact-card .equipment-location-block .elc-location-summary-row strong{display:block;min-width:0;font-size:10px!important;line-height:1.2;color:#f0f1f4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+  '#eq .eq-compact-card .equipment-location-block .elc-material-section{display:flex!important;align-items:center;gap:6px;min-width:0;min-height:20px}',
+  '#eq .eq-compact-card .equipment-location-block .elc-material-label{display:inline-flex!important;align-items:center;flex:0 0 auto;font-size:9px;color:#aeb8c6;white-space:nowrap}',
+  '#eq .eq-compact-card .equipment-location-block .elc-material-list{display:flex;align-items:center;flex-wrap:wrap;min-width:0;margin:0!important;gap:3px}',
+  '#eq .eq-compact-card .equipment-location-block .elc-material-empty{display:inline-flex!important;padding:2px 5px;border:1px dashed #505968;border-radius:5px;color:#aeb8c6;font-size:8px;line-height:1.2}',
+  '#eq .eq-compact-card .equipment-location-block .elc-details{margin-top:4px;padding-top:4px}',
   '#eq .eq-compact-card .equipment-location-block .elc-summary-combined .elc-value{display:flex;flex-direction:row;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}',
   '#eq .eq-compact-card .equipment-location-block .elc-inline-value{display:inline-flex;align-items:center;gap:3px;min-width:0;max-width:100%}',
   '#eq .eq-compact-card .equipment-location-block .elc-inline-value>span{flex:0 0 auto;font-size:9px;line-height:1}',
@@ -2172,9 +2181,9 @@ function equipmentLocationBlockCard(item){
  const materials=loading?materialsForLoadingEquipment(item.id):[];
  const materialTags=materials.length
   ?materials.map(row=>'<span class="elc-material-tag">'+esc(row.material_type)+(row.id&&!row._legacy&&statusEditorU5()?'<button type="button" data-remove-equipment-material="'+esc(row.id)+'" aria-label="'+esc(row.material_type)+' материалыг идэвхгүй болгох">×</button>':'')+'</span>').join('')
-  :'<small>Материал бүртгээгүй</small>';
+  :'<span class="elc-material-empty">Бүртгээгүй</span>';
  const materialSection=loading
-  ?'<div class="elc-material-section"><span class="elc-material-icon" title="Материал" aria-label="Материал">🪨</span><div class="elc-material-list">'+materialTags+'</div></div>'
+  ?'<div class="elc-material-section"><span class="elc-material-label" title="Материал">🪨 Материал</span><div class="elc-material-list">'+materialTags+'</div></div>'
   :'';
  const currentStart=current?.started_at
   ?ulaanbaatarDateTimeInput(new Date(current.started_at))
@@ -2196,9 +2205,11 @@ function equipmentLocationBlockCard(item){
  const historyDetails=history.length
   ?'<details class="elc-detail elc-history"><summary title="Байршлын түүх" aria-label="Байршлын түүх">📜 '+history.length+'</summary><div class="elc-history-list">'+history.map(x=>'<div><strong>'+esc(workLocationOptionLabel(workLocationFor(x.location_id))||[x.block_code,x.level_name].filter(Boolean).join(' / '))+'</strong><small>'+esc(formatUlaanbaatarDateTime(x.started_at))+' – '+esc(formatUlaanbaatarDateTime(x.ended_at))+'</small></div>').join('')+'</div></details>'
   :'';
- const summary=hasBlock
-  ?'<div class="elc-summary elc-summary-combined"><div class="elc-value"><span class="elc-inline-value" title="Одоогийн байршил"><span aria-hidden="true">📍</span><strong>'+esc(locationName||blockFallback||'Сонгоогүй')+'</strong></span></div></div>'
-  :'<div class="elc-summary"><div class="elc-value"><small title="Байршил">📍</small><strong>'+esc(locationName||'Сонгоогүй')+'</strong></div></div>';
+ const visibleLocation=locationName||blockFallback||'Байршил сонгоогүй';
+ const summary='<div class="elc-summary elc-summary-combined"><div class="elc-value elc-location-summary-row">'+
+  '<span class="elc-location-icon" aria-hidden="true">📍</span><small>Байршил</small>'+
+  '<strong title="'+esc(visibleLocation)+'">'+esc(visibleLocation)+'</strong>'+
+ '</div></div>';
  const editDetails=hasBlock?combinedLocationDetails:locationDetails;
  return '<div class="equipment-location-block" data-block-assignment-card="'+id+'">'+summary+materialSection+'<div class="elc-details">'+editDetails+materialDetails+historyDetails+'</div></div>';
 }
