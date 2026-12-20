@@ -2364,12 +2364,10 @@ async function saveDumpLoadingAssignment(dumpId,loadingId,input){
   const isProductionVisible=document.getElementById('production')?.style.display!=='none';
   if(isProductionVisible)captureProductionRows();
   const truckDrafts=productionDraftRowsByGroup.truck||(productionDraftRowsByGroup.truck=[]);
-  const transferableMaterials=new Set();
   truckDrafts.forEach(row=>{
    if(String(row.equipmentId)!==String(dumpId))return;
    const hasSaved=Object.keys(row._savedByHour||{}).length>0;
    if(hasSaved)return; // Saved hours keep their historical loader/material.
-   if(next&&MATERIAL_TYPES.includes(String(row.material||'')))transferableMaterials.add(String(row.material));
    row.dumpId=next;
    row.dump_operator_name=next?getOperator(next):'';
    if(next&&!row.material)row.material=materialForLoadingEquipment(next);
@@ -2378,19 +2376,14 @@ async function saveDumpLoadingAssignment(dumpId,loadingId,input){
    row.locationId=locationFor(dumpId)?.location_id||locationFor(next)?.location_id||row.locationId||'';
   });
   if(next){
-   const configured=new Set(materialTypesForLoadingEquipment(next));
-   for(const material of transferableMaterials){
-    if(!configured.has(material)){
-     await apiRpc('add_equipment_loading_material',{p_equipment_id:Number(next),p_material_type:material});
-    }
-   }
-   loadingEquipmentMaterials=await apiAll('equipment_loading_materials?select=*&order=loading_equipment_id,material_type');
+   // A dump's production material belongs to that production row.
+   // Never copy it into the loading equipment's master material list.
    syncAssignedDumpProductionRows(truckDrafts);
   }
   await saveOfflineSnapshot();
   renderEquipment();
   if(isProductionVisible&&activeProductionGroup==='truck')renderProductionRows();
-  toast(next?'Ачих техник холбогдлоо. Материалын бүлгүүд тус тусдаа хадгалагдлаа.':'Ачих техникийн холбоос салгагдлаа.');
+  toast(next?'Ачих техник холбогдлоо. Техник бүрийн материалын бүртгэл тусдаа хэвээр.':'Ачих техникийн холбоос салгагдлаа.');
  }catch(error){
   if(input)input.value=previous;
   toast('Ачих техникийн холбоос хадгалах алдаа: '+String(error?.message||error));
