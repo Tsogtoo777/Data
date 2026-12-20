@@ -1875,7 +1875,7 @@ function renderEquipmentRegistry() {
         '<div class="er-fields">' +
           '<label>Албан ёсны нэр<input id="equipmentRegistryName" maxlength="120" placeholder="Жишээ: KOMATSU WA 900-8R" required autocomplete="off"></label>' +
           '<label>Карт дээр харагдах нэр<input id="equipmentRegistryDisplayName" maxlength="50" placeholder="Жишээ: WA900" required autocomplete="off"></label>' +
-          '<label>Техникийн төрөл<select id="equipmentRegistryType" required><option value="">Төрөл сонгох</option>'
+          '<label>Техникийн төрөл<select id="equipmentRegistryType" required><option value="">Төрөл сонгох</option>' +
             EQUIPMENT_TYPE_OPTIONS.map(type=>'<option value="'+esc(type)+'">'+esc(type)+'</option>').join('') +
             '<option value="__custom">Бусад төрөл…</option></select></label>' +
           '<label id="equipmentRegistryCustomWrap" class="er-custom" hidden>Техникийн төрлийг бичих<input id="equipmentRegistryCustomType" maxlength="80" placeholder="Жишээ: Гэрэлтүүлгийн цамхаг"></label>' +
