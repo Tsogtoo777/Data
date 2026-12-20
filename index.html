@@ -2263,6 +2263,7 @@ function renderEquipmentRegistry() {
   const typeSelect=document.getElementById("equipmentRegistryType");
   let pendingInitialStatus=null;
   async function commitInitialStatus(pending){
+    if(!equipment.some(row=>String(row.id)===String(pending.equipmentId)))equipment=await api("equipment?select=*&order=name");
     if(!pending.payload){
       const preview=await previewStatusU5(pending.equipmentId);
       pending.payload={
@@ -2281,7 +2282,8 @@ function renderEquipmentRegistry() {
     renderEquipmentRegistry();
     toast('Техник бүртгэгдэж, анхны төлөв event-д хадгалагдлаа: '+pending.name);
   }
-  function showInitialStatusRetry(pending,error){
+  async function showInitialStatusRetry(pending,error){
+    try{equipment=await api("equipment?select=*&order=name");}catch(_){ }
     renderEquipment();
     renderEquipmentRegistry();
     const msg=document.getElementById('equipmentRegistryMessage');
@@ -2327,13 +2329,13 @@ function renderEquipmentRegistry() {
       });
       const equipmentId=Number(created?.[0]?.id);
       if(!Number.isSafeInteger(equipmentId)||equipmentId<=0)throw Error("Шинэ техникийн ID буцаж ирсэнгүй.");
-      equipment=await api("equipment?select=*&order=name");
       pendingInitialStatus={equipmentId,status:initialStatus,name,key:'set:'+equipmentId,requestId:crypto.randomUUID(),payload:null};
+      equipment=await api("equipment?select=*&order=name");
       submit.textContent="Анхны төлөвийг event-д хадгалж байна…";
       await commitInitialStatus(pendingInitialStatus);
     }catch(error){
       if(pendingInitialStatus?.equipmentId){
-        showInitialStatusRetry(pendingInitialStatus,error);
+        await showInitialStatusRetry(pendingInitialStatus,error);
         submit.disabled=false;submit.textContent="＋ Техник бүртгэх";
         return;
       }
