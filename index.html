@@ -2502,11 +2502,12 @@ function materialsForLoadingEquipment(equipmentId){
   .sort((a,b)=>Strifunction equipmentLocationBlockCard(item){
  const loc=locationFor(item.id),id=esc(item.id);
  const hasBlock=isBlockAssignmentEquipment(item),loading=isLoadingEquipment(item),dump=isDumpTruck(item);
- const current=hasBlock?currentBlockAssignment(item.id):null,legacy=hasBlock?loc:null;
+ const current=hasBlock?currentBlockAssignment(item.id):null,legacy=loc;
  const selectedId=loc?.location_id||current?.location_id||workLocationIdForRecord(current)||'';
  const selectedLocation=workLocationFor(selectedId);
- const locationName=selectedLocation?workLocationOptionLabel(selectedLocation):(current?[current.block_code,current.level_name].filter(Boolean).join(' / '):'Сонгоогүй');
- const visibleBaseLocation=locationName||(legacy?[legacy.block_code,legacy.level_name].filter(Boolean).join(' / '):'Байршил бүртгээгүй');
+ const legacyLocation=[legacy?.block_code,legacy?.level_name].filter(Boolean).join(' / ');
+ const currentBlock=current?[current.block_code,current.level_name].filter(Boolean).join(' / '):'';
+ const visibleBaseLocation=selectedLocation?workLocationOptionLabel(selectedLocation):(currentBlock||legacyLocation||'Байршил бүртгээгүй');
  const isWorkingDump=dump&&statusCategory(item.current_status||'')===0;
 
  const materials=loading?materialsForLoadingEquipment(item.id):[];
