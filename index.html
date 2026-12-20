@@ -1549,6 +1549,11 @@ function ensureEquipmentPanelStyles(){
   '#eq .eq-compact-card .equipment-location-block .elc-summary-combined .elc-value strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
   '#eq .eq-compact-card .equipment-location-block .elc-location-label{display:grid;grid-template-columns:60px minmax(0,1fr);align-items:center;gap:5px;font-size:9px;color:#b8c1ce}',
   '#eq .eq-compact-card .equipment-location-block .elc-location-label select{width:100%;min-width:0}',
+  '#eq .eq-compact-card .equipment-location-block .elc-location-editor{display:grid;gap:5px;min-width:0;padding:5px}',
+  '#eq .eq-compact-card .equipment-location-block .elc-location-editor label{display:grid;grid-template-columns:105px minmax(0,1fr);align-items:center;gap:5px;font-size:9px;color:#b8c1ce}',
+  '#eq .eq-compact-card .equipment-location-block .elc-location-editor select,#eq .eq-compact-card .equipment-location-block .elc-location-editor input{width:100%;min-width:0;min-height:25px;padding:3px 5px;font-size:9px}',
+  '#eq .eq-compact-card .equipment-location-block .elc-location-editor button{justify-self:end;min-height:24px;padding:3px 7px;font-size:9px}',
+  '#eq .eq-compact-card .equipment-location-block .elc-location-block-editor[open]{flex-basis:100%}',
   '#eq .eq-compact-card .equipment-location-block .elc-detail>summary{font-size:8px;line-height:1.1}',
   '#eq .eq-compact-card .equipment-location-block .elc-detail button{min-height:21px;padding:2px 5px;font-size:8px}'
  ].join('');
@@ -2153,16 +2158,15 @@ function materialTypesForLoadingEquipment(equipmentId){
 }
 function equipmentLocationBlockCard(item){
  const loc=locationFor(item.id),id=esc(item.id);
- const selectedId=loc?.location_id||'',selectedLocation=workLocationFor(selectedId);
- const locationName=selectedLocation?workLocationDisplay(selectedLocation):'Сонгоогүй';
- const loading=isLoadingEquipment(item);
- const hasBlock=isBlockAssignmentEquipment(item);
+ const hasBlock=isBlockAssignmentEquipment(item),loading=isLoadingEquipment(item);
  const current=hasBlock?currentBlockAssignment(item.id):null;
  const legacy=hasBlock?loc:null;
- const block=current?.block_code||legacy?.block_code||'Бүртгэлгүй',level=current?.level_name||legacy?.level_name||'';
- const blockName=block+(level?' / '+level:'');
- const since=current?.started_at?formatUlaanbaatarDateTime(current.started_at):'Эхлэх цаг бүртгэгдээгүй';
- const history=hasBlock?blockAssignmentListFor(item.id).filter(x=>String(x.id)!==String(current?.id)):[];
+ const selectedId=loc?.location_id||current?.location_id||workLocationIdForRecord(current)||'';
+ const selectedLocation=workLocationFor(selectedId);
+ const locationName=selectedLocation
+  ?workLocationOptionLabel(selectedLocation)
+  :(current?[current.block_code,current.level_name].filter(Boolean).join(' / '):'Сонгоогүй');
+ const blockFallback=legacy?[legacy.block_code,legacy.level_name].filter(Boolean).join(' / '):'';
  const materials=loading?materialsForLoadingEquipment(item.id):[];
  const materialTags=materials.length
   ?materials.map(row=>'<span class="elc-material-tag">'+esc(row.material_type)+(row.id&&!row._legacy&&statusEditorU5()?'<button type="button" data-remove-equipment-material="'+esc(row.id)+'" aria-label="'+esc(row.material_type)+' материалыг идэвхгүй болгох">×</button>':'')+'</span>').join('')
@@ -2170,32 +2174,30 @@ function equipmentLocationBlockCard(item){
  const materialSection=loading
   ?'<div class="elc-material-section"><span class="elc-material-icon" title="Материал" aria-label="Материал">🪨</span><div class="elc-material-list">'+materialTags+'</div></div>'
   :'';
- const locationDetails='<details class="elc-detail"><summary title="Байршил өөрчлөх" aria-label="Байршил өөрчлөх">📍</summary><div class="elc-control"><select data-equipment-location="'+id+'">'+workLocationOptions(selectedId)+'</select></div></details>';
- const blockFields=hasBlock
-  ?'<div class="elc-block-fields"><label>Шинэ блок<input data-block-switch-code="'+id+'" maxlength="40" placeholder="BL64"></label><label>Түвшин<input data-block-switch-level="'+id+'" maxlength="80" placeholder="980"></label><label class="elc-time">Блокт орсон цаг · UTC+8<input data-block-switch-start="'+id+'" type="datetime-local" value="'+esc(ulaanbaatarDateTimeInput())+'"></label><button type="button" data-save-equipment-block="'+id+'">Блок шилжүүлэх</button></div>'
-  :'';
- const blockDetails=hasBlock
-  ?'<details class="elc-detail"><summary title="Блок солих" aria-label="Блок солих">⛏</summary>'+blockFields+'</details>'
-  :'';
- const combinedLocationBlockDetails=loading
-  ?'<details class="elc-detail elc-location-block-editor"><summary title="Байршил / блок өөрчлөх" aria-label="Байршил / блок өөрчлөх">📍 ⛏</summary>'+
-    '<div class="elc-control"><label class="elc-location-label"><span aria-hidden="true">📍</span><select data-equipment-location="'+id+'">'+workLocationOptions(selectedId)+'</select></label></div>'+
-    blockFields+
+ const currentStart=current?.started_at
+  ?ulaanbaatarDateTimeInput(new Date(current.started_at))
+  :(selectedLocation?.effective_date?String(selectedLocation.effective_date).slice(0,10)+'T07:00':ulaanbaatarDateTimeInput());
+ const combinedLocationDetails=hasBlock
+  ?'<details class="elc-detail elc-location-block-editor"><summary title="Байршил сонгох, эхлэх цаг тохируулах" aria-label="Байршил сонгох, эхлэх цаг тохируулах">📍</summary>'+
+    '<div class="elc-location-editor">'+
+     '<label class="elc-location-label"><span>📍 Байршил</span><select data-equipment-work-location="'+id+'">'+workLocationOptions(selectedId)+'</select></label>'+
+     '<label class="elc-location-start-label"><span>🕒 Эхлэх цаг (UTC+8)</span><input type="datetime-local" data-equipment-work-location-start="'+id+'" value="'+esc(currentStart)+'"></label>'+
+     '<button type="button" data-save-equipment-work-location="'+id+'">Байршил хадгалах</button>'+
+    '</div>'+
    '</details>'
   :'';
+ const locationDetails='<details class="elc-detail"><summary title="Байршил өөрчлөх" aria-label="Байршил өөрчлөх">📍</summary><div class="elc-control"><select data-equipment-location="'+id+'">'+workLocationOptions(selectedId)+'</select></div></details>';
  const materialDetails=loading
   ?'<details class="elc-detail"><summary title="Материал нэмэх" aria-label="Материал нэмэх" style="display:inline-flex;align-items:center;gap:5px;padding:4px 6px;border:1px solid #7863a7;border-radius:7px;background:#302a43;color:#e4d7ff;font-size:10px;font-weight:750;cursor:pointer">＋ 🪨</summary><div class="elc-control"><select data-equipment-material="'+id+'"><option value="">Материал сонгох</option>'+MATERIAL_TYPES.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select><button type="button" data-save-equipment-material="'+id+'">＋ Нэмэх</button></div></details>'
   :'';
+ const history=hasBlock?blockAssignmentListFor(item.id).filter(x=>String(x.id)!==String(current?.id)):[];
  const historyDetails=history.length
-  ?'<details class="elc-detail elc-history"><summary title="Блокийн түүх" aria-label="Блокийн түүх">📜 '+history.length+'</summary><div class="elc-history-list">'+history.map(x=>'<div><strong>'+esc(x.block_code+' / '+x.level_name)+'</strong><small>'+esc(formatUlaanbaatarDateTime(x.started_at))+' – '+esc(formatUlaanbaatarDateTime(x.ended_at))+'</small></div>').join('')+'</div></details>'
+  ?'<details class="elc-detail elc-history"><summary title="Байршлын түүх" aria-label="Байршлын түүх">📜 '+history.length+'</summary><div class="elc-history-list">'+history.map(x=>'<div><strong>'+esc(workLocationOptionLabel(workLocationFor(x.location_id))||[x.block_code,x.level_name].filter(Boolean).join(' / '))+'</strong><small>'+esc(formatUlaanbaatarDateTime(x.started_at))+' – '+esc(formatUlaanbaatarDateTime(x.ended_at))+'</small></div>').join('')+'</div></details>'
   :'';
- const summary=loading
-  ?'<div class="elc-summary elc-summary-combined"><div class="elc-value">'+
-    '<span class="elc-inline-value" title="Байршил"><span aria-hidden="true">📍</span><strong>'+esc(locationName)+'</strong></span>'+
-    '<span class="elc-inline-value" title="Олборлолтын блок"><span aria-hidden="true">⛏</span><strong>'+esc(blockName)+'</strong></span>'+
-   '</div></div>'
-  :'<div class="elc-summary"><div class="elc-value"><small title="Байршил">📍</small><strong>'+esc(locationName)+'</strong></div>'+(hasBlock?'<div class="elc-value"><small title="Олборлолтын блок">⛏</small><strong>'+esc(blockName)+'</strong></div>':'')+'</div>';
- const editDetails=loading?combinedLocationBlockDetails:locationDetails+blockDetails;
+ const summary=hasBlock
+  ?'<div class="elc-summary elc-summary-combined"><div class="elc-value"><span class="elc-inline-value" title="Одоогийн байршил"><span aria-hidden="true">📍</span><strong>'+esc(locationName||blockFallback||'Сонгоогүй')+'</strong></span></div></div>'
+  :'<div class="elc-summary"><div class="elc-value"><small title="Байршил">📍</small><strong>'+esc(locationName||'Сонгоогүй')+'</strong></div></div>';
+ const editDetails=hasBlock?combinedLocationDetails:locationDetails;
  return '<div class="equipment-location-block" data-block-assignment-card="'+id+'">'+summary+materialSection+'<div class="elc-details">'+editDetails+materialDetails+historyDetails+'</div></div>';
 }
 function equipmentWorkingLoadingCard(item){
@@ -2224,6 +2226,56 @@ async function saveEquipmentLocation(equipmentId,locationId,input){
   toast(locationId?'Байршил хадгалагдлаа.':'Техникийн байршлыг цэвэрлэлээ.');
  }catch(error){if(input)input.value=previous;toast('Байршил хадгалах алдаа: '+String(error?.message||error));}
  finally{if(input)input.disabled=false;}
+}
+
+
+async function saveEquipmentWorkLocation(equipmentId,button){
+ if(!statusEditorU5())return toast('Байршил өөрчлөх эрх хүрэлцэхгүй.');
+ const item=equipment.find(x=>String(x.id)===String(equipmentId)),root=button?.closest('[data-block-assignment-card]');
+ if(!item||!isBlockAssignmentEquipment(item)||!root)return;
+ const selectedId=String(root.querySelector('[data-equipment-work-location]')?.value||'').trim();
+ const localStart=String(root.querySelector('[data-equipment-work-location-start]')?.value||'').trim();
+ if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(localStart))return toast('Байршилд орсон огноо, цагийг сонгоно уу.');
+ const selected=selectedId?workLocationFor(selectedId):null;
+ if(selectedId&&(!selected||selected.is_active===false))return toast('Идэвхтэй байршил сонгоно уу.');
+ if(selected&&((selected.block_code&&!selected.level_name)||(!selected.block_code&&selected.level_name)))return toast('Байршлын мастер бүртгэлийн BL дугаар, түвшинг шалгана уу.');
+ if(selected?.block_code&&!selected.effective_date)return toast('Энэ BL байршилд хүчинтэй огноо бүртгээгүй байна. Байршлын бүртгэлээс огноог нэмнэ үү.');
+ const startedAt=new Date(localStart+':00+08:00');
+ if(!Number.isFinite(startedAt.getTime()))return toast('Огноо, цагийн утга буруу байна.');
+ const current=currentBlockAssignment(equipmentId);
+ const previousId=String(locationFor(equipmentId)?.location_id||current?.location_id||workLocationIdForRecord(current)||'');
+ if(previousId===selectedId&&((!selectedId&&!current)||(!current)||(String(current.location_id||'')===selectedId&&current.location_id)))return toast('Энэ байршил аль хэдийн сонгогдсон байна.');
+ const nextLabel=selected?workLocationOptionLabel(selected):'Байршилгүй';
+ const previousLabel=previousId?workLocationOptionLabel(workLocationFor(previousId)):(current?[current.block_code,current.level_name].filter(Boolean).join(' / '):'Байршилгүй');
+ const summary=item.name+'\n'+previousLabel+' → '+nextLabel+'\nХүчинтэй эхлэх цаг: '+formatUlaanbaatarDateTime(startedAt.toISOString());
+ if(!await AppDialog.confirm(summary,{title:'Байршил шилжүүлэх',confirmText:'Байршил хадгалах'}))return;
+ button.disabled=true;button.textContent='Хадгалж байна…';
+ try{
+  await apiRpc('set_equipment_work_location',{
+   p_equipment_id:Number(equipmentId),
+   p_location_id:selectedId?Number(selectedId):null,
+   p_started_at:startedAt.toISOString()
+  });
+  [equipmentBlockAssignments,blockLocations]=await Promise.all([
+   apiAll('equipment_block_assignments?select=*&order=started_at.desc'),
+   api('equipment_block_locations?select=*')
+  ]);
+  await saveOfflineSnapshot();
+  renderEquipment();
+  if(document.getElementById('production')?.style.display!=='none'){
+   captureProductionRows();
+   Object.values(productionDraftRowsByGroup).flat().forEach(row=>{
+    if(String(row.equipmentId)===String(equipmentId)||String(row.dumpId)===String(equipmentId))row.locationId=selectedId;
+   });
+   renderProductionRows();
+  }
+  toast(item.name+' · '+nextLabel+' байршилд бүртгэгдлээ.');
+ }catch(error){
+  toast('Байршил хадгалах алдаа: '+String(error?.message||error));
+ }finally{
+  const refreshed=document.querySelector('[data-save-equipment-work-location="'+CSS.escape(String(equipmentId))+'"]');
+  if(refreshed){refreshed.disabled=false;refreshed.textContent='Байршил хадгалах';}
+ }
 }
 
 async function refreshLoadingEquipmentMaterials(){
@@ -2484,7 +2536,7 @@ function productionRowHtml(state,index){
  const dump=equipment.find(x=>String(x.id)===String(defaultDumpId));
  const truck=!!item&&is830(item),drill=activeProductionGroup==='drill'||(!!item&&isDrill(item));
  const op=state.operator_name||getOperator(item?.id),hours=productionShiftHours();
- const defaultLocationId=locationFor(item?.id)?.location_id||locationFor(dump?.id)?.location_id||'';
+ const defaultLocationId=locationFor(item?.id)?.location_id||locationFor(dump?.id)?.location_id||currentBlockAssignment(dump?.id||item?.id)?.location_id||'';
  const currentLocationId=state.locationId||defaultLocationId;
  const currentLocationLabel=state.locationLabel||state.blockCode||'';
  const locationOptions=productionLocationOptions(currentLocationId,currentLocationLabel);
@@ -2559,7 +2611,7 @@ function syncAssignedDumpProductionRows(rows=productionDraftRowsByGroup.truck||[
      _autoAssignedDumpRow:true,
      operator_name:getOperator(dump.id)||'',
      dump_operator_name:getOperator(loader.id)||'',
-     locationId:locationFor(dump.id)?.location_id||locationFor(loader.id)?.location_id||'',
+     locationId:locationFor(dump.id)?.location_id||locationFor(loader.id)?.location_id||currentBlockAssignment(loader.id)?.location_id||'',
      hours:{},
      _savedByHour:{},
      _recordMetaByHour:{}
@@ -2682,7 +2734,7 @@ async function saveProductionOnce(){
   const productionMaterial=drill?null:(d.material||materialForLoadingEquipment(dumpId));
   if(!drill&&!productionMaterial)throw Error((i+1)+'-р мөр: материал сонгоно уу. Экскаватор / ачигч дээр материал тохируулаагүй бол эндээс сонгож болно.');
   if(drill&&!d.productionType)throw Error((i+1)+'-р мөр: цооногийн төрөл сонгоно уу.');
-  const defaultLocationId=locationFor(item.id)?.location_id||locationFor(dump?.id)?.location_id||null;
+  const defaultLocationId=locationFor(item.id)?.location_id||locationFor(dump?.id)?.location_id||currentBlockAssignment(dump?.id||item.id)?.location_id||null;
   const selectedLocation=workLocationFor(d.locationId||defaultLocationId);
   const legacyLocation=locationFor(truck?dump?.id:item.id)||{};
   for(const h of hours){
@@ -2711,8 +2763,8 @@ async function saveProductionOnce(){
     dump_equipment_id:dumpId,
     dump_operator_name:dumpId?(d.dump_operator_name||savedRecord?.dump_operator_name||getOperator(dumpId)||null):null,
     material_type:productionMaterial||null,
-    location_id:selectedLocation?.id??savedRecord?.location_id??null,
-    location_label:selectedLocation?workLocationDisplay(selectedLocation):(savedRecord?.location_label||null),
+    location_id:selectedLocation?.id??blockAssignment?.location_id??savedRecord?.location_id??null,
+    location_label:selectedLocation?workLocationOptionLabel(selectedLocation):(workLocationOptionLabel(workLocationFor(blockAssignment?.location_id))||savedRecord?.location_label||null),
     block_assignment_id:blockAssignment?.id??savedRecord?.block_assignment_id??null,
     block_code:blockAssignment?.block_code??savedRecord?.block_code??(blockEquipmentId?null:legacyLocation.block_code??null),
     level_name:blockAssignment?.level_name??savedRecord?.level_name??(blockEquipmentId?null:legacyLocation.level_name??null),
@@ -3113,6 +3165,8 @@ document.addEventListener("click", async function(event) {
     exportAll();
     return;
   }
+  const saveWorkLocationButton=event.target.closest('[data-save-equipment-work-location]');
+  if(saveWorkLocationButton){await saveEquipmentWorkLocation(saveWorkLocationButton.dataset.saveEquipmentWorkLocation,saveWorkLocationButton);return;}
   const saveMaterialButton=event.target.closest('[data-save-equipment-material]');
   if(saveMaterialButton){await saveEquipmentMaterial(saveMaterialButton.dataset.saveEquipmentMaterial);return;}
   const removeMaterialButton=event.target.closest('[data-remove-equipment-material]');
