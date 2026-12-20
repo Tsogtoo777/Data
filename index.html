@@ -1036,6 +1036,11 @@ function statusClass(status) { const i=DataStatusCatalog.index(status === "IT Х
 const STATUS_CATEGORIES = DataStatusCatalog.categories.map(x=>x.name);
 const STATUS_GROUPS = DataStatusCatalog.categories.map(x=>x.statuses);
 function statusCategory(status) { return DataStatusCatalog.index(status === "IT Хүлээлт | ЭЦС" ? "IT Сүлжээний асуудал" : status); }
+function statusIconSymbol(status){
+ const icons=["⛏","⏸","☕","⚙","🛠","⚠","📦","🌦"];
+ const index=statusCategory(status);
+ return index>=0&&index<icons.length?icons[index]:"•";
+}
 const OPERATOR_OPTIONAL_STATUSES = new Set(["IT Сүлжээний асуудал", "IT Хүлээлт | ЭЦС", "Түргэн элэгдэх гэнэтийн | ЭЦС", "Экскаватор Төлөвлөгөөт засварт зогссон | ЭЦС", "Механик хүлээлт | ЭЦС", "Цахилгаанчин хүлээлт | ЭЦС", "Механик гэнэтийн үзлэг | ЭЦС", "Тосолгоо хүлээлт | ЭЦС", "Станц харилцаа холбооны гэмтэл завсар | ЭЦС", "Цахилгаан систем | ЭЦС", "Сэлбэг хүлээлт | ЭЦС", "Гидрийн систем | ЭЦС", "Гидрийн шланк | ЭЦС", "Гидрийн цилиндр | ЭЦС", "Засвар хүлээгдэж байгаа | ЭЦС", "Засварчин хүрэлцээгүй | ЭЦС", "Хөдөлгүүр засвар | ЭЦС", "Тормозны систем | ЭЦС", "Хүч дамжуулах анги | ЭЦС", "Хөргөлт, халаалтын систем | ЭЦС", "Гагнуурын ажил | ЭЦС", "Явах анги | ЭЦС", "Хийн систем Бусад | ЭЦС", "Дугуй | ЭЦС", "Түлшний систем | ЭЦС", "Тосолгооны систем | ЭЦС", "Гэрээт гэнэтийн үзлэг | ЭЦС", "Засвар цаг хэтрэлт/ мото.цаг/ | ЭЦС", "Асаалтын систем | ЭЦС", "Усны систем | ЭЦС", "Агаарын систем | ЭЦС", "Ажлын багаж | ЭЦС", "Удирдлагын систем | ЭЦС", "Кабин засвар | ЭЦС", "Шат тавцан | ЭЦС", "Дамарны гэмтэл, засвар | ЭЦС", "Цамхагийн засвар | ЭЦС", "Механик төлөвлөгөөт үзлэг | ЭЦС", "Техник үйлчилгээ (мот.цаг) | ЭЦС", "Гэрээт компани засвар | ЭЦС", "Тосолгоо үйлчилгээ тос масло нэмэх | ЭЦС", "Төлөвлөгөөт түргэн элэгдэх | ЭЦС", "Сэлбэггүй зогссон | ЭЦС", "Хангамжаас шалтгаалсан | ЭЦС", "Түлш, тосгүй | ЭЦС", "Цаг агаарын саатал, хүндрэл | ЭЦС", "Захиргааны шийдвэрээр зогсоосон сул зогсолт | ЭЦС", "Өөр төсөлд ажиллах | ЭЦС", "Цахилгаан тасралт Төвийн шугам | ЭЦС", "Дэд бүтэцийн цахилгааны гэмтэл Өндрийн | ЭЦС", "Үйлчилгээний машин дутагдалтай | ЭЦС", "Улсын байгууллага хяналт шалгалт | ЭЦС"]);
 function operatorOptionalForStatus(status) { return OPERATOR_OPTIONAL_STATUSES.has(status); }
 function showStatusCategories() {
@@ -1359,10 +1364,13 @@ document.addEventListener('click',function(event){
 function equipmentCardHtml(x){
  const operator=getOperator(x.id);
  const currentStatus=x.current_status||"Бэлэн нөөцөнд зогсож байна | ЭЦС";
- const headerStatusClass=statusClass(currentStatus);
+ const headerStatusClass=statusClass(currentStatus),statusIcon=statusIconSymbol(currentStatus);
+ const cardName=String(x.display_name||'').trim()||x.name;
+ const statusHtml=window.DataEventOfflineBridge?.visualStatusHtml?.(x)||'<span class="status-chip '+headerStatusClass+'">'+esc(currentStatus)+'</span>';
  return '<div class="eq eq-compact-card">'+
   '<div class="eq-card-heading '+headerStatusClass+'" title="'+esc(currentStatus)+'">'+
-   '<div class="name">'+esc(x.name)+'</div><div class="type">'+esc(x.equipment_type||'')+'</div>'+
+   '<div class="eq-name-wrap"><span class="eq-status-icon" aria-hidden="true">'+statusIcon+'</span><div class="name" title="'+esc(cardName)+'">'+esc(cardName)+'</div></div>'+
+   '<div class="type">'+esc(x.equipment_type||'')+'</div>'+
   '</div>'+
   '<div class="operator-row">'+rosterOperatorPicker(x,operator)+
    '<button aria-label="Оператор цэвэрлэх" data-clear-operator-id="'+esc(x.id)+'">×</button>'+
@@ -1370,7 +1378,7 @@ function equipmentCardHtml(x){
   equipmentWorkingLoadingCard(x)+
   '<div class="eq-status-row">'+
    '<div class="current" data-offline-status-for="'+esc(x.id)+'">'+
-    (window.DataEventOfflineBridge?.visualStatusHtml?.(x)||'<span class="status-chip '+statusClass(currentStatus)+'">'+esc(currentStatus)+'</span>')+
+    '<span class="eq-status-icon-inline" title="'+esc(currentStatus)+'" aria-hidden="true">'+statusIcon+'</span>'+statusHtml+
    '</div>'+
    '<button class="status-trigger" data-open-status="'+esc(x.id)+'">Төлөв ▾</button>'+
   '</div>'+
@@ -1497,6 +1505,12 @@ function ensureEquipmentPanelStyles(){
   '#eq .eq-compact-card .eq-card-heading.status-unclassified{background:#605C70!important;color:#fff!important;border-color:#777184!important}',
   '#eq .eq-compact-card .eq-card-heading .name,#eq .eq-compact-card .eq-card-heading .type{color:inherit!important}',
   '#eq .eq-compact-card .eq-card-heading .name{font-size:12px;line-height:1.15;font-weight:900}',
+  '#eq .eq-compact-card .eq-name-wrap{display:flex;align-items:center;gap:5px;flex:1;min-width:0}',
+  '#eq .eq-compact-card .eq-name-wrap .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+  '#eq .eq-compact-card .eq-status-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 17px;width:17px;height:17px;border-radius:5px;background:#00000017;font-size:12px;line-height:1}',
+  '#eq .eq-compact-card .eq-status-icon-inline{display:inline-flex;align-items:center;justify-content:center;flex:0 0 15px;width:15px;height:15px;margin-right:4px;font-size:11px;line-height:1}',
+  '#eq .eq-compact-card .eq-status-row .current{display:flex;align-items:center;gap:2px;min-width:0}',
+  '#equipmentRegistry .er-status-icon{display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;margin-right:5px;border-radius:5px;background:#ffffff12}',
   '#eq .eq-compact-card .eq-card-heading .type{font-size:8px;opacity:.84}',
   '#eq .eq-compact-card .operator-row{display:flex;align-items:center;gap:4px;min-width:0;margin:0}',
   '#eq .eq-compact-card .eq-card-heading .name{flex:1;min-width:0;font-size:13px;line-height:1.15;font-weight:850;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
@@ -1859,13 +1873,14 @@ function renderEquipmentRegistry() {
       '<form id="equipmentRegistryForm" class="er-form">' +
         '<div class="er-form-title"><div><div class="er-eyebrow">NEW EQUIPMENT</div><h3>Шинэ техник бүртгэх</h3></div><span>Заавал бөглөх</span></div>' +
         '<div class="er-fields">' +
-          '<label>Техникийн нэр<input id="equipmentRegistryName" maxlength="120" placeholder="Жишээ: KOMATSU WA 900-8R" required autocomplete="off"></label>' +
-          '<label>Техникийн төрөл<select id="equipmentRegistryType" required><option value="">Төрөл сонгох</option>' +
+          '<label>Албан ёсны нэр<input id="equipmentRegistryName" maxlength="120" placeholder="Жишээ: KOMATSU WA 900-8R" required autocomplete="off"></label>' +
+          '<label>Карт дээр харагдах нэр<input id="equipmentRegistryDisplayName" maxlength="50" placeholder="Жишээ: WA900" required autocomplete="off"></label>' +
+          '<label>Техникийн төрөл<select id="equipmentRegistryType" required><option value="">Төрөл сонгох</option>'
             EQUIPMENT_TYPE_OPTIONS.map(type=>'<option value="'+esc(type)+'">'+esc(type)+'</option>').join('') +
             '<option value="__custom">Бусад төрөл…</option></select></label>' +
           '<label id="equipmentRegistryCustomWrap" class="er-custom" hidden>Техникийн төрлийг бичих<input id="equipmentRegistryCustomType" maxlength="80" placeholder="Жишээ: Гэрэлтүүлгийн цамхаг"></label>' +
         '</div>' +
-        '<div class="er-form-footer"><small>Давхардсан нэртэй техник бүртгэхгүй. ID автоматаар үүснэ. Анхны төлөвийг “Бэлэн нөөцөнд зогсож байна” гэж тохируулна.</small><button id="equipmentRegistrySubmit" class="er-primary" type="submit">＋ Техник бүртгэх</button></div>' +
+        '<div class="er-form-footer"><small>Албан ёсны нэр импорт, Excel/ERP тулгалтад ашиглагдана. Картын нэр самбар дээр харагдана. Хоёр нэр давхцахгүй байна. Анхны төлөв автоматаар тохирно.</small><button id="equipmentRegistrySubmit" class="er-primary" type="submit">＋ Техник бүртгэх</button></div>' +
         '<p id="equipmentRegistryMessage" class="er-message" role="status"></p>' +
       '</form>' : '') +
     '<section class="er-list"><div class="er-list-head"><div><div class="er-eyebrow">REGISTERED EQUIPMENT</div><h3>Бүртгэлтэй техникүүд</h3></div><input id="equipmentRegistrySearch" type="search" placeholder="Нэр, төрөл, ID-аар хайх" aria-label="Техник хайх"></div>' +
@@ -1904,11 +1919,11 @@ function renderEquipmentRegistry() {
   document.head.append(style);
   function drawTable(query=""){
     const q=String(query||"").trim().toLocaleLowerCase();
-    const filtered=rows.filter(x=>[x.name,x.equipment_type,String(x.id)].some(v=>String(v||"").toLocaleLowerCase().includes(q)));
+    const filtered=rows.filter(x=>[x.name,x.display_name,x.equipment_type,String(x.id)].some(v=>String(v||"").toLocaleLowerCase().includes(q)));
     const target=document.getElementById("equipmentRegistryRows");
     target.innerHTML=filtered.length ?
-      '<div class="er-table-wrap"><table class="er-table"><thead><tr><th>ID</th><th>Техникийн нэр</th><th>Төрөл</th><th>Одоогийн төлөв</th></tr></thead><tbody>'+
-      filtered.map(x=>'<tr><td>'+esc(x.id)+'</td><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.equipment_type||"—")+'</td><td>'+esc(x.current_status||"Бэлэн нөөцөнд зогсож байна | ЭЦС")+'</td></tr>').join("")+
+      '<div class="er-table-wrap"><table class="er-table"><thead><tr><th>ID</th><th>Картын нэр</th><th>Албан ёсны нэр</th><th>Төрөл</th><th>Одоогийн төлөв</th></tr></thead><tbody>'+
+      filtered.map(x=>'<tr><td>'+esc(x.id)+'</td><td><b>'+esc(String(x.display_name||"").trim()||x.name)+'</b></td><td>'+esc(x.name)+'</td><td>'+esc(x.equipment_type||"—")+'</td><td><span class="er-status-icon" aria-hidden="true">'+statusIconSymbol(x.current_status||"")+'</span>'+esc(x.current_status||"Бэлэн нөөцөнд зогсож байна | ЭЦС")+'</td></tr>').join("")+
       '</tbody></table></div>' : '<div class="er-empty">Техник олдсонгүй.</div>';
   }
   drawTable();
@@ -1927,6 +1942,7 @@ function renderEquipmentRegistry() {
   form.addEventListener("submit",async event=>{
     event.preventDefault();
     const name=document.getElementById("equipmentRegistryName").value.trim();
+    const displayName=document.getElementById("equipmentRegistryDisplayName").value.trim();
     const selectedType=typeSelect.value;
     const equipmentType=selectedType==="__custom"
       ? document.getElementById("equipmentRegistryCustomType").value.trim()
@@ -1936,13 +1952,16 @@ function renderEquipmentRegistry() {
     message.textContent="";
     message.classList.remove("is-error");
     if(!statusEditorU5()){message.textContent="Техник бүртгэх эрх хүрэлцэхгүй.";message.classList.add("is-error");return;}
-    if(!name||!equipmentType){message.textContent="Техникийн нэр, төрлийг бөглөнө үү.";message.classList.add("is-error");return;}
+    if(!name||!displayName||!equipmentType){message.textContent="Албан ёсны нэр, картын нэр, төрлийг бөглөнө үү.";message.classList.add("is-error");return;}
+    if(displayName.length>50){message.textContent="Картын нэр 50 тэмдэгтээс урт байж болохгүй.";message.classList.add("is-error");return;}
     const duplicate=equipment.find(x=>String(x.name||"").trim().toLocaleLowerCase()===name.toLocaleLowerCase());
-    if(duplicate){message.textContent="Ийм нэртэй техник бүртгэлтэй байна (ID: "+duplicate.id+").";message.classList.add("is-error");return;}
+    if(duplicate){message.textContent="Ийм албан ёсны нэртэй техник бүртгэлтэй байна (ID: "+duplicate.id+").";message.classList.add("is-error");return;}
+    const duplicateDisplay=equipment.find(x=>String(x.display_name||"").trim().toLocaleLowerCase()===displayName.toLocaleLowerCase());
+    if(duplicateDisplay){message.textContent="Ийм картын нэртэй техник бүртгэлтэй байна (ID: "+duplicateDisplay.id+").";message.classList.add("is-error");return;}
     submit.disabled=true;submit.textContent="Хадгалж байна…";
     try{
       await api("equipment",{method:"POST",headers:{"Prefer":"return=minimal"},body:JSON.stringify({
-        name,equipment_type:equipmentType,current_status:"Бэлэн нөөцөнд зогсож байна | ЭЦС",updated_at:new Date().toISOString()
+        name,display_name:displayName,equipment_type:equipmentType,current_status:"Бэлэн нөөцөнд зогсож байна | ЭЦС",updated_at:new Date().toISOString()
       })});
       equipment=await api("equipment?select=*&order=name");
       await saveOfflineSnapshot();
