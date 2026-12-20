@@ -2176,7 +2176,7 @@ function renderWorkLocationRegistry(){
 }
 const EQUIPMENT_TYPE_OPTIONS = [
   "Автогрейдер","Автосамосвал","Ачигч","Бульдозер",
-  "Дрилл","Ковшит ачигч","Туслах техник","Экскаватор"
+  "Дрилл","Ковшит ачигч","Туслах техник","Экскаватор","Бусад"
 ];
 function renderEquipmentRegistry() {
   const host=document.getElementById("equipmentRegistry");
@@ -5944,7 +5944,7 @@ window.renderOperatorRegistry=render;
  const original=window.renderEquipmentRegistry;
  if(typeof original!=='function'||original.__editEnhanced)return;
  function escText(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
- const TYPE_OPTIONS=["Автогрейдер","Автосамосвал","Ачигч","Бульдозер","Дрилл","Ковшит ачигч","Туслах техник","Экскаватор"];
+ const TYPE_OPTIONS=["Автогрейдер","Автосамосвал","Ачигч","Бульдозер","Дрилл","Ковшит ачигч","Туслах техник","Экскаватор","Бусад"];
  function enhance(){
   const host=document.getElementById('equipmentRegistry');
   if(!host)return;
