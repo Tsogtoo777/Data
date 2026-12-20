@@ -2054,8 +2054,10 @@ function workLocationOptions(selectedId,legacyLabel=''){
  return html;
 }
 function locationSummaryForEquipment(equipmentId){
- const row=locationFor(equipmentId);
- return row?workLocationDisplay(workLocationFor(row.location_id))||[row.block_code,row.level_name].filter(Boolean).join(' · '):'';
+ const row=locationFor(equipmentId),current=currentBlockAssignment(equipmentId);
+ const locationId=row?.location_id||current?.location_id||workLocationIdForRecord(current);
+ const master=workLocationFor(locationId);
+ return master?workLocationOptionLabel(master):(row?[row.block_code,row.level_name].filter(Boolean).join(' · '):current?[current.block_code,current.level_name].filter(Boolean).join(' · '):'');
 }
 function loadingAssignmentFor(dumpId){return workingAssignments.find(x=>String(x.dump_equipment_id)===String(dumpId));}
 function loadingEquipmentForDump(dumpId){const link=loadingAssignmentFor(dumpId);return link?equipment.find(x=>String(x.id)===String(link.loading_equipment_id)):null;}
