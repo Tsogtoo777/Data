@@ -1152,7 +1152,7 @@ async function globalUndoQ6(){
  }catch(error){if(definitiveFailureQ6(error))statusPendingU5.delete('global-undo');void AppDialog.alert('Буцаалт батлагдсангүй: '+error.message+'\nОдоогийн төлөв, өөрчлөлтийн түүхийг шалгана уу.');}
  finally{statusActionBusyU5=false;if(button)button.disabled=false;}
 }
-function meterCardQ6(item){if(!statusEditorU5())return '';const id=esc(item.id),last=meterLatestQ6.get(String(item.id)),lastKm=kmLatestQ7.get(String(item.id));return '<div class="readings-row-q7"><div><label>Моточаг<input type="text" inputmode="decimal" data-meter-q6="'+id+'" placeholder="Заалт → Enter" autocomplete="off" aria-label="'+esc(item.name)+' моточаг"></label><small data-meter-msg-q6="'+id+'">'+(last?'Сүүлийн: '+esc(last.smu):'Заавал биш')+'</small></div><div><label>Км<input type="text" inputmode="decimal" data-km-q7="'+id+'" placeholder="Заалт → Enter" autocomplete="off" aria-label="'+esc(item.name)+' км"></label><small data-km-msg-q7="'+id+'">'+(lastKm?'Сүүлийн: '+esc(lastKm.km):'Заавал биш')+'</small></div></div>';}
+function meterCardQ6(item){if(!statusEditorU5())return '';const id=esc(item.id),last=meterLatestQ6.get(String(item.id)),lastKm=kmLatestQ7.get(String(item.id));return '<div class="readings-row-q7"><div><label title="Моточаг"><span class="eq-metric-icon" aria-hidden="true">⏱</span><input type="text" inputmode="decimal" data-meter-q6="'+id+'" placeholder="Заалт → Enter" autocomplete="off" aria-label="'+esc(item.name)+' моточаг"></label><small data-meter-msg-q6="'+id+'">'+(last?'Сүүлийн: '+esc(last.smu):'Заавал биш')+'</small></div><div><label title="Километр"><span class="eq-metric-icon" aria-hidden="true">📏</span><input type="text" inputmode="decimal" data-km-q7="'+id+'" placeholder="Заалт → Enter" autocomplete="off" aria-label="'+esc(item.name)+' км"></label><small data-km-msg-q7="'+id+'">'+(lastKm?'Сүүлийн: '+esc(lastKm.km):'Заавал биш')+'</small></div></div>';}
 function leaveMeterQ6(input){input.blur();}
 async function saveMeterQ6(input){
  if(input.disabled||!statusEditorU5())return;let value;try{value=MeterCoreQ6.parseValue(input.value);}catch(e){void AppDialog.alert(e.message);return;}if(value===null){leaveMeterQ6(input);return;}
@@ -1358,15 +1358,19 @@ document.addEventListener('click',function(event){
 
 function equipmentCardHtml(x){
  const operator=getOperator(x.id);
+ const currentStatus=x.current_status||"Бэлэн нөөцөнд зогсож байна | ЭЦС";
+ const headerStatusClass=statusClass(currentStatus);
  return '<div class="eq eq-compact-card">'+
-  '<div class="eq-card-heading"><div class="name">'+esc(x.name)+'</div><div class="type">'+esc(x.equipment_type||'')+'</div></div>'+
+  '<div class="eq-card-heading '+headerStatusClass+'" title="'+esc(currentStatus)+'">'+
+   '<div class="name">'+esc(x.name)+'</div><div class="type">'+esc(x.equipment_type||'')+'</div>'+
+  '</div>'+
   '<div class="operator-row">'+rosterOperatorPicker(x,operator)+
    '<button aria-label="Оператор цэвэрлэх" data-clear-operator-id="'+esc(x.id)+'">×</button>'+
   '</div>'+
   equipmentWorkingLoadingCard(x)+
   '<div class="eq-status-row">'+
    '<div class="current" data-offline-status-for="'+esc(x.id)+'">'+
-    (window.DataEventOfflineBridge?.visualStatusHtml?.(x)||'<span class="status-chip '+statusClass(x.current_status||"Бэлэн нөөцөнд зогсож байна | ЭЦС")+'">'+esc(x.current_status||"Бэлэн нөөцөнд зогсож байна | ЭЦС")+'</span>')+
+    (window.DataEventOfflineBridge?.visualStatusHtml?.(x)||'<span class="status-chip '+statusClass(currentStatus)+'">'+esc(currentStatus)+'</span>')+
    '</div>'+
    '<button class="status-trigger" data-open-status="'+esc(x.id)+'">Төлөв ▾</button>'+
   '</div>'+
@@ -1488,7 +1492,13 @@ function ensureEquipmentPanelStyles(){
  style.textContent += [
   /* Compact fleet card: roughly half the former vertical stack. */
   '#eq .eq-compact-card{display:flex;flex-direction:column;gap:4px;min-width:0;padding:7px!important;border-radius:9px}',
-  '#eq .eq-compact-card .eq-card-heading{display:flex;align-items:baseline;justify-content:space-between;gap:7px;min-width:0}',
+  '#eq .eq-compact-card .eq-card-heading{display:flex;align-items:baseline;justify-content:space-between;gap:7px;min-width:0;margin:-7px -7px 1px;padding:5px 7px;border:1px solid transparent;border-radius:8px 8px 4px 4px;min-height:25px;box-sizing:border-box}',
+  '#eq .eq-compact-card .eq-card-heading.status-cat0,#eq .eq-compact-card .eq-card-heading.status-cat1,#eq .eq-compact-card .eq-card-heading.status-cat2,#eq .eq-compact-card .eq-card-heading.status-cat3,#eq .eq-compact-card .eq-card-heading.status-cat4,#eq .eq-compact-card .eq-card-heading.status-cat5,#eq .eq-compact-card .eq-card-heading.status-cat6,#eq .eq-compact-card .eq-card-heading.status-cat7{border-color:transparent!important}',
+  '#eq .eq-compact-card .eq-card-heading.status-unclassified{background:#605C70!important;color:#fff!important;border-color:#777184!important}',
+  '#eq .eq-compact-card .eq-card-heading .name,#eq .eq-compact-card .eq-card-heading .type{color:inherit!important}',
+  '#eq .eq-compact-card .eq-card-heading .name{font-size:12px;line-height:1.15;font-weight:900}',
+  '#eq .eq-compact-card .eq-card-heading .type{font-size:8px;opacity:.84}',
+  '#eq .eq-compact-card .operator-row{display:flex;align-items:center;gap:4px;min-width:0;margin:0}',
   '#eq .eq-compact-card .eq-card-heading .name{flex:1;min-width:0;font-size:13px;line-height:1.15;font-weight:850;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
   '#eq .eq-compact-card .eq-card-heading .type{flex:0 1 auto;min-width:0;margin:0;font-size:9px;line-height:1.15;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
   '#eq .eq-compact-card .operator-row{display:flex;align-items:center;gap:4px;min-width:0;margin:0}',
@@ -1511,7 +1521,9 @@ function ensureEquipmentPanelStyles(){
   '#eq .eq-compact-card .status-trigger{width:100%;min-width:0;min-height:27px!important;margin:0!important;padding:4px 5px!important;font-size:9px!important;line-height:1.1;white-space:nowrap}',
   '#eq .eq-compact-card .readings-row-q7{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin:0!important}',
   '#eq .eq-compact-card .readings-row-q7>div{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;min-width:0}',
-  '#eq .eq-compact-card .readings-row-q7 label{display:grid;grid-template-columns:43px minmax(0,1fr);align-items:center;gap:3px;font-size:9px!important;line-height:1.1}',
+  '#eq .eq-compact-card .readings-row-q7 label{display:grid;grid-template-columns:18px minmax(0,1fr);align-items:center;gap:3px;font-size:9px!important;line-height:1.1}',
+  '#eq .eq-compact-card .eq-metric-icon{display:inline-flex;align-items:center;justify-content:center;font-size:12px;line-height:1;width:18px;height:22px}',
+  '#eq .eq-compact-card .readings-row-q7 label input{min-width:0}',
   '#eq .eq-compact-card .readings-row-q7 input{width:100%;min-width:0;min-height:26px!important;margin:0!important;padding:3px 5px!important;font-size:10px!important}',
   '#eq .eq-compact-card .readings-row-q7 small{grid-column:2;min-height:9px!important;margin:0!important;font-size:8px!important;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
   '#eq .eq-compact-card .equipment-location-block{min-width:0;margin:0!important;padding:4px 5px!important;border-radius:6px!important}',
@@ -1525,7 +1537,15 @@ function ensureEquipmentPanelStyles(){
   '#eq .eq-compact-card .equipment-location-block .elc-material-tag{padding:2px 4px;font-size:8px;line-height:1.1}',
   '#eq .eq-compact-card .equipment-location-block .elc-details{gap:7px;margin-top:3px;padding-top:3px}',
   '#eq .eq-compact-card .equipment-location-block .elc-summary-combined{grid-template-columns:minmax(0,1fr)}',
-  '#eq .eq-compact-card .equipment-location-block .elc-summary-combined .elc-value{display:grid;grid-template-columns:78px minmax(0,1fr);align-items:center;gap:4px}',
+  '#eq .eq-compact-card .equipment-location-block .elc-summary-combined .elc-value{display:flex;flex-direction:row;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}',
+  '#eq .eq-compact-card .equipment-location-block .elc-inline-value{display:inline-flex;align-items:center;gap:3px;min-width:0;max-width:100%}',
+  '#eq .eq-compact-card .equipment-location-block .elc-inline-value>span{flex:0 0 auto;font-size:9px;line-height:1}',
+  '#eq .eq-compact-card .equipment-location-block .elc-inline-value strong{min-width:0;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+  '#eq .eq-compact-card .equipment-location-block .elc-material-section{display:flex;align-items:center;gap:4px;min-width:0}',
+  '#eq .eq-compact-card .equipment-location-block .elc-material-icon{font-size:10px;line-height:1}',
+  '#eq .eq-compact-card .equipment-location-block .elc-detail>summary{display:inline-flex;align-items:center;justify-content:center;min-width:22px;min-height:20px;padding:2px 5px;border:1px solid #4b5360;border-radius:5px;background:#252b34;font-size:10px;line-height:1}',
+  '#eq .eq-compact-card .equipment-location-block .elc-material-section .elc-material-list{margin:0}',
+  '#eq .eq-compact-card .equipment-location-block .elc-detail[open]>summary{border-color:#a77b54;color:#ffd29f}',
   '#eq .eq-compact-card .equipment-location-block .elc-summary-combined .elc-value strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
   '#eq .eq-compact-card .equipment-location-block .elc-location-label{display:grid;grid-template-columns:60px minmax(0,1fr);align-items:center;gap:5px;font-size:9px;color:#b8c1ce}',
   '#eq .eq-compact-card .equipment-location-block .elc-location-label select{width:100%;min-width:0}',
@@ -2109,7 +2129,7 @@ function materialTypesForLoadingEquipment(equipmentId){
 function equipmentLocationBlockCard(item){
  const loc=locationFor(item.id),id=esc(item.id);
  const selectedId=loc?.location_id||'',selectedLocation=workLocationFor(selectedId);
- const locationName=selectedLocation?workLocationDisplay(selectedLocation):'Сонгогүй';
+ const locationName=selectedLocation?workLocationDisplay(selectedLocation):'Сонгоогүй';
  const loading=isLoadingEquipment(item);
  const hasBlock=isBlockAssignmentEquipment(item);
  const current=hasBlock?currentBlockAssignment(item.id):null;
@@ -2123,30 +2143,33 @@ function equipmentLocationBlockCard(item){
   ?materials.map(row=>'<span class="elc-material-tag">'+esc(row.material_type)+(row.id&&!row._legacy&&statusEditorU5()?'<button type="button" data-remove-equipment-material="'+esc(row.id)+'" aria-label="'+esc(row.material_type)+' материалыг идэвхгүй болгох">×</button>':'')+'</span>').join('')
   :'<small>Материал бүртгээгүй</small>';
  const materialSection=loading
-  ?'<div class="elc-material-section"><small style="display:block;margin-top:5px;color:#aeb8c6;font-size:9px;font-weight:700">МАТЕРИАЛЫН ЖАГСААЛТ</small><div class="elc-material-list">'+materialTags+'</div></div>'
+  ?'<div class="elc-material-section"><span class="elc-material-icon" title="Материал" aria-label="Материал">🪨</span><div class="elc-material-list">'+materialTags+'</div></div>'
   :'';
- const locationDetails='<details class="elc-detail"><summary>Байршил өөрчлөх ▾</summary><div class="elc-control"><select data-equipment-location="'+id+'">'+workLocationOptions(selectedId)+'</select></div></details>';
+ const locationDetails='<details class="elc-detail"><summary title="Байршил өөрчлөх" aria-label="Байршил өөрчлөх">📍</summary><div class="elc-control"><select data-equipment-location="'+id+'">'+workLocationOptions(selectedId)+'</select></div></details>';
  const blockFields=hasBlock
   ?'<div class="elc-block-fields"><label>Шинэ блок<input data-block-switch-code="'+id+'" maxlength="40" placeholder="BL64"></label><label>Түвшин<input data-block-switch-level="'+id+'" maxlength="80" placeholder="980"></label><label class="elc-time">Блокт орсон цаг · UTC+8<input data-block-switch-start="'+id+'" type="datetime-local" value="'+esc(ulaanbaatarDateTimeInput())+'"></label><button type="button" data-save-equipment-block="'+id+'">Блок шилжүүлэх</button></div>'
   :'';
  const blockDetails=hasBlock
-  ?'<details class="elc-detail"><summary>Блок солих ▾</summary>'+blockFields+'</details>'
+  ?'<details class="elc-detail"><summary title="Блок солих" aria-label="Блок солих">⛏</summary>'+blockFields+'</details>'
   :'';
  const combinedLocationBlockDetails=loading
-  ?'<details class="elc-detail elc-location-block-editor"><summary>Байршил / блок өөрчлөх ▾</summary>'+
-    '<div class="elc-control"><label class="elc-location-label">Байршил<select data-equipment-location="'+id+'">'+workLocationOptions(selectedId)+'</select></label></div>'+
+  ?'<details class="elc-detail elc-location-block-editor"><summary title="Байршил / блок өөрчлөх" aria-label="Байршил / блок өөрчлөх">📍 ⛏</summary>'+
+    '<div class="elc-control"><label class="elc-location-label"><span aria-hidden="true">📍</span><select data-equipment-location="'+id+'">'+workLocationOptions(selectedId)+'</select></label></div>'+
     blockFields+
    '</details>'
   :'';
  const materialDetails=loading
-  ?'<details class="elc-detail"><summary style="display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border:1px solid #7863a7;border-radius:7px;background:#302a43;color:#e4d7ff;font-size:10px;font-weight:750;cursor:pointer">＋ Материал нэмэх</summary><div class="elc-control"><select data-equipment-material="'+id+'"><option value="">Материал сонгох</option>'+MATERIAL_TYPES.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select><button type="button" data-save-equipment-material="'+id+'">＋ Нэмэх</button></div></details>'
+  ?'<details class="elc-detail"><summary title="Материал нэмэх" aria-label="Материал нэмэх" style="display:inline-flex;align-items:center;gap:5px;padding:4px 6px;border:1px solid #7863a7;border-radius:7px;background:#302a43;color:#e4d7ff;font-size:10px;font-weight:750;cursor:pointer">＋ 🪨</summary><div class="elc-control"><select data-equipment-material="'+id+'"><option value="">Материал сонгох</option>'+MATERIAL_TYPES.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select><button type="button" data-save-equipment-material="'+id+'">＋ Нэмэх</button></div></details>'
   :'';
  const historyDetails=history.length
-  ?'<details class="elc-detail elc-history"><summary>Блокийн түүх · '+history.length+' ▾</summary><div class="elc-history-list">'+history.map(x=>'<div><strong>'+esc(x.block_code+' / '+x.level_name)+'</strong><small>'+esc(formatUlaanbaatarDateTime(x.started_at))+' – '+esc(formatUlaanbaatarDateTime(x.ended_at))+'</small></div>').join('')+'</div></details>'
+  ?'<details class="elc-detail elc-history"><summary title="Блокийн түүх" aria-label="Блокийн түүх">📜 '+history.length+'</summary><div class="elc-history-list">'+history.map(x=>'<div><strong>'+esc(x.block_code+' / '+x.level_name)+'</strong><small>'+esc(formatUlaanbaatarDateTime(x.started_at))+' – '+esc(formatUlaanbaatarDateTime(x.ended_at))+'</small></div>').join('')+'</div></details>'
   :'';
  const summary=loading
-  ?'<div class="elc-summary elc-summary-combined"><div class="elc-value"><small>📍 Байршил / блок</small><strong>'+esc(locationName+' · '+blockName)+'</strong><span>'+(current?'Блокт орсон · '+esc(since):'')+'</span></div></div>'
-  :'<div class="elc-summary"><div class="elc-value"><small>📍 Байршил</small><strong>'+esc(locationName)+'</strong></div>'+(hasBlock?'<div class="elc-value"><small>⛏ Олборлолтын блок</small><strong>'+esc(blockName)+'</strong><span>'+(current?'Эхэлсэн · '+esc(since):esc(since))+'</span></div>':'')+'</div>';
+  ?'<div class="elc-summary elc-summary-combined"><div class="elc-value">'+
+    '<span class="elc-inline-value" title="Байршил"><span aria-hidden="true">📍</span><strong>'+esc(locationName)+'</strong></span>'+
+    '<span class="elc-inline-value" title="Олборлолтын блок"><span aria-hidden="true">⛏</span><strong>'+esc(blockName)+'</strong></span>'+
+   '</div></div>'
+  :'<div class="elc-summary"><div class="elc-value"><small title="Байршил">📍</small><strong>'+esc(locationName)+'</strong></div>'+(hasBlock?'<div class="elc-value"><small title="Олборлолтын блок">⛏</small><strong>'+esc(blockName)+'</strong></div>':'')+'</div>';
  const editDetails=loading?combinedLocationBlockDetails:locationDetails+blockDetails;
  return '<div class="equipment-location-block" data-block-assignment-card="'+id+'">'+summary+materialSection+'<div class="elc-details">'+editDetails+materialDetails+historyDetails+'</div></div>';
 }
@@ -2156,8 +2179,8 @@ function equipmentWorkingLoadingCard(item){
  const block=loader?currentBlockAssignment(loader.id):null;
  const blockText=block?block.block_code+' / '+block.level_name:'блок оноогоогүй';
  const materials=loader?materialTypesForLoadingEquipment(loader.id):[];
- const detail=loader?'Блок: '+blockText+' · Материал: '+(materials.join(', ')||'тохируулаагүй')+' · Байршил: '+(locationSummaryForEquipment(loader.id)||'тодорхойгүй'):'Ачих техник сонгоогүй байна';
- return '<div class="equipment-working-loader compact-loader" title="'+esc(detail)+'"><label class="eq-loader-row"><span>🚜 Ачих техник</span><select data-loading-equipment-id="'+esc(item.id)+'"><option value="">Техник сонгох</option>'+equipment.filter(isLoadingEquipment).map(x=>'<option value="'+esc(x.id)+'"'+(String(x.id)===String(current)?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label><small class="eq-loader-meta">'+esc(detail)+'</small></div>';
+ const detail=loader?'⛏ '+blockText+' · 🪨 '+(materials.join(', ')||'тохируулаагүй')+' · 📍 '+(locationSummaryForEquipment(loader.id)||'тодорхойгүй'):'Ачих техник сонгоогүй байна';
+ return '<div class="equipment-working-loader compact-loader" title="'+esc(detail)+'"><label class="eq-loader-row" title="Ажиллаж буй экскаватор / ачигч"><span aria-hidden="true">🚜</span><select data-loading-equipment-id="'+esc(item.id)+'" aria-label="Ажиллаж буй экскаватор / ачигч"><option value="">Техник сонгох</option>'+equipment.filter(isLoadingEquipment).map(x=>'<option value="'+esc(x.id)+'"'+(String(x.id)===String(current)?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label><small class="eq-loader-meta">'+esc(detail)+'</small></div>';
 }
 async function saveEquipmentLocation(equipmentId,locationId,input){
  if(!statusEditorU5())return toast('Байршил өөрчлөх эрх хүрэлцэхгүй.');
