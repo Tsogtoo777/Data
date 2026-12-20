@@ -2176,7 +2176,7 @@ function equipmentLocationBlockCard(item){
   :'';
  const currentStart=current?.started_at
   ?ulaanbaatarDateTimeInput(new Date(current.started_at))
-  :(selectedLocation?.effective_date?String(selectedLocation.effective_date).slice(0,10)+'T07:00':ulaanbaatarDateTimeInput());
+  :ulaanbaatarDateTimeInput();
  const combinedLocationDetails=hasBlock
   ?'<details class="elc-detail elc-location-block-editor"><summary title="Байршил сонгох, эхлэх цаг тохируулах" aria-label="Байршил сонгох, эхлэх цаг тохируулах">📍</summary>'+
     '<div class="elc-location-editor">'+
@@ -3183,6 +3183,13 @@ document.addEventListener("click", async function(event) {
 });
 
 document.addEventListener("change", async function(event) {
+  const workLocationSelect=event.target.closest("[data-equipment-work-location]");
+  if(workLocationSelect){
+    const root=workLocationSelect.closest('[data-block-assignment-card]');
+    const startInput=root?.querySelector('[data-equipment-work-location-start]');
+    if(startInput)startInput.value=ulaanbaatarDateTimeInput();
+    return;
+  }
   const locationSelect=event.target.closest("[data-equipment-location]");
   if(locationSelect){await saveEquipmentLocation(locationSelect.dataset.equipmentLocation,locationSelect.value,locationSelect);return;}
   const loadingSelect=event.target.closest("[data-loading-equipment-id]");
