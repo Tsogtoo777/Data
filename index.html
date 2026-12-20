@@ -2499,7 +2499,16 @@ function materialsForLoadingEquipment(equipmentId){
  const assigned=loadingEquipmentMaterials.filter(x=>String(x.loading_equipment_id)===String(equipmentId));
  const active=assigned
   .filter(x=>x.is_active!==false&&MATERIAL_TYPES.includes(String(x.material_type||'')))
-  .sort((a,b)=>Strifunction equipmentLocationBlockCard(item){
+  .sort((a,b)=>String(a.material_type).localeCompare(String(b.material_type),'mn'));
+ if(active.length||assigned.length)return active;
+ // Fallback only for an offline/legacy snapshot that has not loaded the new table yet.
+ const legacy=String(locationFor(equipmentId)?.material_type||'').trim();
+ return MATERIAL_TYPES.includes(legacy)?[{id:null,loading_equipment_id:Number(equipmentId),material_type:legacy,is_active:true,_legacy:true}]:[];
+}
+function materialTypesForLoadingEquipment(equipmentId){
+ return [...new Set(materialsForLoadingEquipment(equipmentId).map(x=>String(x.material_type||'').trim()).filter(Boolean))];
+}
+function equipmentLocationBlockCard(item){
  const loc=locationFor(item.id),id=esc(item.id);
  const hasBlock=isBlockAssignmentEquipment(item),loading=isLoadingEquipment(item),dump=isDumpTruck(item);
  const current=hasBlock?currentBlockAssignment(item.id):null,legacy=loc;
@@ -2529,9 +2538,6 @@ function materialsForLoadingEquipment(equipmentId){
  const materialToggle=loading?'<details class="eq-icon-edit-toggle eq-material-editor"><summary class="eq-info-icon eq-action-icon" title="Материал нэмэх" aria-label="Материал нэмэх">'+equipmentUiIcon('material')+'</summary>'+materialEditor+'</details>':'';
  const materialRow=loading?'<div class="eq-info-row eq-material-info">'+materialToggle+'<div class="eq-info-body"><div class="eq-info-head"><span class="eq-info-caption">Материал</span></div><div class="elc-material-list">'+materialTags+'</div></div></div>':'';
  return '<div class="equipment-location-block eq-info-stack" data-block-assignment-card="'+id+'">'+locationRow+loadingRow+materialRow+'</div>';
-}"eq-icon-edit-toggle eq-material-editor"><summary class="eq-info-icon eq-action-icon" title="Материал нэмэх" aria-label="Материал нэмэх">'+equipmentUiIcon('material')+'</summary>'+materialEditor+'</details>':'';
- const materialRow=loading?'<div class="eq-info-row eq-material-info">'+materialToggle+'<div class="eq-info-body"><div class="eq-info-head"><span class="eq-info-caption">Материал</span></div><div class="elc-material-list">'+materialTags+'</div></div></div>':'';
- return '<div class="equipment-location-block eq-info-stack" data-block-assignment-card="'+id+'">'+locationRow+materialRow+'</div>';
 }
 function equipmentWorkingLoadingCard(item){
  if(!isDumpTruck(item))return '';
