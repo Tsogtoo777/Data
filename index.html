@@ -6087,7 +6087,7 @@ window.renderOperatorRegistry=render;
     toast(locationChanged?'Техникийн мэдээлэл, байршил шинэчлэгдлээ: '+displayName:'Техникийн мэдээлэл шинэчлэгдлээ: '+displayName);
    }catch(error){
     if(equipmentSaved){
-     try{equipment=await api('equipment?select=*&order=name');await saveOfflineSnapshot();renderEquipment();renderEquipmentRegistry();renderProduction();updateRegistryCounts();}catch(_){ }
+     try{equipment=await api('equipment?select=*&order=name');await saveOfflineSnapshot();renderEquipment();renderProduction();updateRegistryCounts();}catch(_){ }
      fail('Техникийн нэр, төрөл хадгалагдсан. Байршлын өөрчлөлт хадгалагдсангүй: '+String(error?.message||error));
     }else fail(error?.status===409?'Ижил албан ёсны нэр аль хэдийн бүртгэлтэй байна.':'Засвар хадгалж чадсангүй: '+String(error?.message||error));
     submit.disabled=false;submit.textContent='Өөрчлөлт хадгалах';
