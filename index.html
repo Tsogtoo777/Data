@@ -738,6 +738,7 @@ let equipment = [];
 let equipmentPanels = [];
 let equipmentPanelItems = [];
 let equipmentPanelEditor = null;
+let activeEquipmentPanelId = null;
 let statuses = [];
 let events = [];
 let productionLogs = [];
@@ -1382,46 +1383,65 @@ function renderEquipment(){
  const host=document.getElementById("eq");
  if(!host)return;
  const canManage=statusEditorU5();
- const panelItemsHtml=equipmentPanels.map((panel,index)=>{
-  const assigned=equipmentPanelItems
-   .filter(row=>String(row.panel_id)===String(panel.id))
-   .sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0))
-   .map(row=>equipment.find(x=>String(x.id)===String(row.equipment_id)))
-   .filter(Boolean);
-  const actions=canManage
-   ?'<div class="eq-panel-actions">'+
-     '<button type="button" data-eq-panel-action="up" data-panel-id="'+esc(panel.id)+'" title="Дээш зөөх" '+(index===0?'disabled':'')+'>↑</button>'+
-     '<button type="button" data-eq-panel-action="down" data-panel-id="'+esc(panel.id)+'" title="Доош зөөх" '+(index===equipmentPanels.length-1?'disabled':'')+'>↓</button>'+
-     '<button type="button" data-eq-panel-action="edit" data-panel-id="'+esc(panel.id)+'">Засах / техник сонгох</button>'+
-     '<button type="button" class="danger" data-eq-panel-action="delete" data-panel-id="'+esc(panel.id)+'" title="Panel устгах">Устгах</button>'+
-    '</div>'
-   :'';
-  return '<section class="eq-panel" data-panel-id="'+esc(panel.id)+'">'+
-   '<div class="eq-panel-header">'+
-    '<div class="eq-panel-heading"><span class="eq-panel-kicker">EQUIPMENT PANEL '+String(index+1).padStart(2,'0')+'</span><h2>'+esc(panel.name)+'</h2><small>'+assigned.length+' техник</small></div>'+
-    actions+
-   '</div>'+
-   (assigned.length?'<div class="grid">'+assigned.map(equipmentCardHtml).join('')+'</div>':'<div class="eq-panel-empty">Энэ panel-д техник хараахан нэмээгүй байна. '+(canManage?'“Засах / техник сонгох” товчоор техникээ нэмээрэй.':'')+'</div>')+
-  '</section>';
- }).join('');
  const assignedIds=new Set(equipmentPanelItems.map(row=>String(row.equipment_id)));
  const unassigned=equipment.filter(x=>!assignedIds.has(String(x.id)));
- const unassignedHtml=unassigned.length
-  ?'<section class="eq-panel eq-panel-unassigned"><div class="eq-panel-header"><div class="eq-panel-heading"><span class="eq-panel-kicker">NOT ASSIGNED</span><h2>Panel-д хуваарилаагүй техник</h2><small>'+unassigned.length+' техник</small></div></div><div class="grid">'+unassigned.map(equipmentCardHtml).join('')+'</div></section>'
+ const selectedPanel=equipmentPanels.find(x=>String(x.id)===String(activeEquipmentPanelId))||equipmentPanels[0]||null;
+ if(selectedPanel)activeEquipmentPanelId=String(selectedPanel.id);
+ else activeEquipmentPanelId=null;
+ const tabs=equipmentPanels.map((panel,index)=>{
+  const count=equipmentPanelItems.filter(row=>String(row.panel_id)===String(panel.id)).length;
+  const active=selectedPanel&&String(selectedPanel.id)===String(panel.id);
+  return '<button type="button" class="eq-panel-tab '+(active?'active':'')+'" data-equipment-panel-tab="'+esc(panel.id)+'" aria-pressed="'+(active?'true':'false')+'">'+
+   '<span class="eq-panel-tab-name">'+esc(panel.name)+'</span><span class="eq-panel-tab-count">'+count+'</span></button>';
+ }).join('');
+ const unassignedActive=!selectedPanel;
+ const unassignedTab=unassigned.length
+  ?'<button type="button" class="eq-panel-tab '+(unassignedActive?'active':'')+'" data-equipment-panel-tab="unassigned" aria-pressed="'+(unassignedActive?'true':'false')+'"><span class="eq-panel-tab-name">Хуваарилаагүй</span><span class="eq-panel-tab-count">'+unassigned.length+'</span></button>'
   :'';
+ const currentRows=selectedPanel
+  ?equipmentPanelItems.filter(row=>String(row.panel_id)===String(selectedPanel.id))
+    .sort((x,y)=>Number(x.sort_order||0)-Number(y.sort_order||0))
+    .map(row=>equipment.find(item=>String(item.id)===String(row.equipment_id))).filter(Boolean)
+  :unassigned;
+ const panelIndex=selectedPanel?equipmentPanels.findIndex(x=>String(x.id)===String(selectedPanel.id)):-1;
+ const panelActions=selectedPanel&&canManage
+  ?'<div class="eq-panel-actions">'+
+    '<button type="button" data-eq-panel-action="up" data-panel-id="'+esc(selectedPanel.id)+'" title="Дээш зөөх" '+(panelIndex<=0?'disabled':'')+'>↑</button>'+
+    '<button type="button" data-eq-panel-action="down" data-panel-id="'+esc(selectedPanel.id)+'" title="Доош зөөх" '+(panelIndex===equipmentPanels.length-1?'disabled':'')+'>↓</button>'+
+    '<button type="button" data-eq-panel-action="edit" data-panel-id="'+esc(selectedPanel.id)+'">Засах / техник сонгох</button>'+
+    '<button type="button" class="danger" data-eq-panel-action="delete" data-panel-id="'+esc(selectedPanel.id)+'">Устгах</button>'+
+   '</div>'
+  :'';
+ const heading=selectedPanel
+  ?'<div class="eq-panel-heading"><span class="eq-panel-kicker">EQUIPMENT PANEL '+String(panelIndex+1).padStart(2,'0')+'</span><h2>'+esc(selectedPanel.name)+'</h2><small>'+currentRows.length+' техник</small></div>'
+  :'<div class="eq-panel-heading"><span class="eq-panel-kicker">NOT ASSIGNED</span><h2>Panel-д хуваарилаагүй техник</h2><small>'+currentRows.length+' техник</small></div>';
  host.innerHTML=
-  '<div class="equipment-panels-toolbar"><div><span class="eq-panel-kicker">FLEET ORGANIZER</span><h2>Техникийн panel-ууд</h2><p>Техникээ өөрийн ажлын зохион байгуулалтаар panel-д хуваарилна.</p></div>'+
+  '<div class="equipment-panels-toolbar"><div class="equipment-panels-toolbar-top"><div><span class="eq-panel-kicker">FLEET ORGANIZER</span><h2>Техникийн самбар</h2><p>Panel-аа сонгоод зөвхөн тухайн техникийн жагсаалтыг харна.</p></div>'+
    (canManage?'<button type="button" class="eq-panel-add" data-eq-panel-action="new">＋ Panel нэмэх</button>':'')+
   '</div>'+
-  (!equipmentPanels.length?'<div class="eq-panel-empty">Одоогоор panel үүсгээгүй байна. '+(canManage?'“Panel нэмэх” товчоор эхний panel-ээ үүсгээд техникээ сонгоно уу.':'')+'</div>':'')+
-  '<div class="eq-panels-list">'+panelItemsHtml+unassignedHtml+'</div>';
+  '<div class="eq-panel-tabs" role="tablist" aria-label="Техникийн panel">'+(tabs||'')+unassignedTab+'</div>'+
+  '</div>'+
+  '<section class="eq-panel eq-panel-selected" data-panel-id="'+(selectedPanel?esc(selectedPanel.id):'unassigned')+'">'+
+   '<div class="eq-panel-header">'+heading+panelActions+'</div>'+
+   (currentRows.length?'<div class="grid">'+currentRows.map(equipmentCardHtml).join('')+'</div>':'<div class="eq-panel-empty">'+(selectedPanel?'Энэ panel-д техник хараахан нэмээгүй байна. '+(canManage?'“Засах / техник сонгох” товчоор техникээ нэмээрэй.':''):'Одоогоор panel-д хуваарилаагүй техник алга.')+'</div>')+
+  '</section>'+
+  (!equipmentPanels.length&&!unassigned.length?'<div class="eq-panel-empty">Одоогоор panel болон техник бүртгэл алга.</div>':'');
  ensureEquipmentPanelStyles();
 }
 function ensureEquipmentPanelStyles(){
  if(document.getElementById('equipmentPanelStylesV1'))return;
  const style=document.createElement('style');style.id='equipmentPanelStylesV1';
  style.textContent=[
-  '#eq .equipment-panels-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0 0 14px;padding:13px 15px;border:1px solid #414751;border-radius:11px;background:linear-gradient(135deg,#242a33,#1c222a)}',
+  '#eq .equipment-panels-toolbar{display:flex;flex-direction:column;gap:12px;margin:0 0 12px;padding:12px 14px;border:1px solid #414751;border-radius:11px;background:linear-gradient(135deg,#242a33,#1c222a)}',
+  '#eq .equipment-panels-toolbar-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}',
+  '#eq .eq-panel-tabs{display:flex;align-items:center;gap:7px;overflow-x:auto;overflow-y:hidden;padding:2px 1px 5px;scrollbar-width:thin;scrollbar-color:#596777 transparent}',
+  '#eq .eq-panel-tab{display:inline-flex;align-items:center;justify-content:center;gap:9px;flex:0 0 auto;min-height:34px;padding:7px 12px;border:1px solid #495464;border-radius:8px;background:#242c36;color:#cbd4df;font-size:11px;font-weight:750;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s,color .15s}',
+  '#eq .eq-panel-tab:hover{border-color:#a66e46;background:#303945;color:#fff}',
+  '#eq .eq-panel-tab.active{border-color:#ff842e;background:linear-gradient(180deg,#ff984b,#e96d22);color:#171b20;box-shadow:0 2px 10px #ff842e35}',
+  '#eq .eq-panel-tab-count{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#11192322;font-size:10px;font-weight:900;font-variant-numeric:tabular-nums}',
+  '#eq .eq-panel-selected{min-height:140px}',
+  '#eq .eq-panel-selected>.grid{margin:0}',
+  '#eq .equipment-panels-toolbar h2{margin:3px 0 2px;font-size:19px;font-weight:800;color:#edf0f4}',
   '#eq .equipment-panels-toolbar h2{margin:3px 0 2px;font-size:19px;font-weight:800;color:#edf0f4}',
   '#eq .equipment-panels-toolbar p{margin:0;color:#aeb8c6;font-size:11px}',
   '#eq .eq-panel-kicker{display:block;font-size:9px;font-weight:800;letter-spacing:1.2px;color:#ff9a57}',
@@ -1469,6 +1489,7 @@ function ensureEquipmentPanelStyles(){
 function openEquipmentPanelEditor(panelId){
  if(!statusEditorU5())return;
  const panel=panelId?equipmentPanelById(panelId):null;
+ if(panel)activeEquipmentPanelId=String(panel.id);
  equipmentPanelEditor={
   id:panel?Number(panel.id):null,
   name:panel?panel.name:'',
@@ -1580,6 +1601,7 @@ async function saveEquipmentPanelEditor(){
    });
   }
   await reloadEquipmentPanels();
+  activeEquipmentPanelId=String(panelId);
   await saveOfflineSnapshot();
   closeEquipmentPanelEditor();
   renderEquipment();
@@ -1601,7 +1623,9 @@ async function deleteEquipmentPanel(panelId){
  }))return;
  try{
   await api('equipment_panels?id=eq.'+Number(panelId),{method:'DELETE',headers:{'Prefer':'return=minimal'}});
-  await reloadEquipmentPanels();await saveOfflineSnapshot();renderEquipment();
+  await reloadEquipmentPanels();
+  if(String(activeEquipmentPanelId)===String(panelId))activeEquipmentPanelId=equipmentPanels[0]?String(equipmentPanels[0].id):null;
+  await saveOfflineSnapshot();renderEquipment();
   toast(panel.name+' panel устлаа. Техникүүд хуваарилаагүй хэсэгт шилжлээ.');
  }catch(error){toast('Panel устгах алдаа: '+String(error?.message||error));}
 }
@@ -3185,6 +3209,13 @@ authClient.auth.onAuthStateChange((event,session)=>{
 })();
 
 document.addEventListener("click", function(event) {
+  const panelTab=event.target.closest("[data-equipment-panel-tab]");
+  if(panelTab){
+    const next=panelTab.dataset.equipmentPanelTab;
+    activeEquipmentPanelId=next==='unassigned'?null:String(next);
+    renderEquipment();
+    return;
+  }
   if(handleEquipmentPanelAction(event))return;
   const button = event.target.closest("[data-equipment-group]");
   if (!button) return;
