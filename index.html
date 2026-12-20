@@ -1380,7 +1380,7 @@ function equipmentCardHtml(x){
    '<div class="current" data-offline-status-for="'+esc(x.id)+'">'+
     '<span class="eq-status-icon-inline" title="'+esc(currentStatus)+'" aria-hidden="true">'+statusIcon+'</span>'+statusHtml+
    '</div>'+
-   '<button class="status-trigger" data-open-status="'+esc(x.id)+'">Төлөв ▾</button>'+
+   '<button type="button" class="status-trigger status-icon-trigger" data-open-status="'+esc(x.id)+'" title="Төлөв сонгох" aria-label="'+esc(cardName)+' — төлөв сонгох"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 4v4M15 10v4M11 16v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span aria-hidden="true">⌄</span></button>'+
   '</div>'+
   meterCardQ6(x)+
   equipmentLocationBlockCard(x)+
@@ -1533,6 +1533,11 @@ function ensureEquipmentPanelStyles(){
   '#eq .eq-compact-card .current{display:flex;align-items:center;min-width:0;min-height:27px;margin:0!important;padding:4px 5px!important;border-radius:5px;font-size:10px!important;line-height:1.15}',
   '#eq .eq-compact-card .current .status-chip{display:block;min-width:0;font-size:10px!important;line-height:1.15;overflow:hidden;text-overflow:ellipsis}',
   '#eq .eq-compact-card .status-trigger{width:100%;min-width:0;min-height:27px!important;margin:0!important;padding:4px 5px!important;font-size:9px!important;line-height:1.1;white-space:nowrap}',
+  '#eq .eq-compact-card .eq-status-row{grid-template-columns:minmax(0,1fr) 34px}',
+  '#eq .eq-compact-card .status-icon-trigger{display:inline-flex;align-items:center;justify-content:center;gap:1px;width:34px;min-width:34px;min-height:27px!important;padding:3px!important;border-color:#665a83!important;background:#302b40!important;color:#e9defc!important}',
+  '#eq .eq-compact-card .status-icon-trigger svg{display:block;width:15px;height:15px;flex:0 0 15px}',
+  '#eq .eq-compact-card .status-icon-trigger span{font-size:11px;line-height:1;margin-top:-3px}',
+  '#eq .eq-compact-card .status-icon-trigger:hover{border-color:#a28acb!important;background:#403752!important;color:#fff!important}',
   '#eq .eq-compact-card .readings-row-q7{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin:0!important}',
   '#eq .eq-compact-card .readings-row-q7>div{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;min-width:0}',
   '#eq .eq-compact-card .readings-row-q7 label{display:grid;grid-template-columns:18px minmax(0,1fr);align-items:center;gap:3px;font-size:9px!important;line-height:1.1}',
