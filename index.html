@@ -2193,6 +2193,7 @@ function renderEquipmentRegistry() {
   if(!host)return;
   const canManage=statusEditorU5();
   const rows=[...equipment].sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"mn"));
+  const initialStatusDefault="Бэлэн нөөцөнд зогсож байна | ЭЦС";
   host.innerHTML =
     '<div class="er-head"><div><div class="er-eyebrow">EQUIPMENT MASTER DATA</div><h2>Техник бүртгэл</h2><p>Шинэ техник нэмэхэд Equipment хэсэгт автоматаар орно.</p></div><div class="er-count">'+rows.length+' техник бүртгэлтэй</div></div>' +
     (canManage ?
@@ -2204,8 +2205,11 @@ function renderEquipmentRegistry() {
           '<label>Техникийн төрөл<select id="equipmentRegistryType" required><option value="">Төрөл сонгох</option>' +
             EQUIPMENT_TYPE_OPTIONS.map(type=>'<option value="'+esc(type)+'">'+esc(type)+'</option>').join('') +
             '</select></label>' +
+          '<label>Анхны төлөв<select id="equipmentRegistryInitialStatus" required><option value="">Төлөв сонгох</option>' +
+            statuses.map(status=>'<option value="'+esc(status)+'"'+(status===initialStatusDefault?' selected':'')+'>'+esc(status)+'</option>').join('') +
+            '</select><small class="er-field-help">Бүртгэхэд энэ төлөвийн event одоогийн серверийн цагаар эхэлнэ.</small></label>' +
         '</div>' +
-        '<div class="er-form-footer"><small>Албан ёсны нэр импорт, Excel/ERP тулгалтад ашиглагдана. Картын нэр самбар дээр харагдана. Хоёр нэр давхцахгүй байна. Анхны төлөв автоматаар тохирно.</small><button id="equipmentRegistrySubmit" class="er-primary" type="submit">＋ Техник бүртгэх</button></div>' +
+        '<div class="er-form-footer"><small>Албан ёсны нэр импорт, Excel/ERP тулгалтад ашиглагдана. Картын нэр самбар дээр харагдана. Бүртгэхдээ сонгосон анхны төлөв event-д нээлттэй мөр болж хадгалагдана.</small><button id="equipmentRegistrySubmit" class="er-primary" type="submit">＋ Техник бүртгэх</button></div>' +
         '<p id="equipmentRegistryMessage" class="er-message" role="status"></p>' +
       '</form>' : '') +
     '<section class="er-list"><div class="er-list-head"><div><div class="er-eyebrow">REGISTERED EQUIPMENT</div><h3>Бүртгэлтэй техникүүд</h3></div><input id="equipmentRegistrySearch" type="search" placeholder="Нэр, төрөл, ID-аар хайх" aria-label="Техник хайх"></div>' +
@@ -2221,9 +2225,9 @@ function renderEquipmentRegistry() {
   #equipmentRegistry .er-form,#equipmentRegistry .er-list{background:var(--ui-panel,#22262d);border:1px solid var(--ui-line,#414751);border-radius:12px;margin-bottom:10px}#equipmentRegistry .er-form{padding:12px}#equipmentRegistry .er-list{padding:14px}
   #equipmentRegistry .er-form-title,#equipmentRegistry .er-form-footer,#equipmentRegistry .er-list-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
   #equipmentRegistry .er-form-title>span{font-size:10px;border:1px solid #725338;color:#f0c08e;border-radius:99px;padding:4px 8px}
-  #equipmentRegistry .er-fields{display:grid;grid-template-columns:minmax(220px,1fr) minmax(220px,1fr) minmax(220px,1fr);gap:9px;margin:8px 0}
+  #equipmentRegistry .er-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:8px 0}
   #equipmentRegistry label{display:block;font-size:11px;color:var(--ui-muted,#b1bac6)}
-  #equipmentRegistry label input,#equipmentRegistry label select{box-sizing:border-box;width:100%;margin-top:4px;min-height:35px;padding:7px 9px;border:1px solid #485361;border-radius:8px;background:#171d25;color:#edf0f4;font:inherit}
+  #equipmentRegistry label input,#equipmentRegistry label select{box-sizing:border-box;width:100%;margin-top:4px;min-height:35px;padding:7px 9px;border:1px solid #485361;border-radius:8px;background:#171d25;color:#edf0f4;font:inherit}#equipmentRegistry .er-field-help{display:block;margin-top:5px;color:#9eabba;font-size:10px;line-height:1.4}
   #equipmentRegistry .er-custom[hidden]{display:none}
   #equipmentRegistry .er-form-footer{padding-top:9px;border-top:1px solid #3a444f}
   #equipmentRegistry .er-form-footer small{max-width:680px;color:var(--ui-muted,#aeb9c7);font-size:11px;line-height:1.5}
@@ -2257,33 +2261,82 @@ function renderEquipmentRegistry() {
   if(!canManage)return;
   const form=document.getElementById("equipmentRegistryForm");
   const typeSelect=document.getElementById("equipmentRegistryType");
+  let pendingInitialStatus=null;
+  async function commitInitialStatus(pending){
+    if(!pending.payload){
+      const preview=await previewStatusU5(pending.equipmentId);
+      pending.payload={
+        p_action:'set',
+        p_equipment:String(pending.equipmentId),
+        p_request:pending.requestId,
+        p_expected:preview.snapshot,
+        p_status:pending.status,
+        p_details:{operator_name:null,smu:null,km:null,comment:null,allow_lower:false,allow_lower_km:false}
+      };
+    }
+    const result=await dispatchStatusU5(pending.key,pending.payload);
+    await applyStatusResultQ6(result,pending.payload);
+    pendingInitialStatus=null;
+    await saveOfflineSnapshot();
+    renderEquipmentRegistry();
+    toast('Техник бүртгэгдэж, анхны төлөв event-д хадгалагдлаа: '+pending.name);
+  }
+  function showInitialStatusRetry(pending,error){
+    renderEquipment();
+    renderEquipmentRegistry();
+    const msg=document.getElementById('equipmentRegistryMessage');
+    if(!msg)return;
+    msg.textContent='Техник бүртгэгдсэн (ID '+pending.equipmentId+'), харин анхны төлөвийн event-ийн баталгааг авч чадсангүй: '+String(error?.message||error)+'. Давхар event үүсгэхгүйгээр ижил хүсэлтийг дахин шалгана уу. ';
+    msg.classList.add('is-error');
+    const retry=document.createElement('button');
+    retry.type='button';retry.className='er-retry-status';retry.textContent='Анхны төлөвийг дахин шалгах';
+    retry.addEventListener('click',async()=>{
+      retry.disabled=true;retry.textContent='Шалгаж байна…';
+      try{await commitInitialStatus(pending);}
+      catch(retryError){
+        const current=document.getElementById('equipmentRegistryMessage');
+        if(current){current.textContent='Техник бүртгэлтэй. Анхны төлөв event хадгалагдаагүй хэвээр: '+String(retryError?.message||retryError)+'. ';current.classList.add('is-error');current.append(retry);}
+        retry.disabled=false;retry.textContent='Анхны төлөвийг дахин шалгах';
+      }
+    });
+    msg.append(retry);
+  }
   form.addEventListener("submit",async event=>{
     event.preventDefault();
     const name=document.getElementById("equipmentRegistryName").value.trim();
     const displayName=document.getElementById("equipmentRegistryDisplayName").value.trim();
     const equipmentType=typeSelect.value;
+    const initialStatus=document.getElementById("equipmentRegistryInitialStatus").value;
     const message=document.getElementById("equipmentRegistryMessage");
     const submit=document.getElementById("equipmentRegistrySubmit");
     message.textContent="";
     message.classList.remove("is-error");
     if(!statusEditorU5()){message.textContent="Техник бүртгэх эрх хүрэлцэхгүй.";message.classList.add("is-error");return;}
-    if(!name||!displayName||!equipmentType){message.textContent="Албан ёсны нэр, картын нэр, төрлийг бөглөнө үү.";message.classList.add("is-error");return;}
+    if(!name||!displayName||!equipmentType||!initialStatus){message.textContent="Албан ёсны нэр, картын нэр, төрөл болон анхны төлөвийг бөглөнө үү.";message.classList.add("is-error");return;}
+    if(!statuses.includes(initialStatus)){message.textContent="Сонгосон төлөв лавлах жагсаалтад алга. Шинэчлээд дахин сонгоно уу.";message.classList.add("is-error");return;}
     if(displayName.length>50){message.textContent="Картын нэр 50 тэмдэгтээс урт байж болохгүй.";message.classList.add("is-error");return;}
     const duplicate=equipment.find(x=>String(x.name||"").trim().toLocaleLowerCase()===name.toLocaleLowerCase());
     if(duplicate){message.textContent="Ийм албан ёсны нэртэй техник бүртгэлтэй байна (ID: "+duplicate.id+").";message.classList.add("is-error");return;}
     const duplicateDisplay=equipment.find(x=>String(x.display_name||"").trim().toLocaleLowerCase()===displayName.toLocaleLowerCase());
     if(duplicateDisplay){message.textContent="Ийм картын нэртэй техник бүртгэлтэй байна (ID: "+duplicateDisplay.id+").";message.classList.add("is-error");return;}
-    submit.disabled=true;submit.textContent="Хадгалж байна…";
+    submit.disabled=true;submit.textContent="Техник бүртгэж байна…";
     try{
-      await api("equipment",{method:"POST",headers:{"Prefer":"return=minimal"},body:JSON.stringify({
-        name,display_name:displayName,equipment_type:equipmentType,current_status:"Бэлэн нөөцөнд зогсож байна | ЭЦС",updated_at:new Date().toISOString()
-      })});
+      const created=await api("equipment?select=id",{
+        method:"POST",headers:{"Prefer":"return=representation"},
+        body:JSON.stringify({name,display_name:displayName,equipment_type:equipmentType,current_status:initialStatus,updated_at:new Date().toISOString()})
+      });
+      const equipmentId=Number(created?.[0]?.id);
+      if(!Number.isSafeInteger(equipmentId)||equipmentId<=0)throw Error("Шинэ техникийн ID буцаж ирсэнгүй.");
       equipment=await api("equipment?select=*&order=name");
-      await saveOfflineSnapshot();
-      renderEquipment();
-      renderEquipmentRegistry();
-      toast("Техник амжилттай бүртгэгдлээ: "+name);
+      pendingInitialStatus={equipmentId,status:initialStatus,name,key:'set:'+equipmentId,requestId:crypto.randomUUID(),payload:null};
+      submit.textContent="Анхны төлөвийг event-д хадгалж байна…";
+      await commitInitialStatus(pendingInitialStatus);
     }catch(error){
+      if(pendingInitialStatus?.equipmentId){
+        showInitialStatusRetry(pendingInitialStatus,error);
+        submit.disabled=false;submit.textContent="＋ Техник бүртгэх";
+        return;
+      }
       message.textContent=error?.status===409?"Энэ нэртэй техник аль хэдийн бүртгэлтэй байна.":"Хадгалах үед алдаа гарлаа: "+String(error?.message||error);
       message.classList.add("is-error");
       submit.disabled=false;submit.textContent="＋ Техник бүртгэх";
