@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion, isVolumeMaterialQuestion, extractMongolianDateRange, extractShiftScope, matchesShiftScope, matchesBlockCode } = require('../production-archive-utils');
+const { SHEETS, hourOfSlot, summarizeArchiveRows, focusArchiveSummary, selectArchiveSheet, isDatedProductionRecordQuestion, isVolumeMaterialQuestion, isRestorationQuestion, extractMongolianDateRange, extractShiftScope, matchesShiftScope, matchesBlockCode } = require('../production-archive-utils');
 
 test('haulage keeps рейс, м3 and тонн as separate units', () => {
   const report = summarizeArchiveRows([{
@@ -138,4 +138,37 @@ test('matches a block code prefix with separate level while rejecting partial nu
   assert.equal(matchesBlockCode('BL58 970','BL59'),false);
   assert.equal(matchesBlockCode(null,'BL59'),false);
   assert.equal(matchesBlockCode('BL59 970',null),true);
+});
+
+test('extracts full month and month-to-month date ranges',()=>{
+  assert.deepEqual(extractMongolianDateRange('9-11 сар хийсэн нийт сэргээлт','2026-12-21'),{
+    date_from:'2026-09-01',date_to:'2026-11-30'
+  });
+  assert.deepEqual(extractMongolianDateRange('9-р сараас 11-р сар хүртэл','2026-12-21'),{
+    date_from:'2026-09-01',date_to:'2026-11-30'
+  });
+  assert.deepEqual(extractMongolianDateRange('11 сарын нийт сэргээлт','2026-12-21'),{
+    date_from:'2026-11-01',date_to:'2026-11-30'
+  });
+  assert.deepEqual(extractMongolianDateRange('9 сарын 1-нээс 11 сарын 30 хүртэл','2026-12-21'),{
+    date_from:'2026-09-01',date_to:'2026-11-30'
+  });
+  assert.deepEqual(extractMongolianDateRange('9 сарын 1-11 сарын 30 хүртэл','2026-12-21'),{
+    date_from:'2026-09-01',date_to:'2026-11-30'
+  });
+});
+
+test('restoration archive view does not expose or add drilled metres',()=>{
+  const full=summarizeArchiveRows([{
+    production_date:'2026-09-01',shift_name:'шөнө',equipment_id:23,equipment_name:'DR410-03',
+    raw_data:{drilled_holes:12,drilled_meters:140,restored_holes:3,restored_meters:45}
+  }],SHEETS.DRILL_DAILY);
+  assert.equal(isRestorationQuestion('9-11 сар хийсэн нийт сэргээлт'),true);
+  const focused=focusArchiveSummary(full,'restoration');
+  assert.equal(focused.metrics.some(x=>x.label==='Excel · Өрөмдсөн метр'),false);
+  assert.equal(focused.metrics.find(x=>x.label==='Excel · Сэргээсэн метр').value,45);
+  assert.equal(focused.rows[0]['Сэргээсэн метр'],45);
+  assert.equal(focused.rows[0]['Өрөмдсөн метр'],undefined);
+  assert.equal(focused.details[0]['Өрөмдсөн метр'],undefined);
+  assert.equal(focused.summaryText,'1 ээлжийн мөр; сэргээсэн 45.0 м (3 цооног)');
 });
