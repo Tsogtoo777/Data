@@ -57,8 +57,10 @@ test('normalizes only the four production sheets and resolves loader/dump IDs',(
   ]);
   const haul=p.records.find(x=>x.source_sheet==='Бүтээл бүртгэл');
   assert.equal(haul.equipment_id,22);assert.equal(haul.related_equipment_id,12);
+  assert.equal(haul.shift_master,'Ц.Элбэгзаяа');
   const exc=p.records.find(x=>x.source_sheet==='Экс Цагийн бүтээл');
   assert.equal(exc.equipment_id,22);assert.equal(exc.related_equipment_id,12);
+  assert.equal(exc.shift_master,'Ц.Эрдэнэтулга');
 });
 
 test('excludes SMU and fuel fields while retaining drill production and blocks',()=>{
@@ -74,9 +76,11 @@ test('retains hourly drill metres as production and flags missing date rows',()=
   const p=Core.parseWorkbook(workbook(),equipment,aliases);
   const dated=p.records.find(x=>x.source_sheet==='Өрөм цагийн');
   assert.equal(dated.production_date,'2026-09-29');assert.equal(dated.raw_data.hourly[0].meters,24);
+  assert.equal(dated.shift_master,'Ц.Эрдэнэтулга');
   const undated=p.records.find(x=>x.source_sheet==='Өрөм цагийн'&&x.source_row===4);
   assert.equal(undated.production_date,null);assert.ok(undated.quality_flags.includes('missing_date'));
   assert.equal(undated.raw_data.total_meters,12);
+  assert.equal(undated.shift_master,'Б.Батхилчин');
 });
 
 test('maps Komatsu 830E-4 only to the explicit 830-320 alias',()=>{
@@ -129,4 +133,13 @@ test('reports undated drill rows with production totals but no shift or activity
   assert.equal(drillSheet.skippedIncomplete,1);
   assert.ok(parsed.warnings.some(x=>x.includes('1 мөрийн огноо, ээлж эсвэл бүтээлийн төрөл дутуу')));
   assert.ok(!parsed.records.some(x=>x.source_sheet==='Өрөм цагийн'&&x.source_row===5));
+});
+
+
+test('collects distinct shift master names and count for import preview',()=>{
+  const parsed=Core.parseWorkbook(workbook(),equipment,aliases);
+  assert.deepEqual(parsed.shiftMasters,['Б.Батхилчин','Ц.Элбэгзаяа','Ц.Эрдэнэтулга']);
+  assert.equal(parsed.rowsWithShiftMaster,4);
+  const haul=parsed.sheets.find(x=>x.name==='Бүтээл бүртгэл');
+  assert.deepEqual(haul.shiftMasters,['Ц.Элбэгзаяа']);
 });

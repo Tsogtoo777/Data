@@ -65,6 +65,56 @@ function extractMongolianDateRange(question, today) {
     return from && to && from <= to ? { date_from: from, date_to: to } : null;
   }
 
+  const todayParts = String(today).split('-').map(Number);
+  const todayUtc = Date.UTC(todayParts[0], todayParts[1] - 1, todayParts[2]);
+  const offsetDate = function(days) {
+    return new Date(todayUtc + days * 86400000).toISOString().slice(0, 10);
+  };
+
+  if (/өнөөдөр|өнөөдрийн|today/u.test(q)) {
+    return { date_from: today, date_to: today };
+  }
+  if (/уржигдар|уржигдрын/u.test(q)) {
+    const date = offsetDate(-2);
+    return { date_from: date, date_to: date };
+  }
+  if (/өчигдөр|өчигдрийн|yesterday/u.test(q)) {
+    const date = offsetDate(-1);
+    return { date_from: date, date_to: date };
+  }
+  if (/сүүлийн\s*(?:7|долоо)\s*(?:хоног|өдөр)/u.test(q)) {
+    return { date_from: offsetDate(-6), date_to: today };
+  }
+  if (/энэ\s*(?:долоо\s*хоног|7\s*хоног)/u.test(q)) {
+    const weekday = new Date(todayUtc).getUTCDay();
+    const mondayOffset = weekday === 0 ? -6 : 1 - weekday;
+    return { date_from: offsetDate(mondayOffset), date_to: today };
+  }
+  const previousMonthMatch = q.match(/(?:өмнөх|өнгөрсөн)\s*(?:сарын|сар)/u);
+  if (previousMonthMatch) {
+    const year = todayParts[1] === 1 ? todayParts[0] - 1 : todayParts[0];
+    const month = todayParts[1] === 1 ? 12 : todayParts[1] - 1;
+    const remainder = q.slice(previousMonthMatch.index + previousMonthMatch[0].length);
+    const dayRange = remainder.match(/^\s*(\d{1,2})\s*(?:[-–—]\s*|-?\s*(?:нээс|наас|аас|ээс)\s*)(\d{1,2})/u);
+    const singleDay = !dayRange && remainder.match(/^\s*(\d{1,2})(?=\s*(?:-ны|-р|ний|нд|ныг|нээс|наас|аас|ээс|хүртэл|\s|$))/u);
+    const fromDay = dayRange ? Number(dayRange[1]) : (singleDay ? Number(singleDay[1]) : 1);
+    const toDay = dayRange ? Number(dayRange[2]) : (singleDay ? Number(singleDay[1]) : lastDayOfMonth(year, month));
+    const from = makeArchiveDate(year, month, fromDay);
+    const to = makeArchiveDate(year, month, toDay);
+    return from && to && from <= to ? { date_from: from, date_to: to } : null;
+  }
+  const currentMonthMatch = q.match(/энэ\s*(?:сарын|сар)/u);
+  if (currentMonthMatch) {
+    const remainder = q.slice(currentMonthMatch.index + currentMonthMatch[0].length);
+    const dayRange = remainder.match(/^\s*(\d{1,2})\s*(?:[-–—]\s*|-?\s*(?:нээс|наас|аас|ээс)\s*)(\d{1,2})/u);
+    const singleDay = !dayRange && remainder.match(/^\s*(\d{1,2})(?=\s*(?:-ны|-р|ний|нд|ныг|нээс|наас|аас|ээс|хүртэл|\s|$))/u);
+    const fromDay = dayRange ? Number(dayRange[1]) : (singleDay ? Number(singleDay[1]) : 1);
+    const toDay = dayRange ? Number(dayRange[2]) : (singleDay ? Number(singleDay[1]) : todayParts[2]);
+    const from = makeArchiveDate(todayParts[0], todayParts[1], fromDay);
+    const to = makeArchiveDate(todayParts[0], todayParts[1], toDay);
+    return from && to && from <= to ? { date_from: from, date_to: to } : null;
+  }
+
   // Full-month ranges: "9-11 сар", "9–11 сарын", "9-р сараас 11-р сар".
   // Compare the first match position so "9 сарын 1-11 сарын 30" is read as
   // a cross-month day range, not as the accidental month range "1-11 сар".
@@ -92,7 +142,7 @@ function extractMongolianDateRange(question, today) {
   const year = monthMatch[1] ? Number(monthMatch[1]) : currentYear;
   const month = Number(monthMatch[2]);
   if (month < 1 || month > 12) return null;
-  const rest = q.slice(monthMatch[0].length);
+  const rest = q.slice(monthMatch.index + monthMatch[0].length);
 
   // Cross-month day range: "9 сарын 1-нээс 11 сарын 30 хүртэл".
   const crossMonth = rest.match(/^(\d{1,2})\s*-?\s*(?:нээс|наас|аас|ээс)\s*(?:(20\d{2})\s*оны?\s*)?(\d{1,2})\s*[-–]?\s*р?\s*сар(?:ын)?\s*(\d{1,2})/u);
@@ -140,7 +190,7 @@ function matchesShiftScope(shiftName, scope) {
   if (!scope) return true;
   const value = text(shiftName).normalize('NFKC').toLocaleLowerCase();
   if (scope === 'night') return /шөн|night/u.test(value);
-  if (scope === 'day') return /өдөр|day/u.test(value);
+  if (scope === 'day') return /өдөр|өдр|day/u.test(value);
   return true;
 }
 
@@ -440,6 +490,8 @@ function focusArchiveSummary(summary, metricFocus) {
 function isDatedProductionRecordQuestion(question, intent, hasDate) {
   if (!hasDate || intent !== 'unsupported') return false;
   const q = text(question).normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+  const containsDate = /\b20\d{2}-\d{1,2}-\d{1,2}\b|\b\d{1,2}\s*[-–]?\s*р?\s*сар|өнөөдөр|өнөөдрийн|өчигдөр|өчигдрийн|уржигдар|уржигдрын|(?:өмнөх|өнгөрсөн)\s*(?:сарын|сар)|энэ\s*(?:сарын|сар)|сүүлийн\s*(?:7|долоо)\s*(?:хоног|өдөр)|энэ\s*(?:долоо\s*хоног|7\s*хоног)/u.test(q);
+  if (!containsDate) return false;
   const mentionsRecord = /мэдээ|мэдээлэл|бүртгэл|бүтээл|тайлан/u.test(q);
   const asksForRecord = /байна\s*уу|байгаа\s*юу|байсан\s*уу|харуул|үзүүл|олдох|олдсон|өг/u.test(q);
   return mentionsRecord && asksForRecord;

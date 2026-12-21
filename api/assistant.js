@@ -1,9 +1,12 @@
 'use strict';
 const { SHEETS, summarizeArchiveRows, focusArchiveSummary, matchesShiftScope, matchesBlockCode } = require('../production-archive-utils');
-const { buildQuestionPlan } = require('../production-query-plan');
+const { buildQuestionPlan, buildDeterministicQuestionPlan } = require('../production-query-plan');
+const { getAiProviderConfig, requestStructuredCompletion } = require('../ai-provider');
+const { findMentionedEquipment } = require('../equipment-lookup');
+const { buildFollowUpPlan, isContextResetQuestion } = require('../assistant-conversation');
+const { answerMiningKnowledgeQuestion } = require('../mining-knowledge');
 const SUPABASE_URL = 'https://vchffwfkqcscyjwjrwge.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_sxW6qob3dT2O1vrCTBxZVw_6zs5HZTN';
-const AI_MODEL = 'openai/gpt-oss-20b';
 const PAGE_SIZE = 1000;
 const MAX_ROWS = 10000;
 const ROLES = new Set(['viewer','event_editor','master','dispatcher','management','admin']);
@@ -132,6 +135,24 @@ function resolveRange(plan, today) {
   if (days > 366) throw new Error('Нэг тайлангаар 12 сараас урт хугацаа асуух боломжгүй.');
   return { from: from, to: to };
 }
+function makeAssistantContext(plan) {
+  return {
+    intent: plan.intent,
+    block_code: plan.block_code || null,
+    level_name: plan.level_name || null,
+    equipment_query: plan.equipment_query || null,
+    production_type: plan.production_type || null,
+    group_by: plan.group_by || 'production_type',
+    sort_direction: plan.sort_direction || 'desc',
+    status_scope: plan.status_scope || 'all',
+    shift_scope: plan.shift_scope || null,
+    metric_focus: plan.metric_focus || null,
+    archive_sheet: plan.archive_sheet || SHEETS.HAULAGE,
+    date_from: plan.range.from,
+    date_to: plan.range.to
+  };
+}
+
 function formatNumber(value, digits) {
   return new Intl.NumberFormat('mn-MN', { maximumFractionDigits: digits == null ? 2 : digits }).format(value);
 }
@@ -700,7 +721,7 @@ function restoreMaskedText(value, masks) {
   return text;
 }
 
-async function parseIntent(question, apiKey, today) {
+async function parseIntent(question, providerConfig, today) {
   const schema = {
     type: 'object', additionalProperties: false,
     required: ['intent','block_code','level_name','equipment_query','date_from','date_to','production_type','group_by','sort_direction','status_scope','clarifying_question'],
@@ -741,56 +762,18 @@ async function parseIntent(question, apiKey, today) {
     { role: 'system', content: system },
     { role: 'user', content: safeText(question, 600) }
   ];
-  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: AI_MODEL,
-      messages: messages,
-      temperature: 0,
-      reasoning_effort: 'low',
-      include_reasoning: false,
-      max_completion_tokens: 512,
-      response_format: { type: 'json_schema', json_schema: { name: 'data_query', strict: true, schema: schema } }
-    }),
-    signal: AbortSignal.timeout(18000)
+  const content = await requestStructuredCompletion({
+    config: providerConfig,
+    messages: messages,
+    schema: schema
   });
-  const raw = await response.text();
-  let data;
-  try { data = JSON.parse(raw); } catch (_) { data = {}; }
-  if (!response.ok) {
-    let message = 'Groq AI үйлчилгээ түр хугацаанд ажиллахгүй байна. Дахин оролдоно уу.';
-    let status = 503;
-    if (response.status === 429) {
-      message = 'AI үйлчилгээний үнэгүй хүсэлтийн хязгаарт хүрлээ. Түр хүлээгээд дахин оролдоно уу.';
-      status = 429;
-    } else if (response.status === 401 || response.status === 403) {
-      message = 'Groq API түлхүүр эсвэл үйлчилгээний эрхийн тохиргоог шалгана уу.';
-    } else if (response.status === 404) {
-      message = 'Сонгосон AI загвар одоогоор боломжгүй байна.';
-    }
-    const error = new Error(message);
-    error.status = status;
-    throw error;
+  try {
+    return JSON.parse(content);
+  } catch (_) {
+    throw new Error('AI туслахын JSON хариуг уншиж чадсангүй.');
   }
-  const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-  if (typeof content !== 'string') throw new Error('AI туслахын бүтэцтэй хариу ирсэнгүй.');
-  return JSON.parse(content);
 }
 
-function findMentionedEquipment(equipment, question) {
-  const q = String(question || '').normalize('NFKC').toLocaleLowerCase();
-  const found = new Map();
-  (equipment || []).forEach(function(item) {
-    const names = [item.display_name, item.name];
-    const matched = names.some(function(value) {
-      const label = String(value || '').normalize('NFKC').toLocaleLowerCase().trim();
-      return label.length >= 3 && q.includes(label);
-    });
-    if (matched) found.set(String(item.id), item);
-  });
-  return Array.from(found.values());
-}
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -823,20 +806,56 @@ module.exports = async function handler(req, res) {
     recent.push(now);
     RATE_LIMIT.set(user.id, recent);
 
-    if (process.env.DATA_AI_FREE_MODEL_ENABLED !== 'true') {
-      return send(res, 503, {
-        error: 'Үнэгүй AI туршилт одоогоор идэвхгүй байна.'
+    const today = localDate(new Date());
+    if (isContextResetQuestion(question)) {
+      return send(res, 200, {
+        ok: true,
+        kind: 'context_reset',
+        answer: 'Өмнөх тайлангийн шүүлтийг цэвэрлэлээ. Шинэ асуултаа бичээрэй.',
+        report: null,
+        assistant_context: null
       });
     }
 
-    const apiKey = process.env.GROQ_API_KEY;
-    if (!apiKey) return send(res, 503, { error: 'Groq API key тохируулагдаагүй байна. Vercel-ийн тухайн орчны Environment Variables тохиргоог шалгана уу.' });
+    // Answer curated mining-method and recordkeeping questions locally.
+    // These answers carry their source links and never use live production data.
+    const knowledge = answerMiningKnowledgeQuestion(question);
+    if (knowledge) {
+      return send(res, 200, {
+        ok: true,
+        kind: 'knowledge',
+        answer: knowledge.answer,
+        report: null,
+        assistant_context: null,
+        sources: knowledge.sources,
+        knowledge_version: knowledge.knowledge_version
+      });
+    }
 
-    const today = localDate(new Date());
     const equipment = await loadEquipment(token);
     const redacted = redactForFreeModel(question, equipment);
-    const parsedIntent = await parseIntent(redacted.text, apiKey, today);
-    const intent = buildQuestionPlan(question, parsedIntent, today);
+
+    // Resolve high-confidence Mongolian report questions locally first.
+    // This reduces provider usage and keeps common reports available during
+    // temporary model outages or free-tier throttling.
+    const followUpIntent = buildFollowUpPlan(question, body.context, equipment, today);
+    const deterministicIntent = followUpIntent || buildDeterministicQuestionPlan(question, today);
+    let intent = deterministicIntent;
+    if (!intent) {
+      if (process.env.DATA_AI_ENABLED !== 'true' && process.env.DATA_AI_FREE_MODEL_ENABLED !== 'true') {
+        return send(res, 503, {
+          error: 'Энэ асуултыг тайлбарлах AI model одоогоор идэвхгүй байна. Дүрмээр шууд тайлагнах боломжтой асуултаа илүү тодорхой бичнэ үү.'
+        });
+      }
+      const providerConfig = getAiProviderConfig(process.env);
+      if (!providerConfig.apiKey) {
+        return send(res, 503, {
+          error: 'AI API key тохируулаагүй байна. Vercel Environment Variables тохиргоог шалгана уу.'
+        });
+      }
+      const parsedIntent = await parseIntent(redacted.text, providerConfig, today);
+      intent = buildQuestionPlan(question, parsedIntent, today);
+    }
     const mentionedEquipment = findMentionedEquipment(equipment, question);
     if (mentionedEquipment.length > 1) {
       return send(res, 200, {
@@ -851,7 +870,7 @@ module.exports = async function handler(req, res) {
     }
     if (intent.clarifying_question) return send(res, 200, { ok: true, kind: 'clarification', answer: restoreMaskedText(intent.clarifying_question, redacted.masks), report: null });
     if (intent.intent === 'unsupported') {
-      return send(res, 200, { ok: true, kind: 'unsupported', answer: 'Эхний хувилбарт өрмийн тууш метр, үйлдвэрлэлийн бүтээл, техникийн одоогийн төлөв, төлөвийн хугацаа холбогдсон. Түлш, цалин зэрэг хэсэг дараагийн шатанд холбогдоно.', report: null });
+      return send(res, 200, { ok: true, kind: 'unsupported', answer: 'Эхний хувилбарт өрмийн тууш метр, үйлдвэрлэлийн бүтээл, техникийн одоогийн төлөв, төлөвийн хугацаа холбогдсон. Түлш, цалин зэрэг хэсэг дараагийн шатанд холбогдоно.', report: null, assistant_context: null });
     }
 
     const plan = {
@@ -865,7 +884,7 @@ module.exports = async function handler(req, res) {
       status_scope: intent.status_scope === 'repair_stoppage' ? 'repair_stoppage' : 'all',
       shift_scope: ['night','day'].includes(intent.shift_scope) ? intent.shift_scope : null,
       metric_focus: intent.metric_focus === 'restoration' ? 'restoration' : null,
-      archive_sheet: intent.archive_sheet || SHEETS.HAULAGE,
+      archive_sheet: Object.values(SHEETS).includes(intent.archive_sheet) ? intent.archive_sheet : SHEETS.HAULAGE,
       range: resolveRange(intent, today)
     };
     if (plan.block_code && !/^BL[0-9A-Z-]{1,20}$/.test(plan.block_code)) {
@@ -879,7 +898,7 @@ module.exports = async function handler(req, res) {
     else if (plan.intent === 'equipment_status') report = await equipmentStatusReport(plan, token, equipment);
     else if (plan.intent === 'equipment_time') report = await equipmentTimeReport(plan, token, equipment);
     else return send(res, 200, { ok: true, kind: 'unsupported', answer: 'Энэ төрлийн тайлан эхний хувилбарт холбогдоогүй байна.', report: null });
-    return send(res, 200, { ok: true, kind: report.kind, answer: report.answer, report: report });
+    return send(res, 200, { ok: true, kind: report.kind, answer: report.answer, report: report, assistant_context: makeAssistantContext(plan) });
   } catch (error) {
     const timedOut = error && (error.name === 'TimeoutError' || error.name === 'AbortError');
     const status = timedOut ? 504 :
