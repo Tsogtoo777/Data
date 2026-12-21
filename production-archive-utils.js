@@ -81,16 +81,27 @@ function extractMongolianDateRange(question, today) {
     const mondayOffset = weekday === 0 ? -6 : 1 - weekday;
     return { date_from: offsetDate(mondayOffset), date_to: today };
   }
-  if (/(?:өмнөх|өнгөрсөн)\s*(?:сар|сарын)/u.test(q)) {
+  const previousMonthMatch = q.match(/(?:өмнөх|өнгөрсөн)\s*(?:сарын|сар)/u);
+  if (previousMonthMatch) {
     const year = todayParts[1] === 1 ? todayParts[0] - 1 : todayParts[0];
     const month = todayParts[1] === 1 ? 12 : todayParts[1] - 1;
-    const from = makeArchiveDate(year, month, 1);
-    const to = makeArchiveDate(year, month, lastDayOfMonth(year, month));
-    return from && to ? { date_from: from, date_to: to } : null;
+    const remainder = q.slice(previousMonthMatch.index + previousMonthMatch[0].length);
+    const dayRange = remainder.match(/^\s*(\d{1,2})(?:\s*[-–—]\s*(\d{1,2}))?/u);
+    const fromDay = dayRange ? Number(dayRange[1]) : 1;
+    const toDay = dayRange && dayRange[2] ? Number(dayRange[2]) : lastDayOfMonth(year, month);
+    const from = makeArchiveDate(year, month, fromDay);
+    const to = makeArchiveDate(year, month, toDay);
+    return from && to && from <= to ? { date_from: from, date_to: to } : null;
   }
-  if (/энэ\s*(?:сар|сарын)/u.test(q)) {
-    const from = makeArchiveDate(todayParts[0], todayParts[1], 1);
-    return from ? { date_from: from, date_to: today } : null;
+  const currentMonthMatch = q.match(/энэ\s*(?:сарын|сар)/u);
+  if (currentMonthMatch) {
+    const remainder = q.slice(currentMonthMatch.index + currentMonthMatch[0].length);
+    const dayRange = remainder.match(/^\s*(\d{1,2})(?:\s*[-–—]\s*(\d{1,2}))?/u);
+    const fromDay = dayRange ? Number(dayRange[1]) : 1;
+    const toDay = dayRange && dayRange[2] ? Number(dayRange[2]) : todayParts[2];
+    const from = makeArchiveDate(todayParts[0], todayParts[1], fromDay);
+    const to = makeArchiveDate(todayParts[0], todayParts[1], toDay);
+    return from && to && from <= to ? { date_from: from, date_to: to } : null;
   }
 
   const isoMatches = Array.from(q.matchAll(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/gu));
