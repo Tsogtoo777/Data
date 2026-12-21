@@ -376,7 +376,7 @@ function redactForFreeModel(question, equipment) {
   text = text.replace(/\b\+?\d[\d ()-]{7,}\d\b/g, function(value) {
     return mask(value, 'PHONEX');
   });
-  text = text.replace(/(^|[^\p{L}\p{N}])(оператор|жолооч|механик|ажилтан|ажилтны|мастер)\s+([А-ЯЁӨҮ][а-яёөү]+(?:\s+[А-ЯЁӨҮ][а-яёөү]+){0,2})(?=$|[^\p{L}\p{N}])/giu, function(full, prefix, role, name) {
+  text = text.replace(/(^|[^\p{L}\p{N}])([Оо]ператор|[Жж]олооч|[Мм]еханик|[Аа]жилтан|[Аа]жилтны|[Мм]астер)\s+([А-ЯЁӨҮ][а-яёөү]+(?:\s+[А-ЯЁӨҮ][а-яёөү]+){0,2})(?=$|[^\p{L}\p{N}])/gu, function(full, prefix, role, name) {
     return prefix + role + ' ' + mask(name, 'PERSONX');
   });
   return { text: text, masks: masks };
