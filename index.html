@@ -2422,6 +2422,8 @@ function isExcavator(item){return !!item && /pc\s*3000|pc\s*4000|(?:^|[^0-9])994
 function isLoader(item){return !!item && /wa\s*-?\s*(470|900)|wheel\s*loader|ачигч|ковшит/i.test(String(item.name||'')+' '+String(item.equipment_type||''));}
 function isLoadingEquipment(item){return isExcavator(item)||isLoader(item);}
 function isDumpTruck(item){return is830(item);}
+// Бүтээлийн мөрийг зөвхөн самбарт ногооноор харагддаг, бүтээлтэй төлөвийн дампад автоматаар үүсгэнэ.
+function isProductionEligibleDump(item){return isDumpTruck(item)&&statusCategory(item.current_status||'')===0;}
 function locationFor(id){return blockLocations.find(x=>String(x.equipment_id)===String(id));}
 function workLocationFor(id){return workLocations.find(x=>String(x.id)===String(id));}
 function workLocationIdForRecord(record){
@@ -2580,7 +2582,7 @@ function equipmentLocationBlockCard(item){
  const legacyLocation=[legacy?.block_code,legacy?.level_name].filter(Boolean).join(' / ');
  const currentBlock=current?[current.block_code,current.level_name].filter(Boolean).join(' / '):'';
  const visibleBaseLocation=selectedLocation?workLocationOptionLabel(selectedLocation):(currentBlock||legacyLocation||'Байршил бүртгээгүй');
- const isWorkingDump=dump&&statusCategory(item.current_status||'')===0;
+ const isWorkingDump=isProductionEligibleDump(item);
 
  const materials=loading?materialsForLoadingEquipment(item.id):[];
  const materialTags=materials.length?materials.map(row=>'<span class="elc-material-tag">'+esc(row.material_type)+(row.id&&!row._legacy&&statusEditorU5()?'<button type="button" data-remove-equipment-material="'+esc(row.id)+'" aria-label="'+esc(row.material_type)+' материалыг идэвхгүй болгох">×</button>':'')+'</span>').join(''):'<span class="elc-material-empty">Бүртгээгүй</span>';
@@ -2977,7 +2979,7 @@ function syncAssignedDumpProductionRows(rows=productionDraftRowsByGroup.truck||[
  const linkedByLoader=new Map();
  (workingAssignments||[]).forEach(link=>{
   const dump=dumpById.get(String(link.dump_equipment_id||'')),loader=loaderById.get(String(link.loading_equipment_id||''));
-  if(!dump||!loader)return;
+  if(!dump||!loader||!isProductionEligibleDump(dump))return;
   const key=String(loader.id);
   if(!linkedByLoader.has(key))linkedByLoader.set(key,[]);
   linkedByLoader.get(key).push({dump,loader});
@@ -3036,7 +3038,11 @@ function renderProductionRows(){
  const host=document.getElementById('productionRows');if(!host)return;
  const rows=productionDraftRowsByGroup[activeProductionGroup]||(productionDraftRowsByGroup[activeProductionGroup]=[{}]);
  const allowed=equipment.filter(x=>productionGroup(x)===activeProductionGroup);
- const hasLinkedDump=activeProductionGroup==='truck'&&(workingAssignments||[]).some(x=>x.dump_equipment_id&&x.loading_equipment_id);
+ const hasLinkedDump=activeProductionGroup==='truck'&&(workingAssignments||[]).some(link=>{
+  const dump=equipment.find(x=>String(x.id)===String(link.dump_equipment_id));
+  const loader=equipment.find(x=>String(x.id)===String(link.loading_equipment_id));
+  return isProductionEligibleDump(dump)&&!!loader&&isLoadingEquipment(loader)&&materialTypesForLoadingEquipment(loader.id).length>0;
+ });
  if(hasLinkedDump&&rows.length===1&&!rows[0]?.equipmentId&&!rows[0]._manualNewRow)rows.splice(0,1);
  rows.forEach(row=>{
   if(!row.equipmentId&&allowed.length){
@@ -3072,11 +3078,11 @@ function renderProductionRows(){
    const body=group.entries.map(entry=>entry.html).join('');
    if(group.manual)return body;
    const loader=equipment.find(x=>String(x.id)===group.loaderId);
-   const dumpCount=new Set(group.entries.map(x=>String(x.state.equipmentId))).size;
+   const rowCount=group.entries.length;
    const open=groupsInitialized&&wasOpen.has(group.key);
    const groupTrips=group.entries.reduce((sum,entry)=>sum+productionTripsForRow(entry.state),0);
    return '<details class="production-material-group" data-material-group="'+esc(group.key)+'"'+(open?' open':'')+'>'+
-    '<summary class="production-material-group-heading"><strong>🚜 '+esc(loader?.name||'Ачих техник')+' · '+esc(group.material)+'</strong><span>'+dumpCount+' дамп · '+groupTrips+' рейс</span></summary>'+
+    '<summary class="production-material-group-heading"><strong>🚜 '+esc(loader?.name||'Ачих техник')+' · '+esc(group.material)+'</strong><span>'+rowCount+' мөр · '+groupTrips+' рейс</span></summary>'+
     '<div class="production-material-group-rows">'+body+'</div></details>';
   }).join('');
   host.dataset.materialGroupsInitialized='true';
