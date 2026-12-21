@@ -31,6 +31,7 @@ create table if not exists public.ets_daily_report_source_rows_v1 (
   shift_name text,
   equipment_name text,
   operator_name text,
+  related_equipment_name text,
   activity_type text,
   material_type text,
   block_code text,
@@ -121,6 +122,7 @@ alter table public.ets_daily_report_imports_v1
   add column if not exists created_by uuid references auth.users(id);
 
 alter table public.ets_daily_report_source_rows_v1
+  add column if not exists related_equipment_name text,
   add column if not exists equipment_id bigint references public.equipment(id),
   add column if not exists related_equipment_id bigint references public.equipment(id);
 
