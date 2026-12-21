@@ -106,6 +106,16 @@ select 'sany-2','Sany-2',id,'Workbook alias for Sany-02'
 from public.equipment where display_name='Sany-02'
 on conflict(alias_key) do update set alias_name=excluded.alias_name,equipment_id=excluded.equipment_id,source_note=excluded.source_note;
 
+insert into public.equipment_name_aliases(alias_key,alias_name,equipment_id,source_note)
+select 'sandvik 41ie-03 165мм','Sandvik 41IE-03 165мм',id,'Daily_Report_2026 workbook alias for fleet DR410-03'
+from public.equipment where display_name='DR410-03'
+on conflict(alias_key) do update set alias_name=excluded.alias_name,equipment_id=excluded.equipment_id,source_note=excluded.source_note;
+
+insert into public.equipment_name_aliases(alias_key,alias_name,equipment_id,source_note)
+select 'sandvik 41e-03 165мм','Sandvik 41E-03 165мм',id,'Daily_Report_2026 spelling variant for fleet DR410-03'
+from public.equipment where display_name='DR410-03'
+on conflict(alias_key) do update set alias_name=excluded.alias_name,equipment_id=excluded.equipment_id,source_note=excluded.source_note;
+
 
 alter table public.ets_daily_report_imports_v1
   add column if not exists created_by uuid references auth.users(id);
@@ -349,20 +359,20 @@ grant execute on function public.ets_append_daily_report_rows_v1(uuid,jsonb) to 
 grant execute on function public.ets_finalize_daily_report_import_v1(uuid) to authenticated;
 
 update public.ets_daily_report_imports_v1
-set source_rows=7992,
+set source_rows=6976,
     imported_rows=0,
     source_sheet_count=4,
     import_status='failed',
     source_metadata=jsonb_build_object(
       'sheets',jsonb_build_object(
-        'Бүтээл бүртгэл',jsonb_build_object('rows',3780,'header_row',5,'production_fields_only',true),
+        'Бүтээл бүртгэл',jsonb_build_object('rows',2766,'header_row',5,'production_fields_only',true),
         'Өрөм бүтээл бүртгэл',jsonb_build_object('rows',815,'header_row',4,'production_fields_only',true,'excluded_columns',jsonb_build_array('F','G','H','O','P','Q')),
-        'Өрөм цагийн',jsonb_build_object('rows',325,'header_row',2,'production_fields_only',true,'undated_rows',2),
+        'Өрөм цагийн',jsonb_build_object('rows',323,'header_row',2,'production_fields_only',true,'skipped_incomplete_rows',2),
         'Экс Цагийн бүтээл',jsonb_build_object('rows',3072,'header_row',4,'production_fields_only',true,'excluded_helper_columns',jsonb_build_array('AB','AC'))
       ),
-      'total_records',7992,
+      'total_records',6976,
       'import_mode','production_only_source_archive_v1',
-      'note','Previous attempt remains failed with zero source rows; retry is safe. No SMU/motor-hour or fuel data is imported.'
+      'note','Screenshot-confirmed preview count: 2,766 + 815 + 323 + 3,072 = 6,976. Two drill-hour rows have metres/holes but no date, shift or production type, so they are skipped and surfaced as incomplete. No SMU/motor-hour or fuel data is imported.'
     )
 where source_sha256='fecfbe6316766d72415f65d7a3697ae9f781a442a440b4d611520f0b81d2a7cf'
   and imported_rows=0;
