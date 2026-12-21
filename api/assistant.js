@@ -510,9 +510,11 @@ async function equipmentTimeReport(plan, token, equipment) {
           'Ангилал': repairCategory,
           'Төлөв': status,
           'Оператор': operator,
-          'Эхэлсэн': formatLocalDateTime(start),
-          'Дууссан': formatLocalDateTime(end),
-          'Хугацаа (цаг)': Number((duration / 3600000).toFixed(3))
+          'Бодит эхэлсэн цаг (УБ)': formatLocalDateTime(eventStart),
+          'Бодит дууссан цаг (УБ)': event.end_time
+            ? formatLocalDateTime(Date.parse(event.end_time))
+            : 'Одоогоор нээлттэй',
+          'Тайлангийн өдөрт ногдох цаг': Number((duration / 3600000).toFixed(3))
         });
       }
     });
