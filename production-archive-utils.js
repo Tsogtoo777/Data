@@ -154,7 +154,7 @@ function matchesBlockCode(actualValue, requestedValue) {
 }
 function isRestorationQuestion(question) {
   const q = text(question).normalize('NFKC').toLocaleLowerCase();
-  return /сэргээлт|сэргээсэн|сэргээх|сэргээн|restor(?:ation|e|ed|ing)?/u.test(q);
+  return /сэргээлт|сэргэлт|сэргээсэн|сэргээх|сэргээн|restor(?:ation|e|ed|ing)?/u.test(q);
 }
 
 function selectArchiveSheet(intent, question) {
