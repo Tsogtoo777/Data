@@ -280,4 +280,12 @@ function summarizeArchiveRows(inputRows, sheet) {
   return Object.assign(common, { summaryText: 'Танигдаагүй Excel эх үүсвэр.' });
 }
 
-module.exports = { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet };
+function isDatedProductionRecordQuestion(question, intent, hasDate) {
+  if (!hasDate || intent !== 'unsupported') return false;
+  const q = text(question).normalize('NFKC').toLocaleLowerCase().replace(/\\s+/g, ' ').trim();
+  const mentionsRecord = /мэдээ|мэдээлэл|бүртгэл|бүтээл|тайлан/u.test(q);
+  const asksForRecord = /байна\\s*уу|байгаа\\s*юу|байсан\\s*уу|харуул|үзүүл|олдох|олдсон|өг/u.test(q);
+  return mentionsRecord && asksForRecord;
+}
+
+module.exports = { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion };
