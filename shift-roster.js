@@ -16,11 +16,6 @@
   };
   const userId=()=>currentSession()?.user?.id||null;
   const roster=()=>typeof root.getOperatorRoster==='function'?root.getOperatorRoster():[];
-  const fmtDate=value=>{
-    if(!value)return '—';
-    const d=new Date(value+'T00:00:00');
-    return Number.isNaN(d.getTime())?value:d.toLocaleDateString('mn-MN',{year:'numeric',month:'2-digit',day:'2-digit'});
-  };
   let rows=[],loading=false,saving=false,message='',selectedDate='',selectedShift='өдөр',bound=false;
 
   function defaultScope(){
@@ -76,7 +71,6 @@
     if(!userId()){host.innerHTML='<div class="sr-card"><h2>Ээлжийн бүрэлдэхүүн</h2><p>Нэвтэрч орно уу.</p></div>';return;}
     const editable=roleCanManage();
     const datalist=listPeople().map(name=>'<option value="'+esc(name)+'"></option>').join('');
-    const peopleList=Array.from(new Set(rows.map(x=>x.person_name))).filter(Boolean);
     const roleCards=ROLES.map(role=>{
       const row=rows.find(x=>x.role_key===role.key);
       const value=row?.person_name||'';
@@ -134,7 +128,6 @@
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!['өдөр','шөнө'].includes(shift)){message='Алдаа: Огноо эсвэл ээлж буруу байна.';render();return;}
     const formRows=ROLES.map(role=>{
       const name=String(hostInput(role.key)?.value||'').trim();
-      if(name.length>160)throw Error(role.label+' нэр 160 тэмдэгтээс урт байна.');
       return {role,name,existing:rows.find(x=>x.role_key===role.key)};
     });
     const invalid=formRows.find(x=>x.name&&x.name.length<2);
