@@ -2289,7 +2289,7 @@ function renderStatusRegistry(){
    filtered.map((row,i)=>'<tr><td>'+String(i+1)+'</td><td><b>'+esc(row.name.split('|')[0].trim())+'</b><small style="display:block;color:#8f9baa;font-size:10px;margin-top:3px">'+(row.name.endsWith('| ЭЦС')?'ЭЦС':'')+'</small></td><td>'+(row.category?'<span class="sr-category" style="background:'+esc(row.category.color)+';color:'+esc(row.category.text)+'">'+esc(row.category.name)+'</span>':'<span class="sr-category" style="background:#555;color:#fff">Ангилаагүй</span>')+'</td></tr>').join('')+
    '</tbody></table></div>':'<div class="sr-empty">Төлөв олдсонгүй.</div>';
  }
- if(search&&!search.dataset.bound){search.addEventListener('input',draw);search.dataset.bound='1';}
+ if(search)search.oninput=draw;
  draw();
  const count=document.getElementById('statusRegistryCount');if(count)count.textContent=allStatuses().length+' төлөв';
 }
