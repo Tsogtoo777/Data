@@ -28,6 +28,15 @@
     const ref=s && s['!ref']; if(!ref)return 0;
     const m=ref.split(':').pop().match(/\d+$/); return m?Number(m[0]):0;
   }
+  function columnName(index) {
+    let n=index,result='';
+    while(n>0){
+      const remainder=(n-1)%26;
+      result=String.fromCharCode(65+remainder)+result;
+      n=Math.floor((n-1)/26);
+    }
+    return result;
+  }
   function excelDateToISO(v,date1904) {
     if(typeof v==='number'&&Number.isFinite(v)){
       const days=Math.floor(v)+(date1904?1462:0);
@@ -116,7 +125,7 @@
           const drill=txt(cell(s,'D',r)),activity=txt(cell(s,'G',r));if(!drill||!activity)continue;
           const hourly=[];
           for(let slot=0;slot<12;slot++){
-            const holes=ncell(s,String.fromCharCode(72+slot*2),r),meters=ncell(s,String.fromCharCode(73+slot*2),r);
+            const holes=ncell(s,columnName(8+slot*2),r),meters=ncell(s,columnName(9+slot*2),r);
             if(holes!==0||meters!==0)hourly.push({slot:slot+1,holes,meters});
           }
           const date=excelDateToISO(cell(s,'A',r),date1904);
