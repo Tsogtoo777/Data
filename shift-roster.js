@@ -1,10 +1,9 @@
 (function(root){
   'use strict';
   const ROLES=[
-    {key:'mining_master',label:'Уулын мастер',hint:'Олборлолт, өрөмдлөгийн ээлжийн ажлыг хариуцсан'},
+    {key:'mining_master',label:'Уулын мастер',hint:'Олборлолт, өрөмдлөг болон бусад бүх ажлыг хариуцна (засвар, ХАБЭА-аас бусад)'},
     {key:'maintenance_master',label:'Засварын мастер',hint:'Техникийн засвар үйлчилгээ хариуцсан'},
-    {key:'safety_officer',label:'ХАБЭА хариуцагч',hint:'Аюулгүй ажиллагааны хяналт'},
-    {key:'shift_master',label:'Ээлжийн мастер',hint:'Ээлжийн нэгдсэн хариуцагч'}
+    {key:'safety_officer',label:'ХАБЭА хариуцагч',hint:'Аюулгүй ажиллагааны хяналт'}
   ];
   const $=id=>root.document.getElementById(id);
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
