@@ -41,6 +41,18 @@
     const m=s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
     return m?excelDateToISO(m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'),false):null;
   }
+  const REQUIRED_HEADERS = {
+    'Бүтээл бүртгэл': {C:'Огноо',D:'Ээлж',F:'Ачих техник',H:'Техник',J:'Хөрс'},
+    'Өрөм бүтээл бүртгэл': {B:'Огноо',C:'Ээлж',D:'Операторын нэр',E:'Техник',I:'Цооногийн тоо',J:'Өрөмдлөг'},
+    'Өрөм цагийн': {A:'Огноо',B:'Ээлж',D:'Техник',G:'Цооногийн төрөл',AF:'Нийт цооног',AG:'Нийт тууш метр'},
+    'Экс Цагийн бүтээл': {A:'Огноо',B:'Ээлж',D:'Ачих техник',F:'Техник',H:'Чиглэл',U:'Нийт рейс',V:'Нийт эзлэхүүн'}
+  };
+  function validateHeaders(sheet,name,headerRow) {
+    for(const [column,expected] of Object.entries(REQUIRED_HEADERS[name]||{})){
+      const actual=nk(cell(sheet,column,headerRow));
+      if(!actual.includes(nk(expected))) throw Error('«'+name+'» sheet-ийн '+column+headerRow+' баганын гарчиг буруу. «'+expected+'» байх ёстой.');
+    }
+  }
   function fleetCode(v) {
     const m=txt(v).match(/(?:^|[^0-9])(830|930|980)[^0-9]*([0-9]{3})(?:$|[^0-9])/i);
     return m?m[1]+m[2]:null;
@@ -81,7 +93,7 @@
     const date1904=!!(wb.Workbook&&wb.Workbook.WBProps&&wb.Workbook.WBProps.date1904);
     const records=[],unmatched=new Set(),sheets=[],dates=[];
     for(const cfg of SHEETS){
-      const s=wb.Sheets[cfg.name];if(!s)throw Error('«'+cfg.name+'» sheet олдсонгүй.');
+      const s=wb.Sheets[cfg.name];if(!s)throw Error('«'+cfg.name+'» sheet олдсонгүй.');validateHeaders(s,cfg.name,cfg.headerRow);
       let count=0,missingDate=0;
       for(let r=cfg.headerRow+1;r<=lastRow(s);r++){
         let f=null;
