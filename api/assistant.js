@@ -358,16 +358,17 @@ async function productionReport(plan, token, equipment) {
   const rangeText = plan.range.from + ' – ' + plan.range.to;
   const shiftText = plan.shift_scope === 'night' ? 'шөнийн ээлжийн ' :
     (plan.shift_scope === 'day' ? 'өдрийн ээлжийн ' : '');
+  const periodText = plan.shift_scope ? ' хугацааны ' + shiftText : ' хугацаанд ';
   const archiveAnswer = archiveSummary.rowCount
     ? ' Excel архивын «' + plan.archive_sheet + '» эх сурвалжид ' + archiveSummary.summaryText + ' байна. Энэ дүнг DATA цагийн бүртгэлтэй нэмж тооцоогүй.'
     : '';
   let answer;
   if (plan.intent === 'drill_summary') {
-    answer = (place ? place + ' байршилд ' : '') + rangeText + ' хугацааны ' + shiftText +
+    answer = (place ? place + ' байршилд ' : '') + rangeText + periodText +
       formatNumber(amount, 2) + ' м тууш метр бүртгэгдсэн байна.';
   } else {
     const measureText = byMeasure.map(function(row) { return row.name + ': ' + formatNumber(row.amount, 2); }).join('; ');
-    answer = (place ? place + ' байршилд ' : '') + rangeText + ' хугацааны ' + shiftText + rows.length + ' мөр бүтээлийн бүртгэл байна.' +
+    answer = (place ? place + ' байршилд ' : '') + rangeText + periodText + rows.length + ' мөр бүтээлийн бүртгэл байна.' +
       (measureText ? ' Нэгжээр: ' + measureText + '.' : '');
   }
   let tableRows;
@@ -380,7 +381,7 @@ async function productionReport(plan, token, equipment) {
         .reduce(function(sum, row) { return sum + Number(row['Нийт бүтээл'] || 0); }, 0);
       unitSummaries.push(unit + ': ' + formatNumber(total, 2));
     });
-    answer = (place ? place + ' байршилд ' : '') + rangeText + ' хугацаанд техник тус бүрийн бүтээлийг хэмжих нэгжээр салгаж ' +
+    answer = (place ? place + ' байршилд ' : '') + rangeText + periodText + 'техник тус бүрийн бүтээлийг хэмжих нэгжээр салгаж ' +
       (plan.sort_direction === 'asc' ? 'багаас их рүү' : 'ихээс бага руу') + ' эрэмбэллээ. ' + unitSummaries.join('; ') +
       '. Өөр өөр хэмжих нэгжийг хооронд нь нэмээгүй.';
   } else {
