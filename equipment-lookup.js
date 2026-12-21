@@ -54,7 +54,7 @@ function findMentionedEquipment(equipment, question) {
     const isSeriesMatch = labels.some(function(label) {
       return Array.from(candidates).some(function(candidate) {
         return candidate.length >= 4 &&
-          /^[\\p{L}]{1,6}\\d/u.test(candidate) &&
+          /^[\p{L}]{1,6}\d/u.test(candidate) &&
           label.startsWith(candidate);
       });
     });
