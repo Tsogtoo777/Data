@@ -110,3 +110,37 @@ test('does not let client context select an unapproved archive source or intent'
   }, equipment, TODAY);
   assert.equal(context, null);
 });
+
+const masterContext = {
+  ...baseContext,
+  intent: 'master_production',
+  equipment_query: null,
+  master_query: 'Д.Од',
+  group_by: 'equipment',
+  archive_sheet: SHEETS.HAULAGE
+};
+
+test('validates mining master report context without treating the master name as equipment', () => {
+  const context = normalizeAssistantContext(masterContext, equipment, TODAY);
+  assert.ok(context);
+  assert.equal(context.intent, 'master_production');
+  assert.equal(context.master_query, 'Д.Од');
+  assert.equal(context.equipment_query, null);
+});
+
+test('retains the selected mining master while changing the report month', () => {
+  const plan = buildFollowUpPlan('11 сарын бүтээлийг харуул', masterContext, equipment, TODAY);
+  assert.ok(plan);
+  assert.equal(plan.intent, 'master_production');
+  assert.equal(plan.master_query, 'Д.Од');
+  assert.equal(plan.date_from, '2026-11-01');
+  assert.equal(plan.date_to, '2026-11-30');
+  assert.equal(plan.equipment_query, null);
+});
+
+test('rejects malformed mining master context names', () => {
+  assert.equal(normalizeAssistantContext({
+    ...masterContext,
+    master_query: 'Д.Од;drop table'
+  }, equipment, TODAY), null);
+});
