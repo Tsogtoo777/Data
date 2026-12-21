@@ -2,6 +2,7 @@
 const { SHEETS, summarizeArchiveRows, focusArchiveSummary, matchesShiftScope, matchesBlockCode } = require('../production-archive-utils');
 const { buildQuestionPlan, buildDeterministicQuestionPlan } = require('../production-query-plan');
 const { getAiProviderConfig, requestStructuredCompletion } = require('../ai-provider');
+const { findMentionedEquipment } = require('../equipment-lookup');
 const SUPABASE_URL = 'https://vchffwfkqcscyjwjrwge.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_sxW6qob3dT2O1vrCTBxZVw_6zs5HZTN';
 const PAGE_SIZE = 1000;
@@ -753,19 +754,6 @@ async function parseIntent(question, providerConfig, today) {
   }
 }
 
-function findMentionedEquipment(equipment, question) {
-  const q = String(question || '').normalize('NFKC').toLocaleLowerCase();
-  const found = new Map();
-  (equipment || []).forEach(function(item) {
-    const names = [item.display_name, item.name];
-    const matched = names.some(function(value) {
-      const label = String(value || '').normalize('NFKC').toLocaleLowerCase().trim();
-      return label.length >= 3 && q.includes(label);
-    });
-    if (matched) found.set(String(item.id), item);
-  });
-  return Array.from(found.values());
-}
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
