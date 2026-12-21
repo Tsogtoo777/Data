@@ -1082,7 +1082,7 @@ function setupStatusCreateUI(){
   const wrap=document.getElementById('statusCreateWrap'),select=document.getElementById('statusCreateCategory');
   if(!wrap||!select)return;
   wrap.hidden=!statusEditorU5();
-  if(select.options.length!==DataStatusCatalog.categories.length){
+  if(select.options.length!==DataStatusCatalog.categories.length+1){
     select.innerHTML='<option value="">Ангилал сонгох</option>'+DataStatusCatalog.categories.map(category=>'<option value="'+esc(category.key)+'">'+esc(category.name)+'</option>').join('');
   }
   if(!document.getElementById('statusCreateStyles')){
