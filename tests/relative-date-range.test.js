@@ -43,6 +43,21 @@ test('recognizes the current week and rolling seven days', () => {
   });
 });
 
+test('keeps explicit day ranges and single dates inside relative months', () => {
+  assert.deepEqual(extractMongolianDateRange('энэ сарын 1-10-ны бүтээл', TODAY), {
+    date_from: '2026-12-01',
+    date_to: '2026-12-10'
+  });
+  assert.deepEqual(extractMongolianDateRange('өмнөх сарын 10-ны засвар', TODAY), {
+    date_from: '2026-11-10',
+    date_to: '2026-11-10'
+  });
+  assert.deepEqual(extractMongolianDateRange('өмнөх сарын 1-нээс 10 хүртэл', TODAY), {
+    date_from: '2026-11-01',
+    date_to: '2026-11-10'
+  });
+});
+
 test('handles previous month across a year boundary', () => {
   assert.deepEqual(extractMongolianDateRange('өмнөх сарын тайлан', '2027-01-10'), {
     date_from: '2026-12-01',
