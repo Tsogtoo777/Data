@@ -58,6 +58,13 @@ test('keeps explicit day ranges and single dates inside relative months', () => 
   });
 });
 
+test('extracts a month day when an equipment name comes first', () => {
+  assert.deepEqual(
+    extractMongolianDateRange('PC4000 9 сарын 9-нд ямар засвар хийсэн бэ', TODAY),
+    { date_from: '2026-09-09', date_to: '2026-09-09' }
+  );
+});
+
 test('handles previous month across a year boundary', () => {
   assert.deepEqual(extractMongolianDateRange('өмнөх сарын тайлан', '2027-01-10'), {
     date_from: '2026-12-01',
