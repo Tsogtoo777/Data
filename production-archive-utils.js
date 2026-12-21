@@ -97,6 +97,16 @@ function extractMongolianDateRange(question, today) {
     return from && to && from <= to ? { date_from: from, date_to: to } : null;
   }
 
+  // Also accept numeric separators across month boundaries: "9 сарын 1-11 сарын 30".
+  const crossMonthDash = rest.match(/^(\d{1,2})\s*[-–—]\s*(?:(20\d{2})\s*оны?\s*)?(\d{1,2})\s*[-–]?\s*р?\s*сар(?:ын)?\s*(\d{1,2})/u);
+  if (crossMonthDash) {
+    const from = makeArchiveDate(year, month, Number(crossMonthDash[1]));
+    const toYear = crossMonthDash[2] ? Number(crossMonthDash[2]) : year;
+    const toMonth = Number(crossMonthDash[3]);
+    const to = makeArchiveDate(toYear, toMonth, Number(crossMonthDash[4]));
+    return from && to && from <= to ? { date_from: from, date_to: to } : null;
+  }
+
   const firstDayMatch = rest.match(/^(\d{1,2})/u);
   if (!firstDayMatch) {
     const from = makeArchiveDate(year, month, 1);
