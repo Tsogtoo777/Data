@@ -118,8 +118,45 @@
     return '<div class="ear-table-wrap"><table><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table></div>'+
       (rows.length>80?'<p class="ear-muted">Эхний 80 / '+fmt(rows.length,0)+' мөрийг харууллаа. Excel таталтад бүх мөр орно.</p>':'');
   }
+  function detailRowsForSheet(rows,index){
+    if(index===0){
+      return rows.flatMap(row=>(Array.isArray(row.raw_data?.materials)?row.raw_data.materials:[]).map(item=>({
+        date:row.production_date,shift:row.shift_name,equipment:eqName(row),operator:row.operator_name||'—',
+        loader:row.related_equipment_name||'—',loaderOperator:row.raw_data?.related_operator_name||'—',
+        materials:(item.name||'Материалгүй')+' · '+fmt(n(item.trips),0)+' рейс / '+fmt(n(item.quantity),2)+' '+(item.unit||'')
+      })));
+    }
+    if(index===1){
+      return rows.map(row=>({
+        date:row.production_date,shift:row.shift_name,equipment:eqName(row),operator:row.operator_name||'—',
+        drilledHoles:n(row.raw_data?.drilled_holes),drilledMeters:n(row.raw_data?.drilled_meters),
+        drilledBlock:row.raw_data?.drilled_block||row.block_code||'—',
+        restoredHoles:n(row.raw_data?.restored_holes),restoredMeters:n(row.raw_data?.restored_meters),
+        restoredBlock:row.raw_data?.restored_block||'—'
+      }));
+    }
+    if(index===2){
+      return rows.map(row=>({
+        date:row.production_date,shift:row.shift_name,equipment:eqName(row),operator:row.operator_name||'—',
+        activity:row.activity_type||'—',location:row.raw_data?.location||row.block_code||'—',
+        holes:n(row.raw_data?.total_holes),meters:n(row.raw_data?.total_meters),
+        hourly:(Array.isArray(row.raw_data?.hourly)?row.raw_data.hourly:[])
+          .map(item=>hourLabel(item.slot,row.shift_name)+' '+fmt(n(item.holes),0)+'ш/'+fmt(n(item.meters),1)+'м').join(' · ')
+      }));
+    }
+    return rows.map(row=>({
+      date:row.production_date,shift:row.shift_name,equipment:eqName(row),operator:row.operator_name||'—',
+      loader:row.related_equipment_name||'—',material:row.raw_data?.route_material||row.material_type||'—',
+      trips:n(row.raw_data?.total_trips),bcm:n(row.raw_data?.total_bcm),
+      soilTrips:n(row.raw_data?.soil_trips),soilBcm:n(row.raw_data?.soil_bcm),
+      oreTrips:n(row.raw_data?.ore_trips),oreTonnes:n(row.raw_data?.ore_tonnes),
+      hourly:(Array.isArray(row.raw_data?.hourly_trips)?row.raw_data.hourly_trips:[])
+        .map(item=>hourLabel(item.slot,row.shift_name)+' '+fmt(n(item.trips),0)).join(' · ')
+    }));
+  }
   function sourceHtml(rows,sheet,index){
     const summary=summarise(rows,sheet),metrics=summary.metrics.map(m=>'<div class="ear-kpi"><small>'+esc(m[0])+'</small><b>'+esc(m[1])+' '+esc(m[2])+'</b></div>').join('');
+    const detailRows=detailRowsForSheet(rows,index);
     let columns=[];
     if(index===0)columns=[['date','Огноо'],['shift','Ээлж'],['equipment','Самосвал'],['operator','Оператор'],['loader','Ачих техник'],['loaderOperator','Ачилтын оператор'],['materials','Материалын бүтээл']];
     if(index===1)columns=[['date','Огноо'],['shift','Ээлж'],['equipment','Өрөм'],['operator','Оператор'],['drilledHoles','Өрөмдсөн цооног'],['drilledMeters','Өрөмдсөн метр'],['drilledBlock','Өрөмдсөн блок'],['restoredHoles','Сэргээсэн цооног'],['restoredMeters','Сэргээсэн метр'],['restoredBlock','Сэргээсэн блок']];
@@ -134,7 +171,7 @@
       }).join('')+'</div>';
     }
     return '<section class="ear-source"><div class="ear-source-head"><strong>'+esc(summary.label)+'</strong><small>'+fmt(rows.length,0)+' эх мөр · '+esc(summary.headline)+'</small></div>'+
-      '<div class="ear-kpis">'+metrics+'</div>'+bars+tableFor(summary.rows,columns)+'</section>';
+      '<div class="ear-kpis">'+metrics+'</div>'+bars+tableFor(detailRows,columns)+'</section>';
   }
   function render(){
     const host=$('excelArchiveReport');if(!host)return;
