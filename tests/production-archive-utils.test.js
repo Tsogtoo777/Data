@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion, isVolumeMaterialQuestion, extractMongolianDateRange, extractShiftScope, matchesShiftScope } = require('../production-archive-utils');
+const { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion, isVolumeMaterialQuestion, extractMongolianDateRange, extractShiftScope, matchesShiftScope, matchesBlockCode } = require('../production-archive-utils');
 
 test('haulage keeps рейс, м3 and тонн as separate units', () => {
   const report = summarizeArchiveRows([{
@@ -127,4 +127,15 @@ test('extracts and applies day or night shift labels',()=>{
   assert.equal(matchesShiftScope('Өдрийн ээлж','day'),true);
   assert.equal(matchesShiftScope('шөнө','day'),false);
   assert.equal(matchesShiftScope('өдөр',null),true);
+});
+
+test('matches a block code prefix with separate level while rejecting partial numeric matches',()=>{
+  assert.equal(matchesBlockCode('BL59 970','BL59'),true);
+  assert.equal(matchesBlockCode('BL59-970','BL59'),true);
+  assert.equal(matchesBlockCode('bl59/970','BL59'),true);
+  assert.equal(matchesBlockCode('BL59','BL59'),true);
+  assert.equal(matchesBlockCode('BL590 970','BL59'),false);
+  assert.equal(matchesBlockCode('BL58 970','BL59'),false);
+  assert.equal(matchesBlockCode(null,'BL59'),false);
+  assert.equal(matchesBlockCode('BL59 970',null),true);
 });
