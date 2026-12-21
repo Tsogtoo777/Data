@@ -6453,6 +6453,7 @@ window.renderOperatorRegistry=render;
  const messages=root.querySelector('#aiMessages'),form=root.querySelector('#aiForm');
  const input=root.querySelector('#aiQuestion'),sendButton=root.querySelector('#aiSend');
  const reportByCard=new WeakMap();
+ let assistantContext=null;
  function safe(value){return esc(value==null?'':String(value));}
  function addUser(text){
   const node=document.createElement('div');
@@ -6506,9 +6507,10 @@ window.renderOperatorRegistry=render;
   try{
    if(typeof authContext!=='function'||typeof refreshDataSession!=='function')throw new Error('DATA нэвтрэлтийн мэдээлэл олдсонгүй. Дахин нэвтэрнэ үү.');
    const context=authContext(),session=await refreshDataSession(context);
-   const response=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},body:JSON.stringify({question:q})});
+   const response=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},body:JSON.stringify({question:q,context:assistantContext})});
    const result=await response.json().catch(function(){return {};});
    if(!response.ok)throw new Error(result.error||'Туслахтай холбогдож чадсангүй.');
+   if(Object.prototype.hasOwnProperty.call(result,'assistant_context'))assistantContext=result.assistant_context;
    const answer=String(result.answer||'Хариу ирсэнгүй.');
    addAssistant(answer,result.report||null,false);
   }catch(error){addAssistant(error&&error.message?error.message:'Асуултыг боловсруулах үед алдаа гарлаа.',null,true);}
