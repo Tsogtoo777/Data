@@ -865,7 +865,7 @@ module.exports = async function handler(req, res) {
       status_scope: intent.status_scope === 'repair_stoppage' ? 'repair_stoppage' : 'all',
       shift_scope: ['night','day'].includes(intent.shift_scope) ? intent.shift_scope : null,
       metric_focus: intent.metric_focus === 'restoration' ? 'restoration' : null,
-      archive_sheet: intent.archive_sheet || selectArchiveSheet(intent.intent, question),
+      archive_sheet: intent.archive_sheet || SHEETS.HAULAGE,
       range: resolveRange(intent, today)
     };
     if (plan.block_code && !/^BL[0-9A-Z-]{1,20}$/.test(plan.block_code)) {
