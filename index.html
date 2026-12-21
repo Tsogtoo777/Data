@@ -1169,6 +1169,7 @@ document.getElementById('statusCreateForm').addEventListener('submit',async func
     DataStatusCatalog.setDynamicStatuses(statusCategoryRows);
     await saveOfflineSnapshot();
     closeStatusCreateForm();
+    const registrySearch=document.getElementById('statusRegistrySearch');if(registrySearch)registrySearch.value='';
     renderStatusRegistry();updateRegistryCounts();
     toast('Шинэ төлөв нэмэгдлээ: '+created.name);
   }catch(error){
