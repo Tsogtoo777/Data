@@ -742,7 +742,7 @@ nav{top:100px!important}
 #aiAssistant th{background:#2a313b;color:#bec9d7;position:sticky;top:0}
 #aiAssistant .ai-report-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
 #aiAssistant .ai-report-actions button{font-size:11px}
-#aiAssistant .ai-source{margin-top:9px;color:#8996a6;font-size:10px}
+#aiAssistant .ai-source{margin-top:9px;color:#8996a6;font-size:10px;line-height:1.55}#aiAssistant .ai-source a{color:#9ac5ff;text-decoration:underline;text-underline-offset:2px}
 #aiAssistant .ai-composer{padding:12px;border-top:1px solid var(--ui-line,#414751);background:#1c2128}
 #aiAssistant .ai-composer textarea{width:100%;min-height:68px;max-height:180px;resize:vertical;border:1px solid #4b5665;border-radius:9px;background:#131820;color:#edf0f4;padding:10px;font:inherit;font-size:13px;line-height:1.5}
 #aiAssistant .ai-composer-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
@@ -756,12 +756,12 @@ nav{top:100px!important}
 @media(max-width:650px){#aiAssistant h2{font-size:21px}#aiAssistant .ai-messages{min-height:300px;max-height:58vh;padding:10px}#aiAssistant .ai-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#aiAssistant .ai-metric strong{font-size:17px}#aiAssistant .ai-message{max-width:100%}#aiAssistant .ai-composer{padding:10px}}
 </style>
 <div class="ai-head">
- <div><div class="ai-kicker">DATA INTELLIGENCE</div><h2>AI туслах</h2><p class="ai-subtitle">Уурхайн бүртгэлийн мэдээллээс асууж, тооцоолол болон тайлан авна.</p><p class="ai-subtitle" style="font-size:10px;color:#e5b86b">Groq Free загварын туршилт: асуултын техник, BL/түвшин, танигдах ажилтны болон холбоо барих мэдээллийг боломжтой хэмжээнд нууцалж илгээнэ. Бодит бүртгэлийн мөр, өмнөх чат AI-д дамжихгүй. Groq inference өгөгдлийг үндсэндээ хадгалдаггүй ч системийн найдвартай ажиллагаа, зүй бус хэрэглээний шалгалтад 30 хүртэл хоног түр логлох боломжтой. Эмзэг мэдээлэл бүү оруул.</p></div>
+ <div><div class="ai-kicker">DATA INTELLIGENCE · PANDA</div><h2>PANDA — AI туслах</h2><p class="ai-subtitle">Уурхайн бүртгэлийн мэдээллээс асууж, тооцоолол болон тайлан авна.</p><p class="ai-subtitle" style="font-size:10px;color:#e5b86b">Groq Free загварын туршилт: асуултын техник, BL/түвшин, танигдах ажилтны болон холбоо барих мэдээллийг боломжтой хэмжээнд нууцалж илгээнэ. Бодит бүртгэлийн мөр, өмнөх чат AI-д дамжихгүй. Groq inference өгөгдлийг үндсэндээ хадгалдаггүй ч системийн найдвартай ажиллагаа, зүй бус хэрэглээний шалгалтад 30 хүртэл хоног түр логлох боломжтой. Эмзэг мэдээлэл бүү оруул.</p></div>
  <span class="ai-readonly">● Зөвхөн унших эрхтэй</span>
 </div>
 <div class="ai-chat">
  <div id="aiMessages" class="ai-messages" aria-live="polite">
-  <div class="ai-welcome"><strong>Сайн байна уу. DATA туслах бэлэн байна.</strong><p>Өрмийн метр, бүтээлийг техник/оператор/материалаар, техникийн төлөв болон засварын зогсолтын цагийг асуугаарай. Хариуг DATA-ийн бодит бүртгэлээс тооцно. Таамгаар тоо хэлэхгүй.</p></div>
+  <div class="ai-welcome"><strong>Сайн байна уу. PANDA бэлэн байна.</strong><p>Өрмийн метр, бүтээл, техникийн төлөв болон засварын зогсолтын тайланг DATA-ийн бодит бүртгэлээс тооцно. Мөн ил уурхайн ажиллагаа, ээлжийн бүртгэл, техникийн цаг ашиглалтын аргачлалыг эх сурвалжтай тайлбарлана. Тоон дүнг таамгаар хэлэхгүй.</p></div>
  </div>
  <div class="ai-composer">
   <form id="aiForm">
@@ -6488,6 +6488,12 @@ window.renderOperatorRegistry=render;
    '<div class="ai-report-actions"><button type="button" data-ai-excel>Excel татах</button><button type="button" data-ai-pdf>PDF хэвлэх</button></div>'+
    '<div class="ai-source">Эх сурвалж: '+safe(report.source||'DATA')+(report.truncated?' · Дэлгэрэнгүй мөрийн тоо хязгаартай.':'')+'</div></section>';
  }
+ function sourceHtml(sources){
+  const allowed=/^https:\/\/(?:gmggroup\.org|www\.cat\.com|courses\.ems\.psu\.edu|doi\.org|www\.sciencedirect\.com)\//i;
+  const items=Array.isArray(sources)?sources.filter(function(item){return item&&typeof item.url==='string'&&allowed.test(item.url)&&typeof item.title==='string';}).slice(0,6):[];
+  if(!items.length)return '';
+  return '<div class="ai-source"><strong>Гадаад мэдлэгийн эх сурвалж:</strong> '+items.map(function(item){return '<a href="'+safe(item.url)+'" target="_blank" rel="noopener noreferrer">'+safe(item.title)+'</a>';}).join(' · ')+'</div>';
+ }
  function contextLabel(context){
   if(!context||typeof context!=='object')return '';
   const parts=[];
@@ -6502,11 +6508,11 @@ window.renderOperatorRegistry=render;
   if(context.status_scope==='repair_stoppage')parts.push('засварын зогсолт');
   return parts.join(' · ');
  }
- function addAssistant(answer,report,isError,context){
+ function addAssistant(answer,report,isError,context,sources){
   const node=document.createElement('div');
   node.className='ai-message assistant';
   const filters=contextLabel(context);
-  node.innerHTML='<div class="ai-message-label">DATA туслах</div><div class="ai-bubble '+(isError?'ai-error':'')+'">'+safe(answer)+'</div>'+(filters?'<div class="ai-context">Хадгалсан шүүлт: '+safe(filters)+'</div>':'')+(report?reportHtml(report):'');
+  node.innerHTML='<div class="ai-message-label">PANDA</div><div class="ai-bubble '+(isError?'ai-error':'')+'">'+safe(answer)+'</div>'+(filters?'<div class="ai-context">Хадгалсан шүүлт: '+safe(filters)+'</div>':'')+(report?reportHtml(report):'')+sourceHtml(sources);
   const reportCard=node.querySelector('[data-ai-report]');
   if(reportCard&&report)reportByCard.set(reportCard,report);
   messages.append(node);messages.scrollTop=messages.scrollHeight;
@@ -6528,7 +6534,7 @@ window.renderOperatorRegistry=render;
    if(!response.ok)throw new Error(result.error||'Туслахтай холбогдож чадсангүй.');
    if(Object.prototype.hasOwnProperty.call(result,'assistant_context'))assistantContext=result.assistant_context;
    const answer=String(result.answer||'Хариу ирсэнгүй.');
-   addAssistant(answer,result.report||null,false,result.assistant_context||null);
+   addAssistant(answer,result.report||null,false,result.assistant_context||null,result.sources||null);
   }catch(error){addAssistant(error&&error.message?error.message:'Асуултыг боловсруулах үед алдаа гарлаа.',null,true);}
   finally{const typing=root.querySelector('#aiTyping');if(typing)typing.remove();sendButton.disabled=false;sendButton.textContent='Асуух ↗';input.focus();}
  }
