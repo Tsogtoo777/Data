@@ -33,7 +33,6 @@ REVOKE INSERT ON TABLE public.status_types FROM anon;
 DROP POLICY IF EXISTS status_types_insert_managers ON public.status_types;
 CREATE POLICY status_types_insert_managers
   ON public.status_types
-  AS RESTRICTIVE
   FOR INSERT
   TO authenticated
   WITH CHECK (
