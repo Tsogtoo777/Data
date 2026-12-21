@@ -403,7 +403,10 @@ async function equipmentStatusReport(plan, token, equipment) {
     if (!event) return null;
     return {
       'Техник': equipmentLabel(item), 'Төлөв': event.status || '',
-      'Эхэлсэн цаг': event.start_time || '', 'Оператор': event.operator_name || '',
+      'Эхэлсэн цаг (УБ)': event.start_time && Number.isFinite(Date.parse(event.start_time))
+        ? formatLocalDateTime(Date.parse(event.start_time))
+        : '',
+      'Оператор': event.operator_name || '',
       'SMU': event.smu == null ? '' : event.smu, 'KM': event.km == null ? '' : event.km,
       'Тайлбар': event.comment || ''
     };
