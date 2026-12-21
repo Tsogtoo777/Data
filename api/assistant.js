@@ -215,6 +215,10 @@ function findEquipment(equipment, query) {
   });
 }
 function equipmentLabel(item) { return item && (item.display_name || item.name) || 'Техник'; }
+function isLoadingEquipmentItem(item) {
+  return !!item && /pc\s*3000|pc\s*4000|(?:^|[^0-9])994(?:h)?(?:[^0-9]|$)|экскаватор|excavator|wa\s*-?\s*(470|900)|wheel\s*loader|ачигч|ковшит/i
+    .test(String(item.name || '') + ' ' + String(item.equipment_type || ''));
+}
 function locationLabel(plan) { return [plan.block_code, plan.level_name].filter(Boolean).join(' · '); }
 function groupRows(rows, keys) {
   const grouped = new Map();
@@ -287,7 +291,11 @@ async function productionReport(plan, token, equipment) {
     matched = findEquipment(equipment, plan.equipment_query);
     if (!matched.length) return noResult('Техник олдсонгүй', '"' + plan.equipment_query + '" нэртэй техник бүртгэлээс олдсонгүй.', plan.range);
     const ids = matched.map(function(item) { return Number(item.id); }).filter(Number.isSafeInteger);
-    params.equipment_id = 'in.(' + ids.join(',') + ')';
+    if (matched.length === 1 && isLoadingEquipmentItem(matched[0])) {
+      params.dump_equipment_id = 'in.(' + ids.join(',') + ')';
+    } else {
+      params.equipment_id = 'in.(' + ids.join(',') + ')';
+    }
   }
 
   const archiveParams = {
@@ -297,7 +305,15 @@ async function productionReport(plan, token, equipment) {
     order: 'production_date.asc,source_row.asc'
   };
   if (plan.block_code) archiveParams.block_code = 'eq.' + plan.block_code;
-  if (matched.length) archiveParams.equipment_id = 'in.(' + matched.map(function(item) { return Number(item.id); }).filter(Number.isSafeInteger).join(',') + ')';
+  if (matched.length) {
+    const ids = matched.map(function(item) { return Number(item.id); }).filter(Number.isSafeInteger);
+    if (matched.length === 1 && isLoadingEquipmentItem(matched[0]) &&
+        (plan.archive_sheet === SHEETS.HAULAGE || plan.archive_sheet === SHEETS.EXCAVATOR_HOURLY)) {
+      archiveParams.related_equipment_id = 'in.(' + ids.join(',') + ')';
+    } else {
+      archiveParams.equipment_id = 'in.(' + ids.join(',') + ')';
+    }
+  }
 
   const results = await Promise.all([
     supabaseRows('production_logs', params, token, MAX_ROWS),
