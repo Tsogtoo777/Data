@@ -2851,10 +2851,14 @@ function hydrateProductionDraftRows(day,group){
    ?(equipmentBlockAssignments.find(x=>String(x.id)===String(record.block_assignment_id))||blockAssignmentAt(item.id,productionHourStartIso(slotDay,Number(record.hour_slot))))
    :null;
   const blockAssignmentId=isDrillRow?String(record.block_assignment_id||slotAssignment?.id||''):'';
-  const blockCode=record.block_code||slotAssignment?.block_code||'';
-  const levelName=record.level_name||slotAssignment?.level_name||'';
-  const locationId=workLocationIdForRecord(record)||String(slotAssignment?.location_id||'');
-  const locationLabel=record.location_label||[blockCode,levelName].filter(Boolean).join(' / ');
+  const blockCode=slotAssignment?.block_code||record.block_code||'';
+  const levelName=slotAssignment?.level_name||record.level_name||'';
+  const locationId=isDrillRow
+   ?String(slotAssignment?.location_id||workLocationIdForRecord(record)||'')
+   :workLocationIdForRecord(record);
+  const locationLabel=isDrillRow
+   ?(workLocationOptionLabel(workLocationFor(locationId))||[blockCode,levelName].filter(Boolean).join(' / ')||record.location_label||'')
+   :(record.location_label||blockCode);
   const blockKey=blockAssignmentId?'assignment:'+blockAssignmentId:([blockCode,levelName].filter(Boolean).join('/')||locationId||locationLabel);
   const key=isDrillRow
    ?JSON.stringify([String(record.equipment_id),blockKey,record.production_type||'',record.comment||''])
