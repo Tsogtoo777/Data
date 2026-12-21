@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet } = require('../production-archive-utils');
+const { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion } = require('../production-archive-utils');
 
 test('haulage keeps рейс, м3 and тонн as separate units', () => {
   const report = summarizeArchiveRows([{
@@ -75,4 +75,12 @@ test('routes normal material and haulage questions to haulage archive',()=>{
 
 test('routes explicit drill production questions to the drill archive even if intent is generic',()=>{
   assert.equal(selectArchiveSheet('production_summary','Өрөмдсөн метр, цооногийн бүтээл'),SHEETS.DRILL_DAILY);
+});
+
+test('routes a dated Mongolian news or records availability question into production lookup',()=>{
+  assert.equal(isDatedProductionRecordQuestion('9 сарын 10ны мэдээ байна уу','unsupported',true),true);
+  assert.equal(isDatedProductionRecordQuestion('2026 оны 9 сарын 10-ны бүртгэл байгаа юу','unsupported',true),true);
+  assert.equal(isDatedProductionRecordQuestion('9 сарын 10ны мэдээ байна уу','unsupported',false),false);
+  assert.equal(isDatedProductionRecordQuestion('мэдээ байна уу','unsupported',true),false);
+  assert.equal(isDatedProductionRecordQuestion('9 сарын 10ны мэдээ байна уу','equipment_status',true),false);
 });
