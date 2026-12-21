@@ -16,12 +16,24 @@ test('supports switching to the OpenAI provider through environment configuratio
   const config = getAiProviderConfig({
     DATA_AI_PROVIDER: 'openai',
     OPENAI_API_KEY: 'openai-test-key',
-    DATA_AI_MODEL: 'gpt-4.1-mini'
+    DATA_AI_MODEL: 'gpt-6-luna',
+    DATA_AI_REASONING_EFFORT: 'none'
   });
   assert.equal(config.provider, 'openai');
   assert.equal(config.baseUrl, 'https://api.openai.com/v1');
-  assert.equal(config.model, 'gpt-4.1-mini');
+  assert.equal(config.model, 'gpt-6-luna');
+  assert.equal(config.reasoningEffort, 'none');
   assert.equal(config.apiKey, 'openai-test-key');
+});
+
+test('requires an explicit model ID for OpenAI to avoid stale hard-coded defaults', () => {
+  assert.throws(
+    () => getAiProviderConfig({
+      DATA_AI_PROVIDER: 'openai',
+      OPENAI_API_KEY: 'openai-test-key'
+    }),
+    /DATA_AI_MODEL/
+  );
 });
 
 test('supports a configurable OpenAI-compatible endpoint without changing assistant code', () => {
