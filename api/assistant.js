@@ -389,9 +389,7 @@ async function productionReport(plan, token, equipment) {
     });
   }
   answer += archiveAnswer;
-  if (!tableRows.length && archiveSummary.rows.length) {
-    tableRows = archiveSummary.rows;
-  }
+  // Excel archive breakdown is returned separately; do not duplicate it in DATA rows.
   const liveDetails = rows.slice(0, 5000).map(function(row) {
     return {
       'Эх сурвалж': 'DATA · production_logs',
