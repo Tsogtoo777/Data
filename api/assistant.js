@@ -688,9 +688,9 @@ function applyDeterministicQuestionRules(question, parsed) {
   const q = String(question || '').normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
 
   const repairQuestion =
-    /засвар\w*\s+(?:зогсолт\w*|цаг\w*|хугацаа\w*)/u.test(q) ||
-    /эвдрэл\w*\s+(?:зогсолт\w*|засвар\w*|цаг\w*)/u.test(q) ||
-    /зогсолт\w*\s+(?:засвар\w*|эвдрэл\w*)/u.test(q);
+    /засвар\p{L}*\s+(?:зогсолт\p{L}*|цаг\p{L}*|хугацаа\p{L}*)/u.test(q) ||
+    /эвдрэл\p{L}*\s+(?:зогсолт\p{L}*|засвар\p{L}*|цаг\p{L}*)/u.test(q) ||
+    /зогсолт\p{L}*\s+(?:засвар\p{L}*|эвдрэл\p{L}*)/u.test(q);
   if (repairQuestion) {
     result.intent = 'equipment_time';
     result.status_scope = 'repair_stoppage';
