@@ -56,6 +56,15 @@ function lastDayOfMonth(year, month) {
 function extractMongolianDateRange(question, today) {
   const q = text(question).normalize('NFKC').toLocaleLowerCase();
   const currentYear = Number(String(today).slice(0, 4));
+  const isoMatches = Array.from(q.matchAll(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/gu));
+  if (isoMatches.length) {
+    const first = isoMatches[0];
+    const last = isoMatches.length > 1 ? isoMatches[1] : first;
+    const from = makeArchiveDate(Number(first[1]), Number(first[2]), Number(first[3]));
+    const to = makeArchiveDate(Number(last[1]), Number(last[2]), Number(last[3]));
+    return from && to && from <= to ? { date_from: from, date_to: to } : null;
+  }
+
   const todayParts = String(today).split('-').map(Number);
   const todayUtc = Date.UTC(todayParts[0], todayParts[1] - 1, todayParts[2]);
   const offsetDate = function(days) {
@@ -103,15 +112,6 @@ function extractMongolianDateRange(question, today) {
     const toDay = dayRange ? Number(dayRange[2]) : (singleDay ? Number(singleDay[1]) : todayParts[2]);
     const from = makeArchiveDate(todayParts[0], todayParts[1], fromDay);
     const to = makeArchiveDate(todayParts[0], todayParts[1], toDay);
-    return from && to && from <= to ? { date_from: from, date_to: to } : null;
-  }
-
-  const isoMatches = Array.from(q.matchAll(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/gu));
-  if (isoMatches.length) {
-    const first = isoMatches[0];
-    const last = isoMatches.length > 1 ? isoMatches[1] : first;
-    const from = makeArchiveDate(Number(first[1]), Number(first[2]), Number(first[3]));
-    const to = makeArchiveDate(Number(last[1]), Number(last[2]), Number(last[3]));
     return from && to && from <= to ? { date_from: from, date_to: to } : null;
   }
 
