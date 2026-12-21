@@ -530,7 +530,7 @@ async function equipmentTimeReport(plan, token, equipment) {
   };
   const eventResult = await supabaseRows('equipment_events', eventParams, token, MAX_ROWS);
   const events = eventResult.rows;
-  const fromMs = Date.parse(from), toMs = Date.parse(to), queryFromMs = Date.parse(queryFrom), now = Date.now();
+  const fromMs = Date.parse(from), toMs = Date.parse(to), now = Date.now();
   const equipmentById = new Map(matched.map(function(item) { return [String(item.id), equipmentLabel(item)]; }));
   const buckets = new Map();
   const comparisonBuckets = new Map();
