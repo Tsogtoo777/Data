@@ -55,7 +55,7 @@ function normalizeAssistantContext(raw, equipment, today) {
   const to = raw.date_to;
   if (!validDate(from) || !validDate(to) || from > to) return null;
   const days = (Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000;
-  if (days > 366 || from > today) return null;
+  if (days > 366 || from > today || to > today) return null;
 
   const blockCode = cleanText(raw.block_code, 24).toUpperCase();
   const levelName = cleanText(raw.level_name, 4);
