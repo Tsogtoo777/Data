@@ -5107,22 +5107,27 @@ function replaceRows(xml,data,fields,sheet,day,shift,sharedStrings,allowReplace)
 }
 function verifyWrittenShiftRows(xml,sheet,day,shift,sharedStrings,writtenRows,expectedRows){
  const actualRows=existingShiftRows(xml,day,shift,sharedStrings);
- if(actualRows.length!==expectedRows||actualRows.length!==writtenRows.length){
-  throw Error(sheet+': '+expectedRows+' мөр бичих ёстой ч '+actualRows.length+' мөр баталгаажлаа. Таталтыг зогсоолоо.');
- }
  const rowPattern=/<row\b[^>]*\br="(\d+)"[^>]*>[\s\S]*?<\/row>/g;
  const byNumber=new Map();let match;
  while((match=rowPattern.exec(xml))!==null)byNumber.set(Number(match[1]),match[0]);
- const required=sheet==='Засварын зогсолт'?['C','F','H','I','J']:['C','E','F','G'];
- for(const n of actualRows){
-  if(!writtenRows.includes(n))throw Error(sheet+': '+n+' мөр энэ экспортод бичигдээгүй байна.');
-  const row=byNumber.get(n);if(!row)throw Error(sheet+': '+n+' мөр XML-д олдсонгүй.');
-  const missing=required.filter(col=>String(inputValue(row,col,n,sharedStrings)||'').trim()==='');
-  if(missing.length)throw Error(sheet+': '+n+'-р мөрийн '+missing.join(', ')+' багана хоосон байна.');
- }
- return {count:actualRows.length,firstRow:actualRows.length?Math.min(...actualRows):null,lastRow:actualRows.length?Math.max(...actualRows):null};
+ const core=window.DailyReportStoppageCore;
+ if(!core)throw Error('Daily Report зогсолтын шалгах модуль ачаалагдсангүй.');
+ return core.verifyWrittenShiftRows({
+  sheet:sheet,
+  actualRows:actualRows,
+  writtenRows:writtenRows,
+  expectedRows:expectedRows,
+  readCell:function(rowNumber,column){
+   const row=byNumber.get(rowNumber);
+   return row?inputValue(row,column,rowNumber,sharedStrings):'';
+  }
+ });
 }
-function rowRangeLabel(result,lastColumn){return result&&result.count?('A'+result.firstRow+':'+lastColumn+result.lastRow):'мөргүй';}
+function rowRangeLabel(result,lastColumn){
+ const core=window.DailyReportStoppageCore;
+ if(!core)throw Error('Daily Report зогсолтын шалгах модуль ачаалагдсангүй.');
+ return core.rowRangeLabel(result,lastColumn);
+}
 async function targetPath(zip,name){
  const workbook=await zip.file('xl/workbook.xml')?.async('string'),rels=await zip.file('xl/_rels/workbook.xml.rels')?.async('string');
  if(!workbook||!rels)throw Error('Excel загварын бүтэц буруу');
