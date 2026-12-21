@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { SHEETS, hourOfSlot, summarizeArchiveRows } = require('../production-archive-utils');
+const { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet } = require('../production-archive-utils');
 
 test('haulage keeps рейс, м3 and тонн as separate units', () => {
   const report = summarizeArchiveRows([{
@@ -58,4 +58,17 @@ test('empty sources return a clear zero-row summary', () => {
   assert.equal(report.rowCount,0);
   assert.equal(report.details.length,0);
   assert.match(report.summaryText,/мөр олдсонгүй/);
+});
+
+test('routes normal drilling questions to daily drill archive',()=>{
+  assert.equal(selectArchiveSheet('drill_summary','Өрмийн нийт бүтээл'),SHEETS.DRILL_DAILY);
+});
+test('routes hourly drilling questions to hourly drill archive',()=>{
+  assert.equal(selectArchiveSheet('drill_summary','Өрмийн цагийн метр, цооног'),SHEETS.DRILL_HOURLY);
+});
+test('routes excavator hourly trips to excavator hourly archive',()=>{
+  assert.equal(selectArchiveSheet('production_summary','Экскаваторын цагийн рейс'),SHEETS.EXCAVATOR_HOURLY);
+});
+test('routes normal material and haulage questions to haulage archive',()=>{
+  assert.equal(selectArchiveSheet('production_summary','Хөрсний рейс, хүдэр тонн'),SHEETS.HAULAGE);
 });
