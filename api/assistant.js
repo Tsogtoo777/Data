@@ -364,10 +364,10 @@ function redactForFreeModel(question, equipment) {
   text = text.replace(/(\bBLXX\d+\s+)(\d{2,4})\b/giu, function(full, prefix, value) {
     return prefix + mask(value, 'LEVELX');
   });
-  text = text.replace(/(\bтүвшин(?:ий|д)?\s+)(\d{2,4})\b/giu, function(full, prefix, value) {
-    return prefix + mask(value, 'LEVELX');
+  text = text.replace(/(^|[^\p{L}\p{N}])(түвшин(?:ий|д)?\s+)(\d{2,4})(?=$|[^\p{L}\p{N}])/giu, function(full, prefix, label, value) {
+    return prefix + label + mask(value, 'LEVELX');
   });
-  text = text.replace(/(\b)(\d{2,4})(\s*түвшин(?:ий|д)?\b)/giu, function(full, prefix, value, suffix) {
+  text = text.replace(/(^|[^\p{L}\p{N}])(\d{2,4})(\s*түвшин(?:ий|д)?)(?=$|[^\p{L}\p{N}])/giu, function(full, prefix, value, suffix) {
     return prefix + mask(value, 'LEVELX') + suffix;
   });
   text = text.replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/giu, function(value) {
@@ -376,8 +376,8 @@ function redactForFreeModel(question, equipment) {
   text = text.replace(/\b\+?\d[\d ()-]{7,}\d\b/g, function(value) {
     return mask(value, 'PHONEX');
   });
-  text = text.replace(/\b(?:оператор|жолооч|механик|ажилтан|ажилтны|мастер)\s+([А-ЯЁӨҮ][а-яёөү]+(?:\s+[А-ЯЁӨҮ][а-яёөү]+){0,2})/giu, function(full, name) {
-    return full.slice(0, full.length - name.length) + mask(name, 'PERSONX');
+  text = text.replace(/(^|[^\p{L}\p{N}])(оператор|жолооч|механик|ажилтан|ажилтны|мастер)\s+([А-ЯЁӨҮ][а-яёөү]+(?:\s+[А-ЯЁӨҮ][а-яёөү]+){0,2})(?=$|[^\p{L}\p{N}])/giu, function(full, prefix, role, name) {
+    return prefix + role + ' ' + mask(name, 'PERSONX');
   });
   return { text: text, masks: masks };
 }
