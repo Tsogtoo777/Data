@@ -66,9 +66,17 @@ function extractMongolianDateRange(question, today) {
   }
 
   // Full-month ranges: "9-11 сар", "9–11 сарын", "9-р сараас 11-р сар".
+  // Compare the first match position so "9 сарын 1-11 сарын 30" is read as
+  // a cross-month day range, not as the accidental month range "1-11 сар".
   const monthDash = q.match(/(?:(20\d{2})\s*оны?\s*)?(\d{1,2})\s*[-–—]\s*(\d{1,2})\s*[-–]?\s*р?\s*сар(?:ын)?/u);
   const monthWords = q.match(/(?:(20\d{2})\s*оны?\s*)?(\d{1,2})\s*[-–]?\s*р?\s*сараас\s*(\d{1,2})\s*[-–]?\s*р?\s*сар(?:ын)?/u);
-  const monthRange = monthDash || monthWords;
+  const monthDashIndex = monthDash ? monthDash.index : Infinity;
+  const monthWordsIndex = monthWords ? monthWords.index : Infinity;
+  const monthMatch = q.match(/(?:(20\d{2})\s*оны?\s*)?(\d{1,2})\s*[-–]?\s*р?\s*сар(?:ын)?\s*/u);
+  const singleMonthIndex = monthMatch ? monthMatch.index : Infinity;
+  const monthRange = monthDashIndex <= singleMonthIndex && monthDashIndex <= monthWordsIndex
+    ? monthDash
+    : (monthWordsIndex <= singleMonthIndex ? monthWords : null);
   if (monthRange) {
     const year = monthRange[1] ? Number(monthRange[1]) : currentYear;
     const fromMonth = Number(monthRange[2]);
@@ -80,7 +88,6 @@ function extractMongolianDateRange(question, today) {
   }
 
   // A single month, optionally with day endpoints.
-  const monthMatch = q.match(/(?:(20\d{2})\s*оны?\s*)?(\d{1,2})\s*[-–]?\s*р?\s*сар(?:ын)?\s*/u);
   if (!monthMatch) return null;
   const year = monthMatch[1] ? Number(monthMatch[1]) : currentYear;
   const month = Number(monthMatch[2]);
