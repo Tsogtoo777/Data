@@ -1,4 +1,5 @@
 'use strict';
+const { SHEETS, summarizeArchiveRows } = require('../production-archive-utils');
 const SUPABASE_URL = 'https://vchffwfkqcscyjwjrwge.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_sxW6qob3dT2O1vrCTBxZVw_6zs5HZTN';
 const AI_MODEL = 'openai/gpt-oss-20b';
@@ -270,6 +271,16 @@ function noResult(title, answer, range) {
   return { kind: 'empty', title: title, answer: answer, range: range, metrics: [], rows: [], details: [] };
 }
 
+function archiveSheetForQuestion(plan, question) {
+  const q = safeText(question, 600).normalize('NFKC').toLocaleLowerCase();
+  const hourly = /цагийн|цаг\s*тутмын|цаг\s*бүрийн|цагийн\s*задаргаа/u.test(q);
+  if (plan.intent === 'drill_summary') return hourly ? SHEETS.DRILL_HOURLY : SHEETS.DRILL_DAILY;
+  if (/экс|экскаватор|ачилтын\s*цаг/u.test(q) && (hourly || /рейс|бүтээл|цаг/u.test(q))) {
+    return SHEETS.EXCAVATOR_HOURLY;
+  }
+  return SHEETS.HAULAGE;
+}
+
 async function productionReport(plan, token, equipment) {
   const params = {
     select: 'id,equipment_id,equipment_name,operator_name,production_date,hour_slot,amount,measure_type,production_type,material_type,block_code,level_name',
@@ -289,7 +300,29 @@ async function productionReport(plan, token, equipment) {
     params.equipment_id = 'in.(' + ids.join(',') + ')';
   }
 
-  const result = await supabaseRows('production_logs', params, token, MAX_ROWS);
+  const archiveParams = {
+    select: 'source_sheet,source_row,production_date,shift_name,equipment_name,equipment_id,operator_name,related_equipment_name,related_equipment_id,activity_type,material_type,block_code,raw_data,quality_flags',
+    source_sheet: 'eq.' + plan.archive_sheet,
+    and: '(production_date.gte.' + plan.range.from + ',production_date.lte.' + plan.range.to + ')',
+    order: 'production_date.asc,source_row.asc'
+  };
+  if (plan.block_code) archiveParams.block_code = 'eq.' + plan.block_code;
+  if (matched.length) archiveParams.equipment_id = 'in.(' + matched.map(function(item) { return Number(item.id); }).filter(Number.isSafeInteger).join(',') + ')';
+
+  const results = await Promise.all([
+    supabaseRows('production_logs', params, token, MAX_ROWS),
+    supabaseRows('ets_daily_report_source_rows_v1', archiveParams, token, MAX_ROWS)
+  ]);
+  const result = results[0];
+  const archiveResult = results[1];
+  const archiveRows = archiveResult.rows.filter(function(row) {
+    if (plan.level_name) {
+      const location = safeText(row.raw_data && row.raw_data.location || '', 80).toLocaleUpperCase();
+      if (!location.includes(String(plan.level_name).toLocaleUpperCase())) return false;
+    }
+    return true;
+  });
+  const archiveSummary = summarizeArchiveRows(archiveRows, plan.archive_sheet);
   const equipmentNames = new Map((equipment || []).map(function(item) {
     return [String(item.id), equipmentLabel(item)];
   }));
@@ -310,6 +343,9 @@ async function productionReport(plan, token, equipment) {
   const byMaterial = groupRows(rows, ['material_type']);
   const place = locationLabel(plan);
   const rangeText = plan.range.from + ' – ' + plan.range.to;
+  const archiveAnswer = archiveSummary.rowCount
+    ? ' Excel архивын «' + plan.archive_sheet + '» эх сурвалжид ' + archiveSummary.summaryText + ' байна. Энэ дүнг DATA цагийн бүртгэлтэй нэмж тооцоогүй.'
+    : '';
   let answer;
   if (plan.intent === 'drill_summary') {
     answer = (place ? place + ' байршилд ' : '') + rangeText + ' хугацаанд ' +
@@ -319,6 +355,7 @@ async function productionReport(plan, token, equipment) {
     answer = (place ? place + ' байршилд ' : '') + rangeText + ' хугацаанд ' + rows.length + ' мөр бүтээлийн бүртгэл байна.' +
       (measureText ? ' Нэгжээр: ' + measureText + '.' : '');
   }
+  answer += archiveAnswer;
   let tableRows;
   if (plan.group_by === 'equipment') {
     tableRows = groupEquipmentByUnit(rows, plan.sort_direction);
@@ -346,8 +383,12 @@ async function productionReport(plan, token, equipment) {
       };
     });
   }
-  const details = rows.slice(0, 5000).map(function(row) {
+  if (!tableRows.length && archiveSummary.rows.length) {
+    tableRows = archiveSummary.rows;
+  }
+  const liveDetails = rows.slice(0, 5000).map(function(row) {
     return {
+      'Эх сурвалж': 'DATA · production_logs',
       'Огноо': row.production_date || '',
       'Цаг': row.hour_slot == null ? '' : row.hour_slot,
       'Техник': row.equipment_name || '',
@@ -360,26 +401,30 @@ async function productionReport(plan, token, equipment) {
       'Хэмжээ': Number(row.amount) || 0
     };
   });
+  const details = archiveSummary.details.slice(0, 5000).concat(liveDetails).slice(0, 5000);
+  const metrics = plan.intent === 'drill_summary' ? [
+    { label: 'DATA · Тууш метр', value: Number(amount.toFixed(3)), unit: 'м' },
+    { label: 'DATA · Бүртгэлийн мөр', value: rows.length, unit: 'мөр' },
+    { label: 'DATA · Техник', value: new Set(rows.map(function(row) { return row.equipment_id; })).size, unit: 'техник' }
+  ] : [
+    { label: 'DATA · Бүртгэлийн мөр', value: rows.length, unit: 'мөр' },
+    { label: 'DATA · Техник', value: new Set(rows.map(function(row) { return row.equipment_id; })).size, unit: 'техник' },
+    { label: 'DATA · Хэмжих нэгж', value: byMeasure.length, unit: 'төрөл' }
+  ];
+  metrics.push.apply(metrics, archiveSummary.metrics);
   return {
     kind: plan.intent,
     title: plan.intent === 'drill_summary' ? 'Өрмийн тууш метрийн тайлан' : 'Бүтээлийн нэгтгэл',
     answer: answer,
     range: plan.range,
     location: place || 'Бүх байршил',
-    metrics: plan.intent === 'drill_summary' ? [
-      { label: 'Тууш метр', value: Number(amount.toFixed(3)), unit: 'м' },
-      { label: 'Бүртгэлийн мөр', value: rows.length, unit: 'мөр' },
-      { label: 'Техник', value: new Set(rows.map(function(row) { return row.equipment_id; })).size, unit: 'техник' }
-    ] : [
-      { label: 'Бүртгэлийн мөр', value: rows.length, unit: 'мөр' },
-      { label: 'Техник', value: new Set(rows.map(function(row) { return row.equipment_id; })).size, unit: 'техник' },
-      { label: 'Хэмжих нэгж', value: byMeasure.length, unit: 'төрөл' }
-    ],
+    metrics: metrics,
+    archive: { source_sheet: archiveSummary.sourceSheet, rows: archiveSummary.rowCount, summary: archiveSummary.summaryText, breakdown: archiveSummary.rows },
     rows: tableRows,
     details: details,
     breakdowns: { productionType: byType, equipment: byEquipment.slice(0, 25), operator: byOperator.slice(0, 25), material: byMaterial.slice(0, 25) },
-    truncated: result.truncated || rows.length > 5000,
-    source: 'production_logs'
+    truncated: result.truncated || archiveResult.truncated || rows.length + archiveSummary.details.length > 5000,
+    source: 'DATA production_logs + Excel archive (source totals kept separate)'
   };
 }
 async function equipmentStatusReport(plan, token, equipment) {
@@ -859,6 +904,9 @@ module.exports = async function handler(req, res) {
       status_scope: intent.status_scope === 'repair_stoppage' ? 'repair_stoppage' : 'all',
       range: resolveRange(intent, today)
     };
+    if (plan.intent === 'drill_summary' || plan.intent === 'production_summary') {
+      plan.archive_sheet = archiveSheetForQuestion(plan, question);
+    }
     if (plan.block_code && !/^BL[0-9A-Z-]{1,20}$/.test(plan.block_code)) {
       return send(res, 200, { ok: true, kind: 'clarification', answer: 'BL дугаарыг жишээ нь BL64 хэлбэрээр оруулна уу.', report: null });
     }
