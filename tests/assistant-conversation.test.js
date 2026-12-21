@@ -90,6 +90,7 @@ test('does not reuse missing, malformed or oversized contexts', () => {
   assert.equal(buildFollowUpPlan('шөнийн ээлжийг харуул', null, equipment, TODAY), null);
   assert.equal(normalizeAssistantContext({ ...baseContext, block_code: 'BL49;drop' }, equipment, TODAY), null);
   assert.equal(normalizeAssistantContext({ ...baseContext, date_to: '2028-01-01' }, equipment, TODAY), null);
+  assert.equal(normalizeAssistantContext({ ...baseContext, date_to: '2026-12-22' }, equipment, TODAY), null);
   assert.equal(normalizeAssistantContext({ ...baseContext, equipment_query: 'PC4000' }, equipment, TODAY), null);
 });
 
