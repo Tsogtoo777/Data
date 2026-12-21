@@ -11,13 +11,35 @@ function normalizeQuestion(value) {
     .trim();
 }
 
+const MASTER_QUERY_STOPWORDS = new Set([
+  'бүтээл','бүтээлийг','тайлан','гүйцэтгэл','хэдэн','хармаар','харуул','үзүүл',
+  'хэрэгтэй','байна','уу','энэ','өмнөх','дараах','сарын','сар','оны','онд',
+  'нийт','уулын','уурхайн','мастер','мастерын','мастерийн','ээлжийн',
+  'өрөм','өрмийн','өрөмдсөн','цооног','метр','тууш','тонн','хүдэр','хөрс',
+  'оператор','операторын','операторынх','техник','техникийн','экскаватор','экскаваторын',
+  'дамп','ачигч','кат','комацу','коматсу','блок','тээвэр','тээврийн','рейс',
+  'өнөөдрийн','өнөөдөр','өчигдрийн','өчигдөр','уржигдар','сэргээсэн','сэргэсэн',
+  'сэргээлт','ашиглалт','цагийн','хуваарь'
+]);
+
+function hasNamedPersonToken(question) {
+  const raw = String(question == null ? '' : question).normalize('NFKC');
+  const tokens = raw.match(/(?:^|[^\p{L}\p{N}])(?:[А-ЯЁӨҮ]\.)?[А-ЯЁӨҮ][а-яёөү]{2,}(?=$|[^\p{L}\p{N}])/gu) || [];
+  return tokens.some(function(token) {
+    const normalized = token.replace(/[^\p{L}\p{N}]/gu, '').toLocaleLowerCase();
+    return normalized.length >= 3 && !MASTER_QUERY_STOPWORDS.has(normalized);
+  });
+}
+
 function isMasterProductionQuestion(question) {
   const q = normalizeQuestion(question);
   const mentionsMiningMaster =
     /(?:уулын|уурхайн)\s*мастер\p{L}*/u.test(q) ||
     /мастер(?:ын|ийн)\s*бүтээл/u.test(q);
-  const asksForProduction = /бүтээл|бүтээлийг|тайлан|гүйцэтгэл|хэдэн|хармаар|харуул|үзүүл/u.test(q);
-  return mentionsMiningMaster && asksForProduction;
+  const asksForProduction = /бүтээл|бүтээлийг|тайлан|гүйцэтгэл|хэдэн|хармаар|харуул|үзүүл|хэрэгтэй/u.test(q);
+  // A named person + production request is a master-report candidate.
+  // The API still resolves the person against actual archive master names.
+  return asksForProduction && (mentionsMiningMaster || hasNamedPersonToken(question));
 }
 
 function buildMasterProductionPlan(question, today) {

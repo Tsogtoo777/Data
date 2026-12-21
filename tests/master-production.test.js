@@ -95,3 +95,33 @@ test('uses the archived mining_volume_bcm total when material rows are recorded 
   assert.equal(result.volume, 148344);
   assert.ok(result.rows.some(row => row['Материал / төрөл']==='Уулын эзлэхүүн' && row['Нийт хэмжээ']===148344 && row['Хэмжих нэгж']==='м³'));
 });
+
+test('recognizes a person-name follow-up as a fresh mining master report', () => {
+  const question = 'Батхилчин 11 сарын бүтээл хэрэгтэй байна';
+  assert.equal(isMasterProductionQuestion(question), true);
+  const plan = buildMasterProductionPlan(question, '2026-12-21');
+  assert.ok(plan);
+  assert.equal(plan.intent, 'master_production');
+  assert.equal(plan.date_from, '2026-11-01');
+  assert.equal(plan.date_to, '2026-11-30');
+  assert.equal(plan.master_query, null);
+  assert.equal(plan.block_code, null);
+  assert.equal(plan.level_name, null);
+  assert.equal(plan.equipment_query, null);
+});
+
+test('resolves a surname-only request to a registered shift master', () => {
+  const result = matchMasterName(
+    'Батхилчин 11 сарын бүтээл хэрэгтэй байна',
+    ['Б.Батхилчин','Д.Од','Ц.Элбэгзаяа','Ц.Эрдэнэтулга']
+  );
+  assert.equal(result.name, 'Б.Батхилчин');
+  assert.deepEqual(result.matches, ['Б.Батхилчин']);
+});
+
+test('does not route an anonymous or equipment-only production request to a master report', () => {
+  assert.equal(isMasterProductionQuestion('11 сарын бүтээл харуул'), false);
+  assert.equal(isMasterProductionQuestion('PC4000 11 сарын бүтээл'), false);
+  assert.equal(isMasterProductionQuestion('Операторын 11 сарын бүтээл'), false);
+  assert.equal(isMasterProductionQuestion('Өнөөдрийн бүтээл харуул'), false);
+});
