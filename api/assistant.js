@@ -718,18 +718,54 @@ function findMentionedEquipment(equipment, question) {
   return Array.from(found.values());
 }
 
-function applyDeterministicQuestionRules(question, parsed) {
+function extractMongolianDateRange(question, today) {
+  const q = String(question || '').normalize('NFKC').toLocaleLowerCase();
+  let year = Number(String(today).slice(0, 4));
+  let month = null;
+  let day = null;
+
+  const iso = q.match(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/u);
+  if (iso) {
+    year = Number(iso[1]);
+    month = Number(iso[2]);
+    day = Number(iso[3]);
+  } else {
+    const mongolian = q.match(/(?:(20\d{2})\s*оны?\s*)?(\d{1,2})\s*[-–]?\s*р?\s*сарын\s*(\d{1,2})/u);
+    if (!mongolian) return null;
+    if (mongolian[1]) year = Number(mongolian[1]);
+    month = Number(mongolian[2]);
+    day = Number(mongolian[3]);
+  }
+
+  const value = String(year).padStart(4, '0') + '-' +
+    String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+  return isDate(value) ? { date_from: value, date_to: value } : null;
+}
+
+function applyDeterministicQuestionRules(question, parsed, today) {
   const result = Object.assign({}, parsed || {});
   const q = String(question || '').normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
 
-  const repairQuestion =
-    /засвар\p{L}*\s+(?:зогсолт\p{L}*|цаг\p{L}*|хугацаа\p{L}*)/u.test(q) ||
-    /эвдрэл\p{L}*\s+(?:зогсолт\p{L}*|засвар\p{L}*|цаг\p{L}*)/u.test(q) ||
-    /зогсолт\p{L}*\s+(?:засвар\p{L}*|эвдрэл\p{L}*)/u.test(q);
+  const mentionsRepair = /(?:засвар|эвдрэл)\p{L}*/u.test(q);
+  const asksForRepairHistory =
+    /(?:юу\s+(?:байна|болсон|хийсэн)|харуул|үзүүл|жагсаа|тайлан|хийсэн|хийгдсэн|хийгддэг|зогсолт|цаг|хугацаа)/u.test(q);
+  const repairQuestion = mentionsRepair && asksForRepairHistory;
   if (repairQuestion) {
     result.intent = 'equipment_time';
     result.status_scope = 'repair_stoppage';
     result.clarifying_question = null;
+  }
+
+  const specificDate = extractMongolianDateRange(question, today);
+  if (specificDate) {
+    result.date_from = specificDate.date_from;
+    result.date_to = specificDate.date_to;
+    // A past-day repair query is a historical event report, not a current-status lookup.
+    if (repairQuestion) {
+      result.intent = 'equipment_time';
+      result.status_scope = 'repair_stoppage';
+      result.clarifying_question = null;
+    }
   }
 
   const equipmentProductionQuestion =
@@ -792,7 +828,7 @@ module.exports = async function handler(req, res) {
     const equipment = await loadEquipment(token);
     const redacted = redactForFreeModel(question, equipment);
     const parsedIntent = await parseIntent(redacted.text, apiKey, today);
-    const intent = applyDeterministicQuestionRules(question, parsedIntent);
+    const intent = applyDeterministicQuestionRules(question, parsedIntent, today);
     const mentionedEquipment = findMentionedEquipment(equipment, question);
     if (mentionedEquipment.length > 1) {
       return send(res, 200, {
