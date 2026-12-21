@@ -81,6 +81,10 @@ async function requestStructuredCompletion(options) {
     }
   };
   body[config.tokenParameter || 'max_completion_tokens'] = 512;
+  if (config.provider === 'groq') {
+    body.reasoning_effort = 'low';
+    body.include_reasoning = false;
+  }
 
   const response = await fetchImpl(endpoint, {
     method: 'POST',
