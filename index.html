@@ -1144,12 +1144,12 @@ document.getElementById('statusCreateForm').addEventListener('submit',async func
   const nameInput=document.getElementById('statusCreateName'),categorySelect=document.getElementById('statusCreateCategory');
   const message=document.getElementById('statusCreateMessage'),save=document.getElementById('statusCreateSave');
   message.textContent='';message.classList.remove('is-error');
-  const raw=String(nameInput.value||'').normalize('NFKC').replace(/\\s+/g,' ').trim();
+  const raw=String(nameInput.value||'').normalize('NFKC').replace(/\s+/g,' ').trim();
   const categoryKey=String(categorySelect.value||'');
   const categoryIndex=DataStatusCatalog.categories.findIndex(item=>item.key===categoryKey);
   if(!raw){message.textContent='Төлөвийн нэр оруулна уу.';message.classList.add('is-error');return;}
-  if(raw.includes('|')&&!/\\|\\s*ЭЦС$/i.test(raw)){message.textContent='Нэрэнд | тэмдэгт оруулахгүй. ЭЦС дагавар автоматаар нэмэгдэнэ.';message.classList.add('is-error');return;}
-  const baseName=raw.replace(/\\s*\\|\\s*ЭЦС$/i,'').trim();
+  if(raw.includes('|')&&!/\|\s*ЭЦС$/i.test(raw)){message.textContent='Нэрэнд | тэмдэгт оруулахгүй. ЭЦС дагавар автоматаар нэмэгдэнэ.';message.classList.add('is-error');return;}
+  const baseName=raw.replace(/\s*\|\s*ЭЦС$/i,'').trim();
   if(!baseName||baseName.length>100){message.textContent='Нэр 1–100 тэмдэгт байх ёстой.';message.classList.add('is-error');return;}
   if(categoryIndex<0){message.textContent='Ангиллаа сонгоно уу.';message.classList.add('is-error');return;}
   const fullName=baseName+' | ЭЦС';
