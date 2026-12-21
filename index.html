@@ -3195,9 +3195,13 @@ function productionRowHtml(state,index){
    const slotSegments=DrillProductionBlockSegments.segmentsForHour(equipmentBlockAssignments,item?.id,slotDay,h);
    const savedRecord=state._recordMetaByHour?.[h];
    const legacyRecord=!rowAssignmentId&&savedRecord&&!savedRecord.block_assignment_id&&!!savedRecord.block_code;
+   const legacyMatches=legacyRecord?slotSegments.segments.filter(x=>
+    String(x.assignment.block_code||'').trim().toUpperCase()===String(savedRecord.block_code||'').trim().toUpperCase()&&
+    String(x.assignment.level_name||'').trim()===String(savedRecord.level_name||'').trim()
+   ): [];
    const segment=rowAssignmentId
     ?DrillProductionBlockSegments.segmentForAssignment(equipmentBlockAssignments,item?.id,slotDay,h,rowAssignmentId)
-    :null;
+    :(legacyMatches.length===1?legacyMatches[0]:null);
    const conflict=slotSegments.has_overlap;
    const locked=conflict||(rowAssignmentId?!segment:hasAssignmentHistory&&!legacyRecord);
    const lock=locked?' disabled title="'+(conflict?'Блокийн цагийн түүх давхцаж байна. Давхардлыг засах хүртэл бүтээл оруулахгүй.':'Энэ цагт сонгосон блок хүчинтэй биш байна.')+'"':'';
@@ -3363,7 +3367,7 @@ function renderProduction(){
  captureProductionRows();
  const day=document.getElementById('productionDate')?.value||localDateValue();
  document.getElementById('production').innerHTML=
- '<div class="card production-entry-card"><b>Ээлжийн бүтээлийн бүртгэл</b><p><small>Нэг мөрөнд нэг техник, оператор, материал. Хадгалсан бүтээл цагийн нүдэндээ харагдана. Хоосон нүд өмнөх утгаа хэвээр хадгална; 0 гэж оруулбал тэгээр шинэчилнэ. ' + (activeProductionGroup==='truck'?'Экскаватор дээр бүртгэсэн материал бүрээр бүлэг үүсэж, тухайн экскаваторт холбогдсон дампууд автоматаар мөр болно.':'Өрмийн бүтээл тухайн цагийн эхлэлд өрмийн техникийн идэвхтэй блокт холбогдоно.') + '</small></p>'+
+ '<div class="card production-entry-card"><b>Ээлжийн бүтээлийн бүртгэл</b><p><small>Нэг мөрөнд нэг техник, оператор, материал. Хадгалсан бүтээл цагийн нүдэндээ харагдана. Хоосон нүд өмнөх утгаа хэвээр хадгална; 0 гэж оруулбал тэгээр шинэчилнэ. ' + (activeProductionGroup==='truck'?'Экскаватор дээр бүртгэсэн материал бүрээр бүлэг үүсэж, тухайн экскаваторт холбогдсон дампууд автоматаар мөр болно.':'Өрмийн бүтээлийг цагийн доторх блокийн хүчинтэй хугацаагаар хуваарилна. Нэг цагт блок солигдвол блок бүрийн мөрөөр метр, цооногийг тус тусад нь оруулна; систем хэмжээг таамгаар хуваахгүй.') + '</small></p>'+
  '<div class="production-tabs"><button type="button" data-production-group="truck" class="'+(activeProductionGroup==='truck'?'primary':'')+'">Дамп</button><button type="button" data-production-group="drill" class="'+(activeProductionGroup==='drill'?'primary':'')+'">Өрөм</button></div>'+
  '<div class="form-grid"><label>Ээлжийн огноо<input id="productionDate" type="date" value="'+esc(day)+'"></label><label>Ээлж<select id="productionShift"><option value="day"'+(activeProductionShift==='day'?' selected':'')+'>Өдрийн ээлж · 07:00–19:00</option><option value="night"'+(activeProductionShift==='night'?' selected':'')+'>Шөнийн ээлж · 19:00–07:00</option></select></label></div>'+
  '<div class="production-grid-scroll"><div class="production-excel-grid '+(activeProductionGroup==='drill'?'drill-grid':'truck-grid')+'">'+
@@ -3443,8 +3447,18 @@ async function saveProductionOnce(){
       throw Error((i+1)+'-р мөр, '+String(h).padStart(2,'0')+':00 цагт олон блок байна. Бүтээлийг блок тус бүрийн мөрөнд хувааж оруулна уу.');
      }
     }else{
-     // Legacy hourly rows without a linked assignment retain their stored block.
-     blockAssignment=null;
+     // Link a legacy hourly row only when its saved block + level uniquely matches
+     // one historical interval intersecting this hour; otherwise preserve it unchanged.
+     const matches=slotSegments.segments.filter(segment=>
+      String(segment.assignment.block_code||'').trim().toUpperCase()===String(savedRecord.block_code||'').trim().toUpperCase()&&
+      String(segment.assignment.level_name||'').trim()===String(savedRecord.level_name||'').trim()
+     );
+     if(matches.length===1){
+      drillSegment=matches[0];
+      blockAssignment=drillSegment.assignment;
+     }else{
+      blockAssignment=null;
+     }
     }
    }
    if(blockEquipmentId&&!blockAssignment&&!savedRecord?.block_code&&!savedRecord?.block_assignment_id){
