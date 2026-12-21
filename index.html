@@ -3479,8 +3479,10 @@ function renderReport() {
     '<div class="form-grid" style="margin-top:14px"><label>Огноо<input id="reportDate" type="date" value="'+esc(day)+'"></label><label>Ээлж<select id="reportShift"><option value="өдөр" '+(shift==="өдөр"?"selected":"")+'>Өдрийн ээлж · 07:00–19:00</option><option value="шөнө" '+(shift==="шөнө"?"selected":"")+'>Шөнийн ээлж · 19:00–07:00</option></select></label></div></div>'+
     '<div id="reportSummary" class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0"></div>'+
     '<div class="card" id="reportStatusSummary"></div>'+
-    '<div class="card" id="reportProductionHistory"></div>';
+    '<div class="card" id="reportProductionHistory"></div>'+
+    '<div class="card" id="excelArchiveReport"></div>';
   renderReportProductionHistory();
+  if (window.mountExcelArchiveReport) window.mountExcelArchiveReport();
 }
 function renderReportProductionHistory(){
   const host=document.getElementById("reportProductionHistory");if(!host)return;
@@ -6536,5 +6538,6 @@ window.renderOperatorRegistry=render;
 })();
 </script>
 <script src="/daily-production-import.js"></script>
+<script src="/daily-production-report.js"></script>
 </body>
 </html>
