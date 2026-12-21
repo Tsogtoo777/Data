@@ -20,7 +20,8 @@ const INTENTS = new Set([
   'drill_summary',
   'production_summary',
   'equipment_status',
-  'equipment_time'
+  'equipment_time',
+  'master_production'
 ]);
 const GROUPS = new Set(['production_type','equipment','operator','material']);
 const PRODUCTION_TYPES = new Set([
@@ -71,6 +72,9 @@ function normalizeAssistantContext(raw, equipment, today) {
   }
 
   const productionType = PRODUCTION_TYPES.has(raw.production_type) ? raw.production_type : null;
+  const masterQuery = raw.intent === 'master_production' ? cleanText(raw.master_query, 160) : null;
+  if (raw.intent === 'master_production' &&
+      (!masterQuery || !/^[\p{L}\p{M} .'-]{2,160}$/u.test(masterQuery))) return null;
   const groupBy = GROUPS.has(raw.group_by) ? raw.group_by : 'production_type';
   const archiveSheet = ARCHIVE_SHEETS.has(raw.archive_sheet)
     ? raw.archive_sheet
@@ -81,6 +85,7 @@ function normalizeAssistantContext(raw, equipment, today) {
     block_code: blockCode || null,
     level_name: levelName || null,
     equipment_query: equipmentQuery,
+    master_query: masterQuery,
     production_type: productionType,
     group_by: groupBy,
     sort_direction: raw.sort_direction === 'asc' ? 'asc' : 'desc',
