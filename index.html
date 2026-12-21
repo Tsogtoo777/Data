@@ -718,7 +718,9 @@ nav{top:100px!important}
 #aiAssistant .ai-welcome p{margin:0;color:#b8c2cf;font-size:12px;line-height:1.55}
 #aiAssistant .ai-message{display:flex;flex-direction:column;gap:5px;max-width:min(900px,94%)}
 #aiAssistant .ai-message.user{align-self:flex-end;align-items:flex-end}
-#aiAssistant .ai-message.assistant{align-self:flex-start;width:100%}
+#aiAssistant .ai-message.assistant{align-self:stretch;width:100%;max-width:100%}
+#aiAssistant .ai-report{width:100%;box-sizing:border-box}
+#aiAssistant .ai-table-wrap{width:100%;box-sizing:border-box}
 #aiAssistant .ai-message-label{font-size:10px;color:#9da8b7;font-weight:750}
 #aiAssistant .ai-bubble{padding:10px 12px;border:1px solid #424a56;border-radius:11px;background:#292f39;color:#edf0f4;font-size:13px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
 #aiAssistant .ai-message.user .ai-bubble{background:#3b2c21;border-color:#79583e}
@@ -751,12 +753,12 @@ nav{top:100px!important}
 @media(max-width:650px){#aiAssistant h2{font-size:21px}#aiAssistant .ai-messages{min-height:300px;max-height:58vh;padding:10px}#aiAssistant .ai-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#aiAssistant .ai-metric strong{font-size:17px}#aiAssistant .ai-message{max-width:100%}#aiAssistant .ai-composer{padding:10px}}
 </style>
 <div class="ai-head">
- <div><div class="ai-kicker">DATA INTELLIGENCE</div><h2>AI туслах</h2><p class="ai-subtitle">Уурхайн бүртгэлийн мэдээллээс асууж, тооцоолол болон тайлан авна.</p></div>
+ <div><div class="ai-kicker">DATA INTELLIGENCE</div><h2>AI туслах</h2><p class="ai-subtitle">Уурхайн бүртгэлийн мэдээллээс асууж, тооцоолол болон тайлан авна.</p><p class="ai-subtitle" style="font-size:10px;color:#e5b86b">Groq Free загварын туршилт: асуултын техник, BL/түвшин, танигдах ажилтны болон холбоо барих мэдээллийг боломжтой хэмжээнд нууцалж илгээнэ. Бодит бүртгэлийн мөр, өмнөх чат AI-д дамжихгүй. Groq inference өгөгдлийг үндсэндээ хадгалдаггүй ч системийн найдвартай ажиллагаа, зүй бус хэрэглээний шалгалтад 30 хүртэл хоног түр логлох боломжтой. Эмзэг мэдээлэл бүү оруул.</p></div>
  <span class="ai-readonly">● Зөвхөн унших эрхтэй</span>
 </div>
 <div class="ai-chat">
  <div id="aiMessages" class="ai-messages" aria-live="polite">
-  <div class="ai-welcome"><strong>Сайн байна уу. DATA туслах бэлэн байна.</strong><p>BL, түвшин, техник, оператор эсвэл хугацаагаа бичээд асуугаарай. Хариуг бодит бүртгэлээс тооцно. Таамгаар тоо хэлэхгүй.</p></div>
+  <div class="ai-welcome"><strong>Сайн байна уу. DATA туслах бэлэн байна.</strong><p>Өрмийн метр, бүтээлийг техник/оператор/материалаар, техникийн төлөв болон засварын зогсолтын цагийг асуугаарай. Хариуг DATA-ийн бодит бүртгэлээс тооцно. Таамгаар тоо хэлэхгүй.</p></div>
  </div>
  <div class="ai-composer">
   <form id="aiForm">
@@ -768,6 +770,7 @@ nav{top:100px!important}
    <button type="button" data-ai-prompt="DR410-03 өнөөдөр ямар төлөвтэй байна вэ?">DR410-03 · Төлөв</button>
    <button type="button" data-ai-prompt="Энэ сарын өрмийн бүтээлийг техникээр харьцуулж өг.">Сарын бүтээл · Техникээр</button>
    <button type="button" data-ai-prompt="Өнөөдрийн техникийн ажилласан цагийг төлөвөөр нь харуул.">Өнөөдрийн цаг · Төлөвөөр</button>
+   <button type="button" data-ai-prompt="PC4000 энэ сарын засварын зогсолтуудыг харуул.">PC4000 · Засвар</button>
   </div>
  </div>
 </div>
@@ -6443,7 +6446,6 @@ window.renderOperatorRegistry=render;
  root.dataset.bound='1';
  const messages=root.querySelector('#aiMessages'),form=root.querySelector('#aiForm');
  const input=root.querySelector('#aiQuestion'),sendButton=root.querySelector('#aiSend');
- const history=[];
  const reportByCard=new WeakMap();
  function safe(value){return esc(value==null?'':String(value));}
  function addUser(text){
@@ -6463,7 +6465,8 @@ window.renderOperatorRegistry=render;
    return '<div class="ai-metric"><small>'+safe(item.label)+'</small><strong>'+safe(new Intl.NumberFormat('mn-MN',{maximumFractionDigits:3}).format(Number(item.value)||0))+'</strong><em>'+safe(item.unit||'')+'</em></div>';
   }).join('');
   const table=rows.length?'<div class="ai-table-wrap"><table><thead><tr>'+columns.map(function(key){return '<th>'+safe(key)+'</th>';}).join('')+'</tr></thead><tbody>'+rows.slice(0,30).map(function(row){return '<tr>'+columns.map(function(key){return '<td>'+safe(row[key])+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div>':'';
-  const detailTable=preview.length?'<details style="margin-top:9px"><summary style="cursor:pointer;color:#c3ccd7;font-size:11px">Дэлгэрэнгүй мөрүүд · эхний 12</summary><div class="ai-table-wrap"><table><thead><tr>'+detailsColumns.map(function(key){return '<th>'+safe(key)+'</th>';}).join('')+'</tr></thead><tbody>'+preview.map(function(row){return '<tr>'+detailsColumns.map(function(key){return '<td>'+safe(row[key])+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div></details>':'';
+  const detailTitle=report.kind==='repair_stoppage'?'Засварын зогсолтын дэлгэрэнгүй · эхний 12':'Дэлгэрэнгүй мөрүүд · эхний 12';
+  const detailTable=preview.length?'<details style="margin-top:9px"><summary style="cursor:pointer;color:#c3ccd7;font-size:11px">'+safe(detailTitle)+'</summary><div class="ai-table-wrap"><table><thead><tr>'+detailsColumns.map(function(key){return '<th>'+safe(key)+'</th>';}).join('')+'</tr></thead><tbody>'+preview.map(function(row){return '<tr>'+detailsColumns.map(function(key){return '<td>'+safe(row[key])+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div></details>':'';
   return '<section class="ai-report" data-ai-report><div class="ai-report-head"><div><h3>'+safe(report.title||'Тайлан')+'</h3><div class="ai-report-meta">'+safe(report.range?report.range.from+' – '+report.range.to:'Одоогийн мэдээлэл')+' · '+safe(report.location||'')+'</div></div><span class="ai-readonly">Бодит өгөгдөл</span></div>'+
    (metricHtml?'<div class="ai-metrics">'+metricHtml+'</div>':'')+table+detailTable+
    '<div class="ai-report-actions"><button type="button" data-ai-excel>Excel татах</button><button type="button" data-ai-pdf>PDF хэвлэх</button></div>'+
@@ -6484,17 +6487,15 @@ window.renderOperatorRegistry=render;
  async function ask(question){
   if(sendButton.disabled)return;
   const q=String(question||'').trim();if(!q)return;
-  const previous=history.slice(-6);
-  addUser(q);history.push({role:'user',content:q});
+  addUser(q);
   input.value='';sendButton.disabled=true;sendButton.textContent='Шалгаж байна…';showTyping();
   try{
    if(typeof authContext!=='function'||typeof refreshDataSession!=='function')throw new Error('DATA нэвтрэлтийн мэдээлэл олдсонгүй. Дахин нэвтэрнэ үү.');
    const context=authContext(),session=await refreshDataSession(context);
-   const response=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},body:JSON.stringify({question:q,history:previous})});
+   const response=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},body:JSON.stringify({question:q})});
    const result=await response.json().catch(function(){return {};});
    if(!response.ok)throw new Error(result.error||'Туслахтай холбогдож чадсангүй.');
    const answer=String(result.answer||'Хариу ирсэнгүй.');
-   history.push({role:'assistant',content:answer});
    addAssistant(answer,result.report||null,false);
   }catch(error){addAssistant(error&&error.message?error.message:'Асуултыг боловсруулах үед алдаа гарлаа.',null,true);}
   finally{const typing=root.querySelector('#aiTyping');if(typing)typing.remove();sendButton.disabled=false;sendButton.textContent='Асуух ↗';input.focus();}
