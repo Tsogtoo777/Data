@@ -1,5 +1,6 @@
 'use strict';
-const { SHEETS, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion, isVolumeMaterialQuestion, extractMongolianDateRange, extractShiftScope, matchesShiftScope, matchesBlockCode } = require('../production-archive-utils');
+const { SHEETS, summarizeArchiveRows, focusArchiveSummary, matchesShiftScope, matchesBlockCode } = require('../production-archive-utils');
+const { buildQuestionPlan } = require('../production-query-plan');
 const SUPABASE_URL = 'https://vchffwfkqcscyjwjrwge.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_sxW6qob3dT2O1vrCTBxZVw_6zs5HZTN';
 const AI_MODEL = 'openai/gpt-oss-20b';
@@ -336,7 +337,7 @@ async function productionReport(plan, token, equipment) {
     }
     return true;
   });
-  const archiveSummary = summarizeArchiveRows(archiveRows, plan.archive_sheet);
+  const archiveSummary = focusArchiveSummary(summarizeArchiveRows(archiveRows, plan.archive_sheet), plan.metric_focus);
   const equipmentNames = new Map((equipment || []).map(function(item) {
     return [String(item.id), equipmentLabel(item)];
   }));
@@ -368,7 +369,9 @@ async function productionReport(plan, token, equipment) {
   let answer;
   if (plan.intent === 'drill_summary') {
     answer = (place ? place + ' байршилд ' : '') + rangeText + periodText +
-      formatNumber(amount, 2) + ' м тууш метр бүртгэгдсэн байна.';
+      formatNumber(amount, 2) + (plan.metric_focus === 'restoration'
+        ? ' м сэргээсэн тууш метр бүртгэгдсэн байна.'
+        : ' м өрөмдсөн тууш метр бүртгэгдсэн байна.');
   } else {
     const measureText = byMeasure.map(function(row) { return row.name + ': ' + formatNumber(row.amount, 2); }).join('; ');
     answer = (place ? place + ' байршилд ' : '') + rangeText + periodText + rows.length + ' мөр бүтээлийн бүртгэл байна.' +
@@ -420,7 +423,7 @@ async function productionReport(plan, token, equipment) {
   });
   const details = archiveSummary.details.slice(0, 5000).concat(liveDetails).slice(0, 5000);
   const metrics = plan.intent === 'drill_summary' ? [
-    { label: 'DATA · Тууш метр', value: Number(amount.toFixed(3)), unit: 'м' },
+    { label: plan.metric_focus === 'restoration' ? 'DATA · Сэргээсэн метр' : 'DATA · Тууш метр', value: Number(amount.toFixed(3)), unit: 'м' },
     { label: 'DATA · Бүртгэлийн мөр', value: rows.length, unit: 'мөр' },
     { label: 'DATA · Техник', value: new Set(rows.map(function(row) { return row.equipment_id; })).size, unit: 'техник' }
   ] : [
@@ -431,7 +434,7 @@ async function productionReport(plan, token, equipment) {
   metrics.push.apply(metrics, archiveSummary.metrics);
   return {
     kind: plan.intent,
-    title: plan.intent === 'drill_summary' ? 'Өрмийн тууш метрийн тайлан' : 'Бүтээлийн нэгтгэл',
+    title: plan.metric_focus === 'restoration' ? 'Сэргээлтийн тайлан' : (plan.intent === 'drill_summary' ? 'Өрмийн тууш метрийн тайлан' : 'Бүтээлийн нэгтгэл'),
     answer: answer,
     range: plan.range,
     shift_scope: plan.shift_scope || 'all',
@@ -722,7 +725,7 @@ async function parseIntent(question, apiKey, today) {
     'Эхний хувилбарт дэмжихгүй түлш, цалин, ХАБЭА, ерөнхий ярианд unsupported сонго.',
     'BL64 гэхийг block_code=BL64, 970 гэх түвшинг level_name=970 гэж ялга.',
     'Техникийн нэр эсвэл товчилсон нэрийг equipment_query-д өг.',
-    'Ерөнхий тууш метр эсвэл өрөмдсөн хэмжээ асуувал production_type=null гэж үлдээж бүх тууш метрийг тооц. Зөвхөн хэрэглэгч тодорхой төрлийг нэрлэсэн үед production_type сонго: Өрмийн бүтээл, Сэргээлт, Өрөмдсөн цооног, Сэргээлсэн цооног.',
+    'Ерөнхий тууш метр эсвэл өрөмдсөн хэмжээ асуувал production_type=null гэж үлдээж бүх тууш метрийг тооц. Сэргээлт/сэргээсэн метр/сэргээсэн цооногийг асуувал drill_summary болон production_type=Сэргээлт сонго.',
     'production_type боломжит утга: Өрмийн бүтээл, Сэргээлт, Өрөмдсөн цооног, Сэргээлсэн цооног; бусад үед null.',
     'group_by: техник тус бүр/техникүүдийн/техникээр/аль техник гэвэл equipment; оператор тус бүр гэвэл operator; материал тус бүр гэвэл material; ерөнхий бүтээлийн төрөл гэвэл production_type.',
     'Техник тус бүрийн бүтээлийг асуухад group_by=equipment сонго. Хэмжих нэгжийг заавал тусад нь бүлэглэнэ; метр, рейс зэрэг өөр нэгжийг нийлүүлж болохгүй.',
@@ -789,67 +792,6 @@ function findMentionedEquipment(equipment, question) {
   return Array.from(found.values());
 }
 
-function applyDeterministicQuestionRules(question, parsed, today) {
-  const result = Object.assign({}, parsed || {});
-  const q = String(question || '').normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
-
-  const mentionsRepair = /(?:засвар|эвдрэл)\p{L}*/u.test(q);
-  const asksForRepairHistory =
-    /(?:юу\s+(?:байна|болсон|хийсэн)|харуул|үзүүл|жагсаа|тайлан|хийсэн|хийгдсэн|хийгддэг|зогсолт|цаг|хугацаа)/u.test(q);
-  const repairQuestion = mentionsRepair && asksForRepairHistory;
-  if (repairQuestion) {
-    result.intent = 'equipment_time';
-    result.status_scope = 'repair_stoppage';
-    result.clarifying_question = null;
-  }
-
-  const specificDate = extractMongolianDateRange(question, today);
-  if (specificDate) {
-    result.date_from = specificDate.date_from;
-    result.date_to = specificDate.date_to;
-    // A past-period repair query is a historical event report, not a current-status lookup.
-    if (repairQuestion) {
-      result.intent = 'equipment_time';
-      result.status_scope = 'repair_stoppage';
-      result.clarifying_question = null;
-    }
-  }
-
-  const shiftScope = extractShiftScope(question);
-  if (shiftScope) result.shift_scope = shiftScope;
-
-  // A dated "мэдээ/бүртгэл байна уу?" question is a production-record lookup,
-  // not unsupported small talk. Default to the daily haulage archive source.
-  if (isDatedProductionRecordQuestion(question, result.intent, !!specificDate)) {
-    result.intent = 'production_summary';
-    result.group_by = 'production_type';
-    result.clarifying_question = null;
-  }
-
-  // Explicit m³ / BCM breakdown requests are haulage-material questions,
-  // even if the language model mistakenly labels them as drilling questions.
-  if (!repairQuestion && isVolumeMaterialQuestion(question)) {
-    result.intent = 'production_summary';
-    result.group_by = 'material';
-    result.clarifying_question = null;
-  }
-
-  const equipmentProductionQuestion =
-    (/техник(?:үүдийн|уудын|ийн)\s*(?:бүтээл|бүтээлийг)/u.test(q) ||
-     /техник\s*(?:тус\s*бүр(?:ийн|ээр)?|бүрээр)\s*(?:ийн\s*)?бүтээл/u.test(q) ||
-     /техникээр\s*(?:харьцуул|задал|ангил|эрэмбэл)/u.test(q)) &&
-    /бүтээл/u.test(q);
-  if (equipmentProductionQuestion && !repairQuestion) {
-    result.intent = 'production_summary';
-    result.group_by = 'equipment';
-    result.clarifying_question = null;
-  }
-
-  if (/багаас\s*(?:их|ихэд)/u.test(q)) result.sort_direction = 'asc';
-  if (/ихээс\s*(?:бага|багад)/u.test(q)) result.sort_direction = 'desc';
-  return result;
-}
-
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -894,7 +836,7 @@ module.exports = async function handler(req, res) {
     const equipment = await loadEquipment(token);
     const redacted = redactForFreeModel(question, equipment);
     const parsedIntent = await parseIntent(redacted.text, apiKey, today);
-    const intent = applyDeterministicQuestionRules(question, parsedIntent, today);
+    const intent = buildQuestionPlan(question, parsedIntent, today);
     const mentionedEquipment = findMentionedEquipment(equipment, question);
     if (mentionedEquipment.length > 1) {
       return send(res, 200, {
@@ -922,7 +864,8 @@ module.exports = async function handler(req, res) {
       sort_direction: intent.sort_direction === 'asc' ? 'asc' : 'desc',
       status_scope: intent.status_scope === 'repair_stoppage' ? 'repair_stoppage' : 'all',
       shift_scope: ['night','day'].includes(intent.shift_scope) ? intent.shift_scope : null,
-      archive_sheet: selectArchiveSheet(intent.intent, question),
+      metric_focus: intent.metric_focus === 'restoration' ? 'restoration' : null,
+      archive_sheet: intent.archive_sheet || selectArchiveSheet(intent.intent, question),
       range: resolveRange(intent, today)
     };
     if (plan.block_code && !/^BL[0-9A-Z-]{1,20}$/.test(plan.block_code)) {
