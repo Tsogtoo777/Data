@@ -221,6 +221,7 @@
         {sheet:SHEETS[3],title:'Экс цаг'}
       ];
       configs.forEach((config,index)=>{
+        if(state.sheet!=='Бүгд'&&state.sheet!==config.sheet)return;
         const records=state.rows.filter(x=>x.source_sheet===config.sheet);let output=[];
         if(index===0){
           records.forEach(row=>(Array.isArray(row.raw_data?.materials)?row.raw_data.materials:[]).forEach(m=>output.push({
