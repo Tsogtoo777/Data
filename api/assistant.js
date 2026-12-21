@@ -98,11 +98,25 @@ function shiftDate(date, days) {
   return new Date(Date.UTC(p[0], p[1] - 1, p[2] + days)).toISOString().slice(0, 10);
 }
 function isDate(value) {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-    !Number.isNaN(Date.parse(value + 'T00:00:00Z'));
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parts = value.split('-').map(Number);
+  const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  return date.getUTCFullYear() === parts[0] &&
+    date.getUTCMonth() === parts[1] - 1 &&
+    date.getUTCDate() === parts[2];
 }
 function dateStart(date) { return new Date(date + 'T00:00:00+08:00').toISOString(); }
 function dateEnd(date) { return dateStart(shiftDate(date, 1)); }
+
+function formatLocalDateTime(timestamp) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ulaanbaatar',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  }).formatToParts(new Date(timestamp));
+  const values = Object.fromEntries(parts.map(function(part) { return [part.type, part.value]; }));
+  return values.year + '-' + values.month + '-' + values.day + ' ' + values.hour + ':' + values.minute;
+}
 function resolveRange(plan, today) {
   const from = isDate(plan.date_from) ? plan.date_from : today.slice(0, 7) + '-01';
   let to = isDate(plan.date_to) ? plan.date_to : today;
@@ -425,6 +439,7 @@ async function equipmentTimeReport(plan, token, equipment) {
   }
   const ids = matched.map(function(item) { return Number(item.id); }).filter(Number.isSafeInteger);
   if (!ids.length) return noResult('Тохирох техник олдсонгүй', 'Сонгосон нөхцөлөөр тохирох техник олдсонгүй.', plan.range);
+
   const eventParams = {
     select: 'id,equipment_id,status,start_time,end_time,operator_name',
     equipment_id: 'in.(' + ids.join(',') + ')',
@@ -432,54 +447,92 @@ async function equipmentTimeReport(plan, token, equipment) {
     or: '(end_time.is.null,end_time.gt.' + from + ')',
     order: 'start_time.asc'
   };
-  const events = (await supabaseRows('equipment_events', eventParams, token, MAX_ROWS)).rows;
+  const eventResult = await supabaseRows('equipment_events', eventParams, token, MAX_ROWS);
+  const events = eventResult.rows;
   const fromMs = Date.parse(from), toMs = Date.parse(to), now = Date.now();
   const equipmentById = new Map(matched.map(function(item) { return [String(item.id), equipmentLabel(item)]; }));
   const buckets = new Map();
+  const detailRows = [];
+  let totalMilliseconds = 0;
+
   events.forEach(function(event) {
     const eventStart = Date.parse(event.start_time);
-    const eventEnd = event.end_time ? Date.parse(event.end_time) : now;
-    if (!Number.isFinite(eventStart) || !Number.isFinite(eventEnd)) return;
+    const recordedEnd = event.end_time ? Date.parse(event.end_time) : now;
+    if (!Number.isFinite(eventStart) || !Number.isFinite(recordedEnd)) return;
+    // Actual-to-date reports must not count future time, even if a malformed
+    // or future end_time exists in an otherwise valid source event.
+    const eventEnd = Math.min(recordedEnd, now, toMs);
+    if (eventEnd <= eventStart) return;
+
     const slices = (plan.block_code || plan.level_name)
       ? assignments.filter(function(row) { return String(row.equipment_id) === String(event.equipment_id); })
       : [null];
     slices.forEach(function(assignment) {
       const locationStart = assignment ? Date.parse(assignment.started_at) : -Infinity;
-      const locationEnd = assignment ? (assignment.ended_at ? Date.parse(assignment.ended_at) : Infinity) : Infinity;
+      const locationEnd = assignment
+        ? (assignment.ended_at ? Date.parse(assignment.ended_at) : Infinity)
+        : Infinity;
       const start = Math.max(eventStart, fromMs, locationStart);
       const end = Math.min(eventEnd, toMs, locationEnd);
       if (!(end > start)) return;
+
       const status = event.status || 'Төлөвгүй';
       const repairCategory = repairStoppageCategory(status);
       if (plan.status_scope === 'repair_stoppage' && !repairCategory) return;
+
       const operator = event.operator_name || 'Операторгүй';
       const equipmentName = equipmentById.get(String(event.equipment_id)) || ('Техник #' + event.equipment_id);
       const key = String(event.equipment_id) + '|' + status + '|' + operator;
+      const duration = end - start;
       const bucket = buckets.get(key) || {
-        equipment: equipmentName, status: status, operator: operator,
-        category: repairCategory || 'Бусад төлөв', milliseconds: 0, count: 0
+        equipment: equipmentName,
+        status: status,
+        operator: operator,
+        category: repairCategory || 'Бусад төлөв',
+        milliseconds: 0,
+        count: 0
       };
-      bucket.milliseconds += end - start;
+      bucket.milliseconds += duration;
       bucket.count += 1;
+      totalMilliseconds += duration;
       buckets.set(key, bucket);
+
+      if (plan.status_scope === 'repair_stoppage' && detailRows.length < 5001) {
+        detailRows.push({
+          'Техник': equipmentName,
+          'Ангилал': repairCategory,
+          'Төлөв': status,
+          'Оператор': operator,
+          'Эхэлсэн': formatLocalDateTime(start),
+          'Дууссан': formatLocalDateTime(end),
+          'Хугацаа (цаг)': Number((duration / 3600000).toFixed(3))
+        });
+      }
     });
   });
-  const rows = Array.from(buckets.values()).sort(function(a,b) { return b.milliseconds - a.milliseconds; }).map(function(row) {
-    return {
-      'Техник': row.equipment,
-      'Ангилал': row.category,
-      'Төлөв': row.status,
-      'Оператор': row.operator,
-      'Нийт цаг': Number((row.milliseconds / 3600000).toFixed(2)),
-      'Хугацааны мөр': row.count
-    };
-  });
-  const hours = rows.reduce(function(sum,row) { return sum + row['Нийт цаг']; }, 0);
+
+  const rows = Array.from(buckets.values())
+    .sort(function(a,b) { return b.milliseconds - a.milliseconds; })
+    .map(function(row) {
+      return {
+        'Техник': row.equipment,
+        'Ангилал': row.category,
+        'Төлөв': row.status,
+        'Оператор': row.operator,
+        'Нийт цаг': Number((row.milliseconds / 3600000).toFixed(2)),
+        'Хугацааны мөр': row.count
+      };
+    });
+  const hours = totalMilliseconds / 3600000;
   const isRepair = plan.status_scope === 'repair_stoppage';
   if (isRepair && !rows.length) {
     return noResult('Засварын зогсолт олдсонгүй',
       (plan.equipment_query || 'Сонгосон техник') + ' дээр сонгосон хугацаанд засварын зогсолтын бүртгэл олдсонгүй.', plan.range);
   }
+
+  detailRows.sort(function(a,b) {
+    return String(a['Эхэлсэн']).localeCompare(String(b['Эхэлсэн']));
+  });
   return {
     kind: isRepair ? 'repair_stoppage' : 'equipment_time',
     title: isRepair ? 'Засварын зогсолтын тайлан' : 'Техникийн төлөвийн хугацааны нэгтгэл',
@@ -487,14 +540,17 @@ async function equipmentTimeReport(plan, token, equipment) {
       plan.range.from + ' – ' + plan.range.to + ' хугацаанд ' +
       (isRepair ? 'засварын зогсолтоор ' : 'нийт төлөвөөр ') + formatNumber(hours, 2) + ' цаг бүртгэгдсэн байна.' +
       (isRepair ? ' Төлөвлөгөөт засвар, эвдрэл гэмтэл/засвар, сэлбэг хангамжийн ангиллыг хамруулсан.' : ''),
-    range: plan.range, metrics: [
+    range: plan.range,
+    metrics: [
       { label: isRepair ? 'Засварын зогсолт' : 'Нийт хугацаа', value: Number(hours.toFixed(2)), unit: 'цаг' },
-      { label: 'Төлөвийн мөр', value: rows.length, unit: 'мөр' }
+      { label: 'Төлөвийн мөр', value: isRepair ? detailRows.length : rows.length, unit: 'мөр' }
     ],
-    rows: rows, details: rows, source: 'equipment_events + equipment_block_assignments'
+    rows: rows,
+    details: isRepair ? detailRows.slice(0, 5000) : rows,
+    truncated: eventResult.truncated || (isRepair && detailRows.length > 5000),
+    source: 'equipment_events + equipment_block_assignments'
   };
 }
-
 
 function escapeRegExp(value) {
   return String(value).replace(/[.*+?^$()|[\]\\]/g, '\\$&');
@@ -627,6 +683,35 @@ async function parseIntent(question, apiKey, today) {
   return JSON.parse(content);
 }
 
+function applyDeterministicQuestionRules(question, parsed) {
+  const result = Object.assign({}, parsed || {});
+  const q = String(question || '').normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+
+  const repairQuestion =
+    /засвар\w*\s+(?:зогсолт\w*|цаг\w*|хугацаа\w*)/u.test(q) ||
+    /эвдрэл\w*\s+(?:зогсолт\w*|засвар\w*|цаг\w*)/u.test(q) ||
+    /зогсолт\w*\s+(?:засвар\w*|эвдрэл\w*)/u.test(q);
+  if (repairQuestion) {
+    result.intent = 'equipment_time';
+    result.status_scope = 'repair_stoppage';
+    result.clarifying_question = null;
+  }
+
+  const equipmentProductionQuestion =
+    (/техник(?:үүдийн|уудын|ийн)\s*(?:бүтээл|бүтээлийг)/u.test(q) ||
+     /техник\s*(?:тус\s*бүр(?:ийн|ээр)?|бүрээр)\s*(?:ийн\s*)?бүтээл/u.test(q)) &&
+    /бүтээл/u.test(q);
+  if (equipmentProductionQuestion && !repairQuestion) {
+    result.intent = 'production_summary';
+    result.group_by = 'equipment';
+    result.clarifying_question = null;
+  }
+
+  if (/багаас\s*(?:их|ихэд)/u.test(q)) result.sort_direction = 'asc';
+  if (/ихээс\s*(?:бага|багад)/u.test(q)) result.sort_direction = 'desc';
+  return result;
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -670,7 +755,8 @@ module.exports = async function handler(req, res) {
     const today = localDate(new Date());
     const equipment = await loadEquipment(token);
     const redacted = redactForFreeModel(question, equipment);
-    const intent = await parseIntent(redacted.text, apiKey, today);
+    const parsedIntent = await parseIntent(redacted.text, apiKey, today);
+    const intent = applyDeterministicQuestionRules(question, parsedIntent);
     if (intent.clarifying_question) return send(res, 200, { ok: true, kind: 'clarification', answer: restoreMaskedText(intent.clarifying_question, redacted.masks), report: null });
     if (intent.intent === 'unsupported') {
       return send(res, 200, { ok: true, kind: 'unsupported', answer: 'Эхний хувилбарт өрмийн тууш метр, үйлдвэрлэлийн бүтээл, техникийн одоогийн төлөв, төлөвийн хугацаа холбогдсон. Түлш, цалин зэрэг хэсэг дараагийн шатанд холбогдоно.', report: null });
