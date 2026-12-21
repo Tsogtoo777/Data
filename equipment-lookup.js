@@ -29,24 +29,39 @@ function findMentionedEquipment(equipment, question) {
   if (!normalizedQuestion) return [];
 
   const candidates = codeCandidates(question);
-  const found = new Map();
+  const items = Array.isArray(equipment) ? equipment : [];
+  const exact = new Map();
 
-  (equipment || []).forEach(function(item) {
+  items.forEach(function(item) {
     const labels = [item && item.display_name, item && item.name]
       .map(compactEquipmentCode)
       .filter(function(label) { return label.length >= 3; });
-    const matched = labels.some(function(label) {
-      if (normalizedQuestion.includes(label)) return true;
+    const isExact = labels.some(function(label) {
+      return normalizedQuestion.includes(label) || candidates.has(label);
+    });
+    if (isExact) exact.set(String(item.id), item);
+  });
+
+  // A full equipment code in the question wins over a shorter series prefix.
+  // Example: "PC4000-01" must not also select "PC4000-02".
+  if (exact.size) return Array.from(exact.values());
+
+  const prefixMatches = new Map();
+  items.forEach(function(item) {
+    const labels = [item && item.display_name, item && item.name]
+      .map(compactEquipmentCode)
+      .filter(function(label) { return label.length >= 3; });
+    const isSeriesMatch = labels.some(function(label) {
       return Array.from(candidates).some(function(candidate) {
         return candidate.length >= 4 &&
-          /^[\p{L}]{1,6}\d/u.test(candidate) &&
+          /^[\\p{L}]{1,6}\\d/u.test(candidate) &&
           label.startsWith(candidate);
       });
     });
-    if (matched) found.set(String(item.id), item);
+    if (isSeriesMatch) prefixMatches.set(String(item.id), item);
   });
 
-  return Array.from(found.values());
+  return Array.from(prefixMatches.values());
 }
 
 module.exports = {
