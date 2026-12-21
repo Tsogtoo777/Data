@@ -34,7 +34,7 @@ test('rejects a repair stoppage export when the actual workbook rows are missing
     writtenRows:[2341,2342],
     expectedRows:2,
     readCell:()=>''
-  }),/2 мөр бичих ёстой ч 0 мөр баталгаажлаа/);
+  }),/2 мөр бичих ёстой ч Excel-д 0 мөр баталгаажлаа/);
 });
 
 test('rejects repair rows with a blank ERP reason or missing time', () => {
