@@ -9,11 +9,12 @@
   ];
   const $=id=>root.document.getElementById(id);
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const currentSession=()=>typeof activeSession!=='undefined'?activeSession:null;
   const roleCanManage=()=>{
-    const role=String(root.activeSession?.user?.app_metadata?.role||'').toLowerCase();
+    const role=String(currentSession()?.user?.app_metadata?.role||'').toLowerCase();
     return ['event_editor','master','dispatcher','management','admin'].includes(role);
   };
-  const userId=()=>root.activeSession?.user?.id||null;
+  const userId=()=>currentSession()?.user?.id||null;
   const roster=()=>typeof root.getOperatorRoster==='function'?root.getOperatorRoster():[];
   const fmtDate=value=>{
     if(!value)return '—';
@@ -81,7 +82,7 @@
       const value=row?.person_name||'';
       return '<div class="sr-role"><div class="sr-role-head"><strong>'+esc(role.label)+'</strong><span class="sr-tag">'+(value?'Бүртгэлтэй':'Томилоогүй')+'</span></div>'+
         '<small>'+esc(role.hint)+'</small>'+
-        '<label>Хариуцагчийн нэр<input type="text" maxlength="160" list="shiftRosterPeople" data-shift-role="'+esc(role.key)+'" value="'+esc(value)+'" placeholder="Нэр сонгох эсвэл бичих" '+(editable?'':'disabled')+'></label>'+
+        '<label>Хариуцагчийн нэр<input type="text" maxlength="160" list="shiftRosterPeople" data-shift-role="'+esc(role.key)+'" value="'+esc(value)+'" placeholder="Нэр сонгох эсвэл бичих" '+(editable&&!saving&&!loading?'':'disabled')+'></label>'+
         '</div>';
     }).join('');
     const existing=rows.length?'<div class="sr-card"><strong>Сонгосон ээлжийн бүртгэл</strong><table class="sr-table"><thead><tr><th>Хариуцлага</th><th>Нэр</th><th>Тэмдэглэл</th></tr></thead><tbody>'+rows.map(row=>'<tr><td>'+esc(row.role_label)+'</td><td>'+esc(row.person_name)+'</td><td>'+esc(row.notes||'—')+'</td></tr>').join('')+'</tbody></table></div>':'';
