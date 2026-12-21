@@ -22,7 +22,7 @@
 
 ## Review Focus
 - Excel date serials and 1904 date-system workbooks — verify date normalization.
-- Blank/formula-zero rows and the two known undated drill-hour rows — preserve meaningful rows and flag missing dates.
+- Blank/formula-zero rows and the two undated drill-hour rows with missing date/shift/type — exclude incomplete rows and show the skipped count; retain complete production rows.
 - Equipment aliases with punctuation/case variation — resolve canonical IDs without merging distinct trucks.
 - Retries after partial upload — do not duplicate source rows or mark incomplete uploads complete.
 - Read-only/viewer sessions and malformed workbook contents — block writes and show actionable errors.
@@ -40,7 +40,7 @@
 - Each record contains `source_sheet`, `source_row`, `production_date`, `shift_name`, `equipment_name`, `operator_name`, optional `related_equipment_name`, `activity_type`, `material_type`, `block_code`, `equipment_id`, optional `related_equipment_id`, `raw_data`, and `quality_flags`.
 - Export in browser as `window.DailyProductionImportCore`; export via CommonJS when loaded in Node tests.
 
-- [ ] **Step 1: Write failing tests** for four sheet mappings, excluded SMU/fuel columns, hourly drill values, date serials (1900/1904), missing-date flags, zero-output identifying rows, and the three confirmed aliases.
+- [ ] **Step 1: Write failing tests** for four sheet mappings, excluded SMU/fuel columns, hourly drill values, date serials (1900/1904), missing-date flags, incomplete-row skip counts, zero-output identifying rows, and all confirmed equipment aliases including DR410-03.
 - [ ] **Step 2: Run** `node --test tests/daily-production-import.test.js`; confirm tests fail because the module is absent.
 - [ ] **Step 3: Implement** pure normalization functions in `daily-production-import.js`.
 - [ ] **Step 4: Run** `node --test tests/daily-production-import.test.js`; confirm all tests pass.
