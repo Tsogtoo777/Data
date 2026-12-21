@@ -37,8 +37,9 @@ const equipment=[
   {id:12,name:'PC3000',display_name:'PC3000',equipment_type:'Экскаватор'},
   {id:21,name:'Komatsu 830E-5/320/',display_name:'830-320',equipment_type:'Автосамосвал'},
   {id:22,name:'Komatsu 830E-5/303/',display_name:'830-303',equipment_type:'Автосамосвал'},
-  {id:23,name:'Sandvik DI650i',display_name:'DI650i',equipment_type:'Дрилл'},
-  {id:24,name:'Sandvik 410iE-01',display_name:'410-01',equipment_type:'Дрилл'}
+  {id:19,name:'Sandvik DI650I',display_name:'DI650i',equipment_type:'Дрилл'},
+  {id:23,name:'SANDVIK DR41IE-03 165мм',display_name:'DR410-03',equipment_type:'Дрилл'},
+  {id:24,name:'SANDVIK DR410iE -01 229mm',display_name:'DR410-01',equipment_type:'Дрилл'}
 ];
 const aliases=[
   {alias_key:'komatsu 830e-4',alias_name:'Komatsu 830E-4',equipment_id:21},
