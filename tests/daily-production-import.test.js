@@ -93,3 +93,13 @@ test('rejects a changed sheet layout instead of silently reading wrong columns',
   wb.Sheets['Экс Цагийн бүтээл'].U4.v='Эхэлсэн мото цаг';
   assert.throws(()=>Core.parseWorkbook(wb,equipment,aliases),/баганын гарчиг буруу/);
 });
+
+test('returns unknown production equipment for correction instead of guessing',()=>{
+  const wb=workbook();
+  wb.Sheets['Бүтээл бүртгэл'].H6.v='Unknown truck 999';
+  const p=Core.parseWorkbook(wb,equipment,aliases);
+  assert.deepEqual(p.unmatchedEquipment,['Unknown truck 999']);
+  const record=p.records.find(x=>x.source_sheet==='Бүтээл бүртгэл');
+  assert.equal(record.equipment_id,null);
+  assert.ok(record.quality_flags.includes('unmatched_equipment'));
+});
