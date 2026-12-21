@@ -115,6 +115,26 @@ function summarizeMasterProduction(haulageRows, drillRows) {
     }
   }
 
+  const volumeGroups = new Map();
+  for (const row of haulage) {
+    const equipment = String(row.equipment_name || 'Техник бүртгэлгүй');
+    const totals = row.raw_data && row.raw_data.totals && typeof row.raw_data.totals === 'object'
+      ? row.raw_data.totals
+      : null;
+    const materials = Array.isArray(row.raw_data && row.raw_data.materials)
+      ? row.raw_data.materials
+      : [];
+    const hasRecordedBcm = totals && Object.prototype.hasOwnProperty.call(totals, 'mining_volume_bcm');
+    const volume = hasRecordedBcm
+      ? number(totals.mining_volume_bcm)
+      : materials.filter(item => /м[³3]|bcm/iu.test(String(item.unit || '')))
+        .reduce((sum, item) => sum + number(item.quantity), 0);
+    const current = volumeGroups.get(equipment) || { equipment, records: 0, amount: 0 };
+    current.records += 1;
+    current.amount += volume;
+    volumeGroups.set(equipment, current);
+  }
+
   const drillGroups = new Map();
   for (const row of drilling) {
     const equipment = String(row.equipment_name || 'Техник бүртгэлгүй');
@@ -165,12 +185,25 @@ function summarizeMasterProduction(haulageRows, drillRows) {
       'Хэмжих нэгж': 'м'
     }));
 
+  const volumeRowsOut = Array.from(volumeGroups.values())
+    .filter(item => item.amount !== 0)
+    .sort((a, b) => a.equipment.localeCompare(b.equipment, 'mn'))
+    .map(item => ({
+      'Бүтээлийн чиглэл': 'Уулын бүтээл',
+      'Техник': item.equipment,
+      'Материал / төрөл': 'Уулын эзлэхүүн',
+      'Эх мөр': item.records,
+      'Рейс': '',
+      'Цооног': '',
+      'Нийт хэмжээ': round(item.amount),
+      'Хэмжих нэгж': 'м³'
+    }));
+
   const trips = Array.from(materialGroups.values()).reduce((sum, item) => sum + item.trips, 0);
   const tonnes = Array.from(materialGroups.values())
     .filter(item => /тн|тонн|^т$/iu.test(item.unit))
     .reduce((sum, item) => sum + item.amount, 0);
-  const volume = Array.from(materialGroups.values())
-    .filter(item => /м[³3]|bcm/iu.test(item.unit))
+  const volume = Array.from(volumeGroups.values())
     .reduce((sum, item) => sum + item.amount, 0);
   const drilledMeters = drilling.filter(row => !/сэргээ/iu.test(String(row.activity_type || '')))
     .reduce((sum, row) => sum + number(row.raw_data && row.raw_data.total_meters), 0);
@@ -196,7 +229,7 @@ function summarizeMasterProduction(haulageRows, drillRows) {
     restoredMeters: round(restoredMeters),
     drilledHoles: round(drilledHoles),
     restoredHoles: round(restoredHoles),
-    rows: haulageRowsOut.concat(drillRowsOut)
+    rows: haulageRowsOut.concat(volumeRowsOut, drillRowsOut)
   };
 }
 
