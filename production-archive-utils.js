@@ -91,6 +91,15 @@ function matchesShiftScope(shiftName, scope) {
   if (scope === 'day') return /өдөр|day/u.test(value);
   return true;
 }
+
+function matchesBlockCode(actualValue, requestedValue) {
+  const actual = text(actualValue).normalize('NFKC').toLocaleUpperCase().replace(/\s+/g, ' ');
+  const requested = text(requestedValue).normalize('NFKC').toLocaleUpperCase().replace(/\s+/g, ' ');
+  if (!requested) return true;
+  if (!actual) return false;
+  if (actual === requested) return true;
+  return actual.startsWith(requested) && /[\s/-]/u.test(actual.charAt(requested.length));
+}
 function selectArchiveSheet(intent, question) {
   const q = text(question).normalize('NFKC').toLocaleLowerCase();
   if (isVolumeMaterialQuestion(question)) return SHEETS.HAULAGE;
@@ -354,4 +363,4 @@ function isVolumeMaterialQuestion(question) {
   return hasVolumeUnit && asksBreakdown;
 }
 
-module.exports = { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion, isVolumeMaterialQuestion, extractMongolianDateRange, extractShiftScope, matchesShiftScope };
+module.exports = { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion, isVolumeMaterialQuestion, extractMongolianDateRange, extractShiftScope, matchesShiftScope, matchesBlockCode };
