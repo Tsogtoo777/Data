@@ -347,7 +347,7 @@ body .status-unclassified{background:#605C70!important;color:#fff!important} .mo
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261018">
 <meta name="theme-color" content="#ff711e">
 <style>
-body.etts-viewer nav [data-page="shiftReview"],body.etts-viewer nav [data-page="eq"],body.etts-viewer nav [data-page="production"],body.etts-viewer nav [data-page="handover"],
+body.etts-viewer nav [data-page="shiftReview"],body.etts-viewer nav [data-page="eq"],body.etts-viewer nav [data-page="production"],body.etts-viewer nav [data-page="handover"],body.etts-viewer nav [data-page="dailyProductionImport"],
 body.etts-viewer [data-open-status],body.etts-viewer [data-clear-operator-id],body.etts-viewer [data-change-block],body.etts-viewer #saveProduction,body.etts-viewer #saveEvent {display:none!important}
 body.etts-viewer header::after {content:'ETTS · Зөвхөн харах';display:block;color:#A9D6EF;font-size:13px}
 </style><style>
@@ -640,6 +640,7 @@ nav{top:100px!important}
 <button data-page="registries">Бүртгэлийн сан</button>
 <button data-page="production">Бүтээл</button>
 <button data-page="report">Тайлан</button>
+<button data-page="dailyProductionImport">Excel импорт</button>
 <button data-page="equipmentUtilization">Техник ашиглалт</button>
 <button data-page="timeUtilization">Цаг ашиглалт</button>
 <button data-page="drillNews">Өрмийн мэдээ</button>
@@ -690,6 +691,7 @@ nav{top:100px!important}
 <section id="shiftReview" style="display:none"></section>
 <section id="handover" style="display:none"></section>
 <section id="report" style="display:none"></section>
+<section id="dailyProductionImport" style="display:none"></section>
 <section id="drStopsPanel" class="card" style="display:none">
   <h3>Daily Report · 3 sheet (явцын мэдээ татаж болно)</h3>
   <p><small>«Мэдээ», «Засварын зогсолт», «Ашиглалт зогсолт»-ыг сонгосон ээлжийн эхлэлээс татах үеийн цаг хүртэл бөглөнө (ээлж дууссан бол төгсгөл хүртэл). Нээлттэй төлвийг Excel-д «явцын» гэж тэмдэглэнэ; DATA-д хаахгүй. Мото цагт хүрэхгүй.</small></p>
@@ -1421,9 +1423,10 @@ function updateRegistryCounts(){
  const total=document.getElementById('statusRegistryCount');if(total)total.textContent=allStatuses().length+' төлөв';
 }
 function showPage(page) {
-  if (isReadOnlyViewer() && ['eq','registries','production','handover','shiftReview'].includes(page)) page='dash';
+  if (isReadOnlyViewer() && ['eq','registries','production','handover','shiftReview','dailyProductionImport'].includes(page)) page='dash';
+  if (page === "dailyProductionImport" && !['event_editor','master','dispatcher','management','admin'].includes(String(activeSession?.user?.app_metadata?.role || '').toLowerCase())) { toast("Excel импортлох эрх хүрэлцэхгүй."); page="dash"; }
   if (page === "registries" && !statusEditorU5()) { toast("Бүртгэлийн сан ашиглах эрх хүрэлцэхгүй."); page="dash"; }
-  ["dash","eq","registries","hour","production","report","allTimeline","shiftReview","handover","equipmentUtilization","timeUtilization","drillNews","aiAssistant"].forEach(function(id) {
+  ["dash","eq","registries","hour","production","report","allTimeline","shiftReview","handover","equipmentUtilization","timeUtilization","drillNews","aiAssistant","dailyProductionImport"].forEach(function(id) {
     document.getElementById(id).style.display = id === page ? "block" : "none";
   });
   // The Daily_Report_2026 Excel exporter is mounted as a sibling of #report
@@ -1441,6 +1444,7 @@ function showPage(page) {
   if (page === "equipmentUtilization" && typeof mountEquipmentUtilization === "function") mountEquipmentUtilization();
   if (page === "timeUtilization" && typeof mountTimeUtilization === "function") mountTimeUtilization();
   if (page === "drillNews") renderDrillNews();
+  if (page === "dailyProductionImport" && window.DailyProductionImport) window.DailyProductionImport.mount();
 }
 
 let activeEquipmentGroup = "excavator";
@@ -6531,5 +6535,6 @@ window.renderOperatorRegistry=render;
  });
 })();
 </script>
+<script src="/daily-production-import.js"></script>
 </body>
 </html>
