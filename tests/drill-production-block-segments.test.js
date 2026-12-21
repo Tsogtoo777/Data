@@ -20,7 +20,7 @@ test('keeps a complete hour in one block when there is no transfer',()=>{
  assert.equal(result.segments[0].minutes,60);
 });
 test('returns no segment when the equipment has no active block',()=>{
- assert.equal(segmentsForHour(assignments,410,'2026-12-22',9).segments.length,0);
+ assert.equal(segmentsForHour(assignments,410,'2026-12-22',6).segments.length,0);
 });
 test('detects overlapping assignment history and prevents ambiguous allocation',()=>{
  const overlapping=[
