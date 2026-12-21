@@ -175,4 +175,5 @@
   }
   const api={mount,load,save,roles:ROLES};
   root.ShiftRoster=api;
+  if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
