@@ -143,6 +143,42 @@ function groupRows(rows, keys) {
   });
   return Array.from(grouped.values()).sort(function(a, b) { return b.amount - a.amount || b.count - a.count; });
 }
+function groupEquipmentByUnit(rows, direction) {
+  const grouped = new Map();
+  rows.forEach(function(row) {
+    const equipmentName = safeText(row.equipment_name || 'Техник бүртгэлгүй', 100);
+    const measureType = safeText(row.measure_type || 'Нэгжгүй', 60);
+    const key = equipmentName + '\u0000' + measureType;
+    const item = grouped.get(key) || {
+      equipment: equipmentName, measureType: measureType, count: 0, amount: 0
+    };
+    item.count += 1;
+    item.amount += Number(row.amount) || 0;
+    grouped.set(key, item);
+  });
+
+  const items = Array.from(grouped.values());
+  const units = Array.from(new Set(items.map(function(item) { return item.measureType; })))
+    .sort(function(a, b) { return a.localeCompare(b, 'mn'); });
+  const result = [];
+  units.forEach(function(unit) {
+    const unitRows = items.filter(function(item) { return item.measureType === unit; });
+    unitRows.sort(function(a, b) {
+      const difference = direction === 'asc' ? a.amount - b.amount : b.amount - a.amount;
+      return difference || a.equipment.localeCompare(b.equipment, 'mn');
+    });
+    unitRows.forEach(function(item, index) {
+      result.push({
+        'Эрэмбэ': index + 1,
+        'Техник': item.equipment,
+        'Хэмжих нэгж': item.measureType,
+        'Бүртгэлийн мөр': item.count,
+        'Нийт бүтээл': Number(item.amount.toFixed(3))
+      });
+    });
+  });
+  return result;
+}
 function noResult(title, answer, range) {
   return { kind: 'empty', title: title, answer: answer, range: range, metrics: [], rows: [], details: [] };
 }
@@ -167,7 +203,14 @@ async function productionReport(plan, token, equipment) {
   }
 
   const result = await supabaseRows('production_logs', params, token, MAX_ROWS);
-  const rows = result.rows;
+  const equipmentNames = new Map((equipment || []).map(function(item) {
+    return [String(item.id), equipmentLabel(item)];
+  }));
+  const rows = result.rows.map(function(row) {
+    return Object.assign({}, row, {
+      equipment_name: safeText(row.equipment_name || equipmentNames.get(String(row.equipment_id)) || 'Техник бүртгэлгүй', 100)
+    });
+  });
   const amount = rows.reduce(function(sum, row) { return sum + (Number(row.amount) || 0); }, 0);
   const unit = plan.intent === 'drill_summary' ? 'м' : (rows[0] && rows[0].measure_type || 'нэгж');
   const byType = groupRows(rows, ['production_type']);
@@ -187,10 +230,33 @@ async function productionReport(plan, token, equipment) {
     answer = (place ? place + ' байршилд ' : '') + rangeText + ' хугацаанд ' + rows.length + ' мөр бүтээлийн бүртгэл байна.' +
       (measureText ? ' Нэгжээр: ' + measureText + '.' : '');
   }
-  const groupedForTable = plan.intent === 'drill_summary' ? byType : byTypeUnit;
-  const tableRows = groupedForTable.map(function(row) {
-    return { 'Бүтээлийн төрөл / нэгж': row.name, 'Мөрийн тоо': row.count, 'Нийт хэмжээ': Number(row.amount.toFixed(3)) };
-  });
+  let tableRows;
+  if (plan.group_by === 'equipment') {
+    tableRows = groupEquipmentByUnit(rows, plan.sort_direction);
+    const unitSummaries = [];
+    const units = Array.from(new Set(tableRows.map(function(row) { return row['Хэмжих нэгж']; })));
+    units.forEach(function(unit) {
+      const total = tableRows.filter(function(row) { return row['Хэмжих нэгж'] === unit; })
+        .reduce(function(sum, row) { return sum + Number(row['Нийт бүтээл'] || 0); }, 0);
+      unitSummaries.push(unit + ': ' + formatNumber(total, 2));
+    });
+    answer = (place ? place + ' байршилд ' : '') + rangeText + ' хугацаанд техник тус бүрийн бүтээлийг хэмжих нэгжээр салгаж ' +
+      (plan.sort_direction === 'asc' ? 'багаас их рүү' : 'ихээс бага руу') + ' эрэмбэллээ. ' + unitSummaries.join('; ') +
+      '. Өөр өөр хэмжих нэгжийг хооронд нь нэмээгүй.';
+  } else {
+    const groupedForTable = plan.group_by === 'operator'
+      ? groupRows(rows, ['operator_name','measure_type'])
+      : plan.group_by === 'material'
+        ? groupRows(rows, ['material_type','measure_type'])
+        : (plan.intent === 'drill_summary' ? byType : byTypeUnit);
+    tableRows = groupedForTable.map(function(row) {
+      return {
+        'Бүтээлийн төрөл / нэгж': row.name,
+        'Мөрийн тоо': row.count,
+        'Нийт хэмжээ': Number(row.amount.toFixed(3))
+      };
+    });
+  }
   const details = rows.slice(0, 5000).map(function(row) {
     return {
       'Огноо': row.production_date || '',
@@ -405,7 +471,7 @@ function restoreMaskedText(value, masks) {
 async function parseIntent(question, apiKey, today) {
   const schema = {
     type: 'object', additionalProperties: false,
-    required: ['intent','block_code','level_name','equipment_query','date_from','date_to','production_type','clarifying_question'],
+    required: ['intent','block_code','level_name','equipment_query','date_from','date_to','production_type','group_by','sort_direction','clarifying_question'],
     properties: {
       intent: { type: 'string', enum: ['drill_summary','production_summary','equipment_status','equipment_time','unsupported'] },
       block_code: { type: ['string','null'] },
@@ -414,6 +480,8 @@ async function parseIntent(question, apiKey, today) {
       date_from: { type: ['string','null'] },
       date_to: { type: ['string','null'] },
       production_type: { type: ['string','null'] },
+      group_by: { type: 'string', enum: ['production_type','equipment','operator','material'] },
+      sort_direction: { type: 'string', enum: ['desc','asc'] },
       clarifying_question: { type: ['string','null'] }
     }
   };
@@ -426,6 +494,9 @@ async function parseIntent(question, apiKey, today) {
     'Техникийн нэр эсвэл товчилсон нэрийг equipment_query-д өг.',
     'Ерөнхий тууш метр эсвэл өрөмдсөн хэмжээ асуувал production_type=null гэж үлдээж бүх тууш метрийг тооц. Зөвхөн хэрэглэгч тодорхой төрлийг нэрлэсэн үед production_type сонго: Өрмийн бүтээл, Сэргээлт, Өрөмдсөн цооног, Сэргээлсэн цооног.',
     'production_type боломжит утга: Өрмийн бүтээл, Сэргээлт, Өрөмдсөн цооног, Сэргээлсэн цооног; бусад үед null.',
+    'group_by: техник тус бүр/техникүүдийн/техникээр/аль техник гэвэл equipment; оператор тус бүр гэвэл operator; материал тус бүр гэвэл material; ерөнхий бүтээлийн төрөл гэвэл production_type.',
+    'Техник тус бүрийн бүтээлийг асуухад group_by=equipment сонго. Хэмжих нэгжийг заавал тусад нь бүлэглэнэ; метр, рейс зэрэг өөр нэгжийг нийлүүлж болохгүй.',
+    'sort_direction: ихээс бага руу/ихээс багад гэвэл desc; багаас их рүү/багаас ихэд гэвэл asc; эрэмбэ заагаагүй бол desc.',
     'Хугацааг YYYY-MM-DD форматаар өг. Хугацаа дурдаагүй бол date_from/date_to null.',
     'Асуултад BLXX1, LEVELX2, EQUIPX3 зэрэг нууцалсан тэмдэглэгээ байвал тохирох талбарт яг хэвээр хуул; бодит утгыг таахгүй.',
     'Зөвхөн энэ нэг асуултыг боловсруул. Өмнөх чат болон өгөгдлийн мөрүүдийг ашиглахгүй.',
@@ -513,6 +584,8 @@ module.exports = async function handler(req, res) {
       level_name: intent.level_name ? restoreMaskedValue(intent.level_name, redacted.masks) : null,
       equipment_query: intent.equipment_query ? restoreMaskedValue(intent.equipment_query, redacted.masks) : null,
       production_type: intent.production_type ? safeText(intent.production_type, 60) : null,
+      group_by: ['production_type','equipment','operator','material'].includes(intent.group_by) ? intent.group_by : 'production_type',
+      sort_direction: intent.sort_direction === 'asc' ? 'asc' : 'desc',
       range: resolveRange(intent, today)
     };
     if (plan.block_code && !/^BL[0-9A-Z-]{1,20}$/.test(plan.block_code)) {
