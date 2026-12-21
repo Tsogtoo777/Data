@@ -816,7 +816,7 @@ module.exports = async function handler(req, res) {
     const deterministicIntent = followUpIntent || buildDeterministicQuestionPlan(question, today);
     let intent = deterministicIntent;
     if (!intent) {
-      if (process.env.DATA_AI_FREE_MODEL_ENABLED !== 'true') {
+      if (process.env.DATA_AI_ENABLED !== 'true' && process.env.DATA_AI_FREE_MODEL_ENABLED !== 'true') {
         return send(res, 503, {
           error: 'Энэ асуултыг тайлбарлах AI model одоогоор идэвхгүй байна. Дүрмээр шууд тайлагнах боломжтой асуултаа илүү тодорхой бичнэ үү.'
         });
