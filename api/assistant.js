@@ -964,7 +964,16 @@ module.exports = async function handler(req, res) {
     // Resolve high-confidence Mongolian report questions locally first.
     // This reduces provider usage and keeps common reports available during
     // temporary model outages or free-tier throttling.
-    const directMasterIntent = buildMasterProductionPlan(question, today);
+    const directMasterCandidate = buildMasterProductionPlan(question, today);
+    const explicitMasterReference = /(?:уулын|уурхайн)\\s*мастер|мастер(?:ын|ийн)\\s*бүтээл/iu.test(question);
+    const questionEquipmentMatches = findMentionedEquipment(equipment, question);
+    // A person-name production request starts a new report and must not inherit
+    // a previous drill block/level filter. A registered equipment name remains
+    // an equipment report unless the user explicitly asks for a mining master.
+    const directMasterIntent = directMasterCandidate &&
+      (explicitMasterReference || questionEquipmentMatches.length === 0)
+      ? directMasterCandidate
+      : null;
     const followUpIntent = directMasterIntent ? null : buildFollowUpPlan(question, body.context, equipment, today);
     const deterministicIntent = followUpIntent || directMasterIntent || buildDeterministicQuestionPlan(question, today);
     let intent = deterministicIntent;
@@ -983,7 +992,7 @@ module.exports = async function handler(req, res) {
       const parsedIntent = await parseIntent(redacted.text, providerConfig, today);
       intent = buildQuestionPlan(question, parsedIntent, today);
     }
-    const mentionedEquipment = intent.intent === 'master_production' ? [] : findMentionedEquipment(equipment, question);
+    const mentionedEquipment = intent.intent === 'master_production' ? [] : questionEquipmentMatches;
     if (mentionedEquipment.length > 1) {
       return send(res, 200, {
         ok: true,
@@ -1030,6 +1039,15 @@ module.exports = async function handler(req, res) {
     else if (plan.intent === 'equipment_status') report = await equipmentStatusReport(plan, token, equipment);
     else if (plan.intent === 'equipment_time') report = await equipmentTimeReport(plan, token, equipment);
     else return send(res, 200, { ok: true, kind: 'unsupported', answer: 'Энэ төрлийн тайлан эхний хувилбарт холбогдоогүй байна.', report: null });
+    if (report.kind === 'clarification' && Object.prototype.hasOwnProperty.call(report, 'report')) {
+      return send(res, 200, {
+        ok: true,
+        kind: 'clarification',
+        answer: report.answer,
+        report: null,
+        assistant_context: report.assistant_context || null
+      });
+    }
     return send(res, 200, { ok: true, kind: report.kind, answer: report.answer, report: report, assistant_context: Object.prototype.hasOwnProperty.call(report, 'assistant_context') ? report.assistant_context : makeAssistantContext(plan) });
   } catch (error) {
     const timedOut = error && (error.name === 'TimeoutError' || error.name === 'AbortError');
