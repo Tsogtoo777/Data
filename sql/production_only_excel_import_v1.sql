@@ -258,3 +258,120 @@ set source_rows=7992,
     )
 where source_sha256='fecfbe6316766d72415f65d7a3697ae9f781a442a440b4d611520f0b81d2a7cf'
   and imported_rows=0;
+
+
+-- Enforce the production-only boundary again inside Postgres; do not trust browser filtering alone.
+create or replace function public.ets_daily_report_has_forbidden_key_v1(p_value jsonb)
+returns boolean
+language plpgsql
+immutable
+set search_path = pg_catalog, public
+as $$
+declare
+  v_key text;
+  v_child jsonb;
+  v_normalized text;
+begin
+  if jsonb_typeof(p_value) = 'object' then
+    for v_key,v_child in select key,value from jsonb_each(p_value)
+    loop
+      v_normalized := lower(regexp_replace(v_key,'[^[:alnum:]]','','g'));
+      if v_normalized ~ '(smu|motor|hourmeter|fuel|түлш|мотоцаг)' then return true; end if;
+      if public.ets_daily_report_has_forbidden_key_v1(v_child) then return true; end if;
+    end loop;
+  elsif jsonb_typeof(p_value) = 'array' then
+    for v_child in select value from jsonb_array_elements(p_value)
+    loop
+      if public.ets_daily_report_has_forbidden_key_v1(v_child) then return true; end if;
+    end loop;
+  end if;
+  return false;
+end;
+$$;
+
+create or replace function public.ets_append_daily_report_rows_v1(p_import_id uuid,p_rows jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_role text := coalesce(auth.jwt()->'app_metadata'->>'role','');
+  v_status text;
+  v_expected integer;
+  v_input integer;
+  v_inserted integer := 0;
+  v_total integer := 0;
+begin
+  if v_user is null or v_role <> all(array['event_editor','master','dispatcher','management','admin']) then
+    raise exception 'Импортлох эрх хүрэлцэхгүй.' using errcode='42501';
+  end if;
+  if jsonb_typeof(p_rows) <> 'array' then raise exception 'Багц массив байх ёстой.' using errcode='22023'; end if;
+  v_input := jsonb_array_length(p_rows);
+  if v_input < 1 or v_input > 200 then raise exception 'Нэг багц 1–200 мөртэй байх ёстой.' using errcode='22023'; end if;
+
+  select import_status,source_rows into v_status,v_expected
+    from public.ets_daily_report_imports_v1 where id=p_import_id for update;
+  if not found then raise exception 'Импортын бүртгэл олдсонгүй.'; end if;
+  if v_status <> 'pending' then raise exception 'Импорт pending төлөвт биш байна.'; end if;
+
+  if exists (
+    select 1 from jsonb_to_recordset(p_rows) as x(
+      source_sheet text,source_row integer,equipment_id bigint,raw_data jsonb
+    )
+    where source_sheet not in ('Бүтээл бүртгэл','Өрөм бүтээл бүртгэл','Өрөм цагийн','Экс Цагийн бүтээл')
+       or source_row is null or source_row < 1 or equipment_id is null
+       or jsonb_typeof(coalesce(raw_data,'{}'::jsonb)) <> 'object'
+       or public.ets_daily_report_has_forbidden_key_v1(coalesce(raw_data,'{}'::jsonb))
+       or case source_sheet
+          when 'Бүтээл бүртгэл' then (coalesce(raw_data,'{}'::jsonb)-array['shift_master','related_operator_name','materials','totals']::text[]) <> '{}'::jsonb
+          when 'Өрөм бүтээл бүртгэл' then (coalesce(raw_data,'{}'::jsonb)-array['drilled_holes','drilled_meters','drilled_block','restored_holes','restored_meters','restored_block']::text[]) <> '{}'::jsonb
+          when 'Өрөм цагийн' then (coalesce(raw_data,'{}'::jsonb)-array['shift_master','location','hourly','total_holes','total_meters']::text[]) <> '{}'::jsonb
+          when 'Экс Цагийн бүтээл' then (coalesce(raw_data,'{}'::jsonb)-array['shift_master','related_operator_name','route_material','hourly_trips','total_trips','total_bcm','category','soil_trips','soil_bcm','ore_trips','ore_tonnes']::text[]) <> '{}'::jsonb
+          else true
+       end
+  ) then raise exception 'Мөрийн бүтэц буруу эсвэл бүтээлийн бус (мот цаг/түлш) талбар байна.' using errcode='22023'; end if;
+
+  if exists (
+    select 1 from jsonb_to_recordset(p_rows) as x(source_sheet text,raw_data jsonb)
+    where
+      (x.source_sheet='Бүтээл бүртгэл' and (
+        exists(select 1 from jsonb_array_elements(coalesce(x.raw_data->'materials','[]'::jsonb)) m(value)
+          where (m.value-array['name','trips','quantity','unit']::text[]) <> '{}'::jsonb)
+        or (coalesce(x.raw_data->'totals','{}'::jsonb)-array['ore_trips','ore_tonnes','soil_trips','soil_bcm','mining_volume_bcm']::text[]) <> '{}'::jsonb
+      ))
+      or (x.source_sheet='Өрөм цагийн' and exists(
+        select 1 from jsonb_array_elements(coalesce(x.raw_data->'hourly','[]'::jsonb)) h(value)
+        where (h.value-array['slot','holes','meters']::text[]) <> '{}'::jsonb
+      ))
+      or (x.source_sheet='Экс Цагийн бүтээл' and exists(
+        select 1 from jsonb_array_elements(coalesce(x.raw_data->'hourly_trips','[]'::jsonb)) h(value)
+        where (h.value-array['slot','trips']::text[]) <> '{}'::jsonb
+      ))
+  ) then raise exception 'Цагийн эсвэл материалын бүтээлийн задаргаа буруу байна.' using errcode='22023'; end if;
+
+  insert into public.ets_daily_report_source_rows_v1(
+    import_id,source_sheet,source_row,production_date,shift_name,equipment_name,equipment_id,
+    operator_name,related_equipment_name,related_equipment_id,activity_type,material_type,block_code,raw_data,quality_flags
+  )
+  select p_import_id,x.source_sheet,x.source_row,x.production_date,x.shift_name,x.equipment_name,x.equipment_id,
+    x.operator_name,x.related_equipment_name,x.related_equipment_id,x.activity_type,x.material_type,x.block_code,
+    coalesce(x.raw_data,'{}'::jsonb),coalesce(x.quality_flags,'{}'::text[])
+  from jsonb_to_recordset(p_rows) as x(
+    source_sheet text,source_row integer,production_date date,shift_name text,equipment_name text,equipment_id bigint,
+    operator_name text,related_equipment_name text,related_equipment_id bigint,activity_type text,material_type text,
+    block_code text,raw_data jsonb,quality_flags text[]
+  )
+  on conflict(import_id,source_sheet,source_row) do nothing;
+
+  get diagnostics v_inserted = row_count;
+  select count(*) into v_total from public.ets_daily_report_source_rows_v1 where import_id=p_import_id;
+  if v_total > v_expected then raise exception 'Импортын мөрийн тоо хүлээгдсэн хэмжээнээс хэтэрлээ.' using errcode='22023'; end if;
+  update public.ets_daily_report_imports_v1 set imported_rows=v_total where id=p_import_id;
+  return jsonb_build_object('inserted_rows',v_inserted,'imported_rows',v_total,'expected_rows',v_expected);
+end;
+$$;
+
+revoke all on function public.ets_daily_report_has_forbidden_key_v1(jsonb) from public,anon,authenticated;
+grant execute on function public.ets_daily_report_has_forbidden_key_v1(jsonb) to service_role;
