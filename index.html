@@ -6443,7 +6443,6 @@ window.renderOperatorRegistry=render;
  root.dataset.bound='1';
  const messages=root.querySelector('#aiMessages'),form=root.querySelector('#aiForm');
  const input=root.querySelector('#aiQuestion'),sendButton=root.querySelector('#aiSend');
- const history=[];
  const reportByCard=new WeakMap();
  function safe(value){return esc(value==null?'':String(value));}
  function addUser(text){
@@ -6484,17 +6483,15 @@ window.renderOperatorRegistry=render;
  async function ask(question){
   if(sendButton.disabled)return;
   const q=String(question||'').trim();if(!q)return;
-  const previous=history.slice(-6);
-  addUser(q);history.push({role:'user',content:q});
+  addUser(q);
   input.value='';sendButton.disabled=true;sendButton.textContent='Шалгаж байна…';showTyping();
   try{
    if(typeof authContext!=='function'||typeof refreshDataSession!=='function')throw new Error('DATA нэвтрэлтийн мэдээлэл олдсонгүй. Дахин нэвтэрнэ үү.');
    const context=authContext(),session=await refreshDataSession(context);
-   const response=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},body:JSON.stringify({question:q,history:previous})});
+   const response=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},body:JSON.stringify({question:q})});
    const result=await response.json().catch(function(){return {};});
    if(!response.ok)throw new Error(result.error||'Туслахтай холбогдож чадсангүй.');
    const answer=String(result.answer||'Хариу ирсэнгүй.');
-   history.push({role:'assistant',content:answer});
    addAssistant(answer,result.report||null,false);
   }catch(error){addAssistant(error&&error.message?error.message:'Асуултыг боловсруулах үед алдаа гарлаа.',null,true);}
   finally{const typing=root.querySelector('#aiTyping');if(typing)typing.remove();sendButton.disabled=false;sendButton.textContent='Асуух ↗';input.focus();}
