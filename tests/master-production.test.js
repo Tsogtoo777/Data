@@ -1,0 +1,82 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  isMasterProductionQuestion,
+  buildMasterProductionPlan,
+  matchMasterName,
+  summarizeMasterProduction
+} = require('../master-production');
+
+test('recognizes a named mining master production request without treating the master as equipment', () => {
+  const question = 'од уулын мастерийн 10 сарын бүтээл хармаар байна';
+  assert.equal(isMasterProductionQuestion(question), true);
+  const plan = buildMasterProductionPlan(question, '2026-12-21');
+  assert.equal(plan.intent, 'master_production');
+  assert.equal(plan.date_from, '2026-10-01');
+  assert.equal(plan.date_to, '2026-10-31');
+  assert.equal(plan.equipment_query, null);
+});
+
+test('resolves a shortened master name against the names present in the selected archive period', () => {
+  const result = matchMasterName(
+    'од уулын мастерийн 10 сарын бүтээл',
+    ['Б.Батхилчин','Д.Од','Ц.Элбэгзаяа','Ц.Эрдэнэтулга']
+  );
+  assert.equal(result.name, 'Д.Од');
+  assert.deepEqual(result.matches, ['Д.Од']);
+});
+
+test('asks for clarification when a short name matches more than one master', () => {
+  const result = matchMasterName('од уулын мастерын бүтээл', ['Д.Од','Ц.Од','Б.Батхилчин']);
+  assert.equal(result.name, null);
+  assert.deepEqual(result.matches, ['Д.Од','Ц.Од']);
+});
+
+test('does not infer a master from a generic mining master report request', () => {
+  const result = matchMasterName('уулын мастерын 10 сарын бүтээл', ['Д.Од','Б.Батхилчин']);
+  assert.equal(result.name, null);
+  assert.deepEqual(result.matches, []);
+});
+
+test('summarizes haulage and drilling separately without mixing units', () => {
+  const result = summarizeMasterProduction([
+    {
+      equipment_name:'Komatsu 830E 303',
+      raw_data:{materials:[
+        {name:'Исэлдсэн хүдэр',unit:'тн',trips:2,quantity:120},
+        {name:'Хөрс',unit:'м³',trips:1,quantity:84}
+      ]}
+    }
+  ], [
+    {
+      equipment_name:'Sandvik 410iE-01',
+      activity_type:'Өрөмдсөн цооног',
+      raw_data:{total_holes:3,total_meters:36}
+    },
+    {
+      equipment_name:'Sandvik 410iE-01',
+      activity_type:'Сэргээсэн цооног',
+      raw_data:{total_holes:1,total_meters:12}
+    }
+  ]);
+  assert.equal(result.haulageRowCount, 1);
+  assert.equal(result.drillRowCount, 2);
+  assert.equal(result.equipmentCount, 2);
+  assert.equal(result.trips, 3);
+  assert.equal(result.tonnes, 120);
+  assert.equal(result.volume, 84);
+  assert.equal(result.drilledMeters, 36);
+  assert.equal(result.restoredMeters, 12);
+  assert.equal(result.drilledHoles, 3);
+  assert.equal(result.restoredHoles, 1);
+  assert.ok(result.rows.some(row => row['Хэмжих нэгж']==='тн'));
+  assert.ok(result.rows.some(row => row['Хэмжих нэгж']==='м³'));
+  assert.ok(result.rows.some(row => row['Бүтээлийн чиглэл']==='Сэргээсэн' && row['Нийт хэмжээ']===12));
+});
+
+test('recognizes a monthly mining master question even when the name includes punctuation', () => {
+  assert.equal(isMasterProductionQuestion('Д.Од уулын мастер 10-р сарын тайлан гарга'), true);
+  assert.equal(isMasterProductionQuestion('PC4000 10 сарын бүтээл'), false);
+});
