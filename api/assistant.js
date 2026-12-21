@@ -701,6 +701,20 @@ async function parseIntent(question, apiKey, today) {
   return JSON.parse(content);
 }
 
+function findMentionedEquipment(equipment, question) {
+  const q = String(question || '').normalize('NFKC').toLocaleLowerCase();
+  const found = new Map();
+  (equipment || []).forEach(function(item) {
+    const names = [item.display_name, item.name];
+    const matched = names.some(function(value) {
+      const label = String(value || '').normalize('NFKC').toLocaleLowerCase().trim();
+      return label.length >= 3 && q.includes(label);
+    });
+    if (matched) found.set(String(item.id), item);
+  });
+  return Array.from(found.values());
+}
+
 function applyDeterministicQuestionRules(question, parsed) {
   const result = Object.assign({}, parsed || {});
   const q = String(question || '').normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
@@ -717,7 +731,8 @@ function applyDeterministicQuestionRules(question, parsed) {
 
   const equipmentProductionQuestion =
     (/техник(?:үүдийн|уудын|ийн)\s*(?:бүтээл|бүтээлийг)/u.test(q) ||
-     /техник\s*(?:тус\s*бүр(?:ийн|ээр)?|бүрээр)\s*(?:ийн\s*)?бүтээл/u.test(q)) &&
+     /техник\s*(?:тус\s*бүр(?:ийн|ээр)?|бүрээр)\s*(?:ийн\s*)?бүтээл/u.test(q) ||
+     /техникээр\s*(?:харьцуул|задал|ангил|эрэмбэл)/u.test(q)) &&
     /бүтээл/u.test(q);
   if (equipmentProductionQuestion && !repairQuestion) {
     result.intent = 'production_summary';
@@ -775,6 +790,18 @@ module.exports = async function handler(req, res) {
     const redacted = redactForFreeModel(question, equipment);
     const parsedIntent = await parseIntent(redacted.text, apiKey, today);
     const intent = applyDeterministicQuestionRules(question, parsedIntent);
+    const mentionedEquipment = findMentionedEquipment(equipment, question);
+    if (mentionedEquipment.length > 1) {
+      return send(res, 200, {
+        ok: true,
+        kind: 'clarification',
+        answer: 'Нэг асуултад хэд хэдэн техник нэрлэгдсэн байна. Нэг техник сонгох эсвэл “техник тус бүрээр” гэж нийтээр нь асуугаарай.',
+        report: null
+      });
+    }
+    if (mentionedEquipment.length === 1) {
+      intent.equipment_query = equipmentLabel(mentionedEquipment[0]);
+    }
     if (intent.clarifying_question) return send(res, 200, { ok: true, kind: 'clarification', answer: restoreMaskedText(intent.clarifying_question, redacted.masks), report: null });
     if (intent.intent === 'unsupported') {
       return send(res, 200, { ok: true, kind: 'unsupported', answer: 'Эхний хувилбарт өрмийн тууш метр, үйлдвэрлэлийн бүтээл, техникийн одоогийн төлөв, төлөвийн хугацаа холбогдсон. Түлш, цалин зэрэг хэсэг дараагийн шатанд холбогдоно.', report: null });
