@@ -33,6 +33,15 @@ function hourOfSlot(slot, shift) {
   const base = text(shift).toLocaleLowerCase() === 'шөнө' ? 19 : 7;
   return (base + n - 1) % 24;
 }
+function selectArchiveSheet(intent, question) {
+  const q = text(question).normalize('NFKC').toLocaleLowerCase();
+  const hourly = /цагийн|цаг\\s*тутмын|цаг\\s*бүрийн|цагийн\\s*задаргаа/u.test(q);
+  if (intent === 'drill_summary') return hourly ? SHEETS.DRILL_HOURLY : SHEETS.DRILL_DAILY;
+  if (/экс|экскаватор|ачилтын\\s*цаг/u.test(q) && (hourly || /рейс|бүтээл|цаг/u.test(q))) {
+    return SHEETS.EXCAVATOR_HOURLY;
+  }
+  return SHEETS.HAULAGE;
+}
 function equipmentName(row) {
   return text(row.equipment_name) || (row.equipment_id == null ? 'Техник бүртгэлгүй' : 'Техник #' + row.equipment_id);
 }
@@ -270,4 +279,4 @@ function summarizeArchiveRows(inputRows, sheet) {
   return Object.assign(common, { summaryText: 'Танигдаагүй Excel эх үүсвэр.' });
 }
 
-module.exports = { SHEETS, hourOfSlot, summarizeArchiveRows };
+module.exports = { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet };
