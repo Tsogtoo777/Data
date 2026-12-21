@@ -564,7 +564,7 @@ body #eq .current .status-chip{background:transparent!important;color:var(--ui-t
 .registry-workspace-tabs button{min-width:130px;display:flex;align-items:center;justify-content:center;gap:8px;padding:9px 14px;border-radius:8px;background:transparent;border-color:transparent;color:#c6d0dc;font-size:12px}
 .registry-workspace-tabs button.active{background:#4b3d72;border-color:#917bdd;color:#fff;box-shadow:0 3px 12px #0003}
 .registry-workspace-tabs button span{font-size:10px;color:#aab6c5}
-@media(max-width:650px){.registry-workspace-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.registry-workspace-tabs button{min-width:0;padding:9px 6px;font-size:11px}}
+@media(max-width:650px){.registry-workspace-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.registry-workspace-tabs button{min-width:0;padding:9px 6px;font-size:11px}}
 </style></head>
 <style id="authGatePremiumD1">
 #authGate{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto;color:#eef2f7;background:radial-gradient(ellipse at 16% 18%,rgba(255,132,46,.17),transparent 34%),radial-gradient(ellipse at 88% 82%,rgba(91,111,148,.16),transparent 36%),linear-gradient(135deg,#10141b 0%,#090c11 52%,#11151d 100%)}
@@ -656,15 +656,32 @@ nav{top:100px!important}
 <section id="eq" style="display:none"></section>
 <section id="registries" style="display:none">
  <div id="registryWorkspace">
-  <div class="registry-workspace-head"><div><div class="registry-workspace-kicker">НЭГДСЭН ЛАВЛАХ</div><h2>Бүртгэлийн сан</h2><p>Техник, ажлын байршил, операторын үндсэн мэдээллийг нэг дороос удирдана.</p></div></div>
+  <div class="registry-workspace-head"><div><div class="registry-workspace-kicker">НЭГДСЭН ЛАВЛАХ</div><h2>Бүртгэлийн сан</h2><p>Техник, байршил, оператор, төлөвийн үндсэн мэдээллийг нэг дороос удирдана.</p></div></div>
   <div class="registry-workspace-tabs" role="tablist" aria-label="Бүртгэлийн төрөл">
    <button type="button" data-registry-tab="equipmentRegistry" role="tab">Техник <span id="registryEquipmentCount"></span></button>
    <button type="button" data-registry-tab="workLocationRegistry" role="tab">Байршил <span id="registryLocationCount"></span></button>
    <button type="button" data-registry-tab="operators" role="tab">Оператор <span id="registryOperatorCount"></span></button>
+   <button type="button" data-registry-tab="statusRegistry" role="tab">Төлөв <span id="registryStatusCount"></span></button>
   </div>
   <section id="equipmentRegistry" style="display:block"></section>
   <section id="workLocationRegistry" style="display:none"></section>
   <section id="operators" style="display:none"></section>
+  <section id="statusRegistry" style="display:none">
+   <div class="sr-head"><div><div class="sr-eyebrow">STATUS MASTER</div><h2>Төлөвийн бүртгэл</h2><p>Төлөвийг нэг удаа бүртгээд бүх техникээс сонгоно.</p></div><div class="sr-count" id="statusRegistryCount">0 төлөв</div></div>
+   <div id="statusCreateWrap" class="status-create-wrap" hidden>
+    <button type="button" class="status-create-toggle" data-open-status-create>＋ Шинэ төлөв үүсгэх</button>
+    <form id="statusCreateForm" class="status-create-form" hidden>
+     <div class="status-create-fields">
+      <label>Шинэ төлөвийн нэр<input id="statusCreateName" type="text" maxlength="100" placeholder="Жишээ: Хучилт хүлээлт" autocomplete="off" required></label>
+      <label>Хамаарах ангилал<select id="statusCreateCategory" required></select></label>
+     </div>
+     <small>Хадгалах үед нэрийн ард <b>| ЭЦС</b> автоматаар нэмэгдэнэ. Шинэ төлөв сонгосон ангиллын өнгөөр харагдана.</small>
+     <p id="statusCreateMessage" role="status" aria-live="polite"></p>
+     <div class="status-create-actions"><button type="submit" id="statusCreateSave" class="primary">Төлөв хадгалах</button><button type="button" data-cancel-status-create>Болих</button></div>
+    </form>
+   </div>
+   <section class="sr-list"><div class="sr-list-head"><div><h3>Бүртгэлтэй төлөвүүд</h3></div><input id="statusRegistrySearch" type="search" placeholder="Төлөв, ангиллаар хайх"></div><div id="statusRegistryRows"></div></section>
+  </section>
  </div>
 </section>
 <section id="hour" style="display:none"></section>
@@ -698,18 +715,6 @@ nav{top:100px!important}
       <input id="statusSearch" type="search" autocomplete="off" placeholder="🔎 Төлөвийн нэрээр хайх (жишээ: гидр, сэлбэг, IT)" aria-label="Төлөв хайх" style="margin:10px 0">
       <div id="statusCategoryBack" style="display:none;margin:10px 0"><button type="button" data-back-categories>← Ангилал руу буцах</button></div>
       <div class="modal-grid" id="modalStatuses"></div>
-      <div id="statusCreateWrap" class="status-create-wrap" hidden>
-        <button type="button" class="status-create-toggle" data-open-status-create>＋ Шинэ төлөв үүсгэх</button>
-        <form id="statusCreateForm" class="status-create-form" hidden>
-          <div class="status-create-fields">
-            <label>Шинэ төлөвийн нэр<input id="statusCreateName" type="text" maxlength="100" placeholder="Жишээ: Хучилт хүлээлт" autocomplete="off" required></label>
-            <label>Хамаарах ангилал<select id="statusCreateCategory" required></select></label>
-          </div>
-          <small>Хадгалах үед нэрийн ард <b>| ЭЦС</b> автоматаар нэмэгдэнэ. Шинэ төлөв сонгосон ангиллын өнгөөр харагдана.</small>
-          <p id="statusCreateMessage" role="status" aria-live="polite"></p>
-          <div class="status-create-actions"><button type="submit" id="statusCreateSave" class="primary">Төлөв хадгалах</button><button type="button" data-cancel-status-create>Болих</button></div>
-        </form>
-      </div>
     </div>
     <div id="eventDetailStep" style="display:none">
       <div class="current"><b>Сонгосон төлөв:</b><br><span id="selectedStatusLabel"></span></div>
@@ -1092,7 +1097,6 @@ function setupStatusCreateUI(){
   }
 }
 function showStatusCategories() {
-  setupStatusCreateUI();
   const search = document.getElementById("statusSearch");
   if (search && search.value.trim()) { showStatusSearchResults(); return; }
   document.getElementById("statusCategoryBack").style.display = "none";
@@ -1164,10 +1168,9 @@ document.getElementById('statusCreateForm').addEventListener('submit',async func
     statusCategoryRows.push({id:created.id,name:created.name,category_key:created.category_key});
     DataStatusCatalog.setDynamicStatuses(statusCategoryRows);
     await saveOfflineSnapshot();
-    const newIndex=DataStatusCatalog.index(created.name);
-    document.getElementById('statusSearch').value='';closeStatusCreateForm();
-    showStatusCategory(newIndex);
-    markStatusChoiceQ6(0);
+    closeStatusCreateForm();
+    const registrySearch=document.getElementById('statusRegistrySearch');if(registrySearch)registrySearch.value='';
+    renderStatusRegistry();updateRegistryCounts();
     toast('Шинэ төлөв нэмэгдлээ: '+created.name);
   }catch(error){
     const duplicate=error?.status===409||error?.code==='23505';
@@ -1323,7 +1326,7 @@ async function meterExcelQ6(){
 
 let activeRegistryTab = "equipmentRegistry";
 function showRegistrySubtab(tab){
- const allowed=["equipmentRegistry","workLocationRegistry","operators"];
+ const allowed=["equipmentRegistry","workLocationRegistry","operators","statusRegistry"];
  if(!allowed.includes(tab))tab="equipmentRegistry";
  activeRegistryTab=tab;
  allowed.forEach(id=>{const section=document.getElementById(id);if(section)section.style.display=id===tab?"block":"none";});
@@ -1336,11 +1339,13 @@ function showRegistrySubtab(tab){
  if(tab==="equipmentRegistry")renderEquipmentRegistry();
  else if(tab==="workLocationRegistry")renderWorkLocationRegistry();
  else if(tab==="operators")window.renderOperatorRegistry();
+ else if(tab==="statusRegistry")renderStatusRegistry();
  updateRegistryCounts();
 }
 function updateRegistryCounts(){
- [["registryEquipmentCount",equipment.length],["registryLocationCount",workLocations.length],["registryOperatorCount",getOperatorRoster().length]]
+ [["registryEquipmentCount",equipment.length],["registryLocationCount",workLocations.length],["registryOperatorCount",getOperatorRoster().length],["registryStatusCount",allStatuses().length]]
  .forEach(([id,value])=>{const node=document.getElementById(id);if(node)node.textContent="("+value+")";});
+ const total=document.getElementById('statusRegistryCount');if(total)total.textContent=allStatuses().length+' төлөв';
 }
 function showPage(page) {
   if (isReadOnlyViewer() && ['eq','registries','production','handover','shiftReview'].includes(page)) page='dash';
@@ -2266,6 +2271,28 @@ function renderWorkLocationRegistry(){
   };
  }
  drawTable();
+}
+function renderStatusRegistry(){
+ const host=document.getElementById('statusRegistryRows');if(!host)return;
+ setupStatusCreateUI();
+ if(!document.getElementById('statusRegistryStyles')){
+  const style=document.createElement('style');style.id='statusRegistryStyles';
+  style.textContent='#statusRegistry{max-width:1600px;margin:0 auto;padding:12px 0 34px;color:#edf0f4}#statusRegistry .sr-head,#statusRegistry .sr-list-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}#statusRegistry h2{font-size:24px;margin:4px 0 5px}#statusRegistry h3{font-size:16px;margin:5px 0 12px}#statusRegistry p{color:#b1bac6;font-size:12px;margin:4px 0;line-height:1.5}#statusRegistry .sr-eyebrow{font-size:10px;letter-spacing:1.25px;font-weight:850;color:#ffad70}#statusRegistry .sr-count,#statusRegistry .sr-list{background:#22262d;border:1px solid #414751;border-radius:12px}#statusRegistry .sr-count{padding:8px 11px;font-size:11px}#statusRegistry .sr-list{padding:14px;margin-top:10px}#statusRegistry .sr-list-head{margin-bottom:12px}#statusRegistry .sr-list-head input{width:min(320px,100%);box-sizing:border-box;padding:9px 10px;border:1px solid #485361;border-radius:8px;background:#171d25;color:#edf0f4}#statusRegistry .sr-table-wrap{max-height:62vh;overflow:auto;border:1px solid #414751;border-radius:9px}#statusRegistry .sr-table{width:100%;min-width:520px;border-collapse:collapse;font-size:12px}#statusRegistry .sr-table th,#statusRegistry .sr-table td{padding:9px 11px;text-align:left;border-bottom:1px solid #3a444f}#statusRegistry .sr-table th{position:sticky;top:0;background:#252d37;color:#c7d1dd;z-index:1}#statusRegistry .sr-category{display:inline-flex;align-items:center;border-radius:99px;padding:4px 9px;font-size:10px;font-weight:750}#statusRegistry .sr-empty{padding:24px;text-align:center;color:#b1bac6}';
+  document.head.append(style);
+ }
+ const search=document.getElementById('statusRegistrySearch');
+ const rows=allStatuses().map(name=>({name,index:statusCategory(name),category:DataStatusCatalog.categories[statusCategory(name)]||null}));
+ function draw(){
+  const q=String(search?.value||'').trim().toLocaleLowerCase();
+  const filtered=rows.filter(row=>[row.name,row.category?.name||'Ангилаагүй'].join(' ').toLocaleLowerCase().includes(q))
+   .sort((a,b)=>(a.index<0?99:a.index)-(b.index<0?99:b.index)||a.name.localeCompare(b.name,'mn'));
+  host.innerHTML=filtered.length?'<div class="sr-table-wrap"><table class="sr-table"><thead><tr><th>№</th><th>Төлөвийн нэр</th><th>Ангилал</th></tr></thead><tbody>'+
+   filtered.map((row,i)=>'<tr><td>'+String(i+1)+'</td><td><b>'+esc(row.name.split('|')[0].trim())+'</b><small style="display:block;color:#8f9baa;font-size:10px;margin-top:3px">'+(row.name.endsWith('| ЭЦС')?'ЭЦС':'')+'</small></td><td>'+(row.category?'<span class="sr-category" style="background:'+esc(row.category.color)+';color:'+esc(row.category.text)+'">'+esc(row.category.name)+'</span>':'<span class="sr-category" style="background:#555;color:#fff">Ангилаагүй</span>')+'</td></tr>').join('')+
+   '</tbody></table></div>':'<div class="sr-empty">Төлөв олдсонгүй.</div>';
+ }
+ if(search)search.oninput=draw;
+ draw();
+ const count=document.getElementById('statusRegistryCount');if(count)count.textContent=allStatuses().length+' төлөв';
 }
 const EQUIPMENT_TYPE_OPTIONS = [
   "Автогрейдер","Автосамосвал","Ачигч","Бульдозер",
