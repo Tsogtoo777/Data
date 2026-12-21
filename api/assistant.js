@@ -434,6 +434,7 @@ async function parseIntent(question, oidc, today) {
       model: AI_MODEL,
       messages: messages,
       temperature: 0,
+      reasoning: { effort: 'low' },
       max_tokens: 220,
       response_format: { type: 'json_schema', json_schema: { name: 'data_query', strict: true, schema: schema } }
     }),
