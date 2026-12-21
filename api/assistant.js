@@ -1030,7 +1030,7 @@ module.exports = async function handler(req, res) {
     else if (plan.intent === 'equipment_status') report = await equipmentStatusReport(plan, token, equipment);
     else if (plan.intent === 'equipment_time') report = await equipmentTimeReport(plan, token, equipment);
     else return send(res, 200, { ok: true, kind: 'unsupported', answer: 'Энэ төрлийн тайлан эхний хувилбарт холбогдоогүй байна.', report: null });
-    return send(res, 200, { ok: true, kind: report.kind, answer: report.answer, report: report, assistant_context: report.assistant_context || makeAssistantContext(plan) });
+    return send(res, 200, { ok: true, kind: report.kind, answer: report.answer, report: report, assistant_context: Object.prototype.hasOwnProperty.call(report, 'assistant_context') ? report.assistant_context : makeAssistantContext(plan) });
   } catch (error) {
     const timedOut = error && (error.name === 'TimeoutError' || error.name === 'AbortError');
     const status = timedOut ? 504 :
