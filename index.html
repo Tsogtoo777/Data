@@ -2914,7 +2914,7 @@ function syncDrillBlockProductionRows(rows,day){
  });
  return rows;
 }
-function productionLocationOptions(function productionLocationOptions(selectedId,legacyLabel=''){
+function productionLocationOptions(selectedId,legacyLabel=''){
  const selected=String(selectedId||''),active=workLocations.filter(x=>x.is_active!==false);
  let html='<option value="">Байршил сонгох</option>';
  if(selected&&!active.some(x=>String(x.id)===selected)){
