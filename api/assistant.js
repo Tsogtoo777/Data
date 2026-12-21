@@ -1,7 +1,7 @@
 'use strict';
 const SUPABASE_URL = 'https://vchffwfkqcscyjwjrwge.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_sxW6qob3dT2O1vrCTBxZVw_6zs5HZTN';
-const AI_MODEL = 'subquadratic/subq-savant-1.4';
+const AI_MODEL = 'openai/gpt-oss-20b';
 const PAGE_SIZE = 1000;
 const MAX_ROWS = 10000;
 const ROLES = new Set(['viewer','event_editor','master','dispatcher','management','admin']);
@@ -397,7 +397,7 @@ function restoreMaskedText(value, masks) {
   return text;
 }
 
-async function parseIntent(question, oidc, today) {
+async function parseIntent(question, apiKey, today) {
   const schema = {
     type: 'object', additionalProperties: false,
     required: ['intent','block_code','level_name','equipment_query','date_from','date_to','production_type','clarifying_question'],
@@ -430,15 +430,16 @@ async function parseIntent(question, oidc, today) {
     { role: 'system', content: system },
     { role: 'user', content: safeText(question, 600) }
   ];
-  const response = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
+  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
-    headers: { Authorization: 'Bearer ' + oidc, 'Content-Type': 'application/json' },
+    headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: AI_MODEL,
       messages: messages,
       temperature: 0,
-      reasoning: { effort: 'low' },
-      max_tokens: 220,
+      reasoning_effort: 'low',
+      include_reasoning: false,
+      max_completion_tokens: 512,
       response_format: { type: 'json_schema', json_schema: { name: 'data_query', strict: true, schema: schema } }
     }),
     signal: AbortSignal.timeout(18000)
@@ -446,7 +447,7 @@ async function parseIntent(question, oidc, today) {
   const raw = await response.text();
   let data;
   try { data = JSON.parse(raw); } catch (_) { data = {}; }
-  if (!response.ok) throw new Error(safeText(data.error && data.error.message, 300) || ('AI Gateway HTTP ' + response.status));
+  if (!response.ok) throw new Error(safeText(data.error && data.error.message, 300) || ('Groq API HTTP ' + response.status));
   const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
   if (typeof content !== 'string') throw new Error('AI туслахын бүтэцтэй хариу ирсэнгүй.');
   return JSON.parse(content);
@@ -489,13 +490,13 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    const oidc = req.headers['x-vercel-oidc-token'] || process.env.AI_GATEWAY_API_KEY;
-    if (!oidc) return send(res, 503, { error: 'AI Gateway нэвтрэлт тохируулагдаагүй байна. Vercel OIDC тохиргоог шалгах шаардлагатай.' });
+    const apiKey = process.env.GROQ_API_KEY;
+    if (!apiKey) return send(res, 503, { error: 'Groq API key тохируулагдаагүй байна. Vercel Preview орчинд GROQ_API_KEY нэмнэ үү.' });
 
     const today = localDate(new Date());
     const equipment = await loadEquipment(token);
     const redacted = redactForFreeModel(question, equipment);
-    const intent = await parseIntent(redacted.text, oidc, today);
+    const intent = await parseIntent(redacted.text, apiKey, today);
     if (intent.clarifying_question) return send(res, 200, { ok: true, kind: 'clarification', answer: restoreMaskedText(intent.clarifying_question, redacted.masks), report: null });
     if (intent.intent === 'unsupported') {
       return send(res, 200, { ok: true, kind: 'unsupported', answer: 'Эхний хувилбарт өрмийн тууш метр, үйлдвэрлэлийн бүтээл, техникийн одоогийн төлөв, төлөвийн хугацаа холбогдсон. Түлш, цалин зэрэг хэсэг дараагийн шатанд холбогдоно.', report: null });
