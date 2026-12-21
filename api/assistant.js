@@ -965,7 +965,7 @@ module.exports = async function handler(req, res) {
     // This reduces provider usage and keeps common reports available during
     // temporary model outages or free-tier throttling.
     const directMasterCandidate = buildMasterProductionPlan(question, today);
-    const explicitMasterReference = /(?:уулын|уурхайн)\\s*мастер|мастер(?:ын|ийн)\\s*бүтээл/iu.test(question);
+    const explicitMasterReference = /(?:уулын|уурхайн)\s*мастер|мастер(?:ын|ийн)\s*бүтээл/iu.test(question);
     const questionEquipmentMatches = findMentionedEquipment(equipment, question);
     // A person-name production request starts a new report and must not inherit
     // a previous drill block/level filter. A registered equipment name remains
