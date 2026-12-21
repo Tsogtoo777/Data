@@ -56,6 +56,43 @@ function lastDayOfMonth(year, month) {
 function extractMongolianDateRange(question, today) {
   const q = text(question).normalize('NFKC').toLocaleLowerCase();
   const currentYear = Number(String(today).slice(0, 4));
+  const todayParts = String(today).split('-').map(Number);
+  const todayUtc = Date.UTC(todayParts[0], todayParts[1] - 1, todayParts[2]);
+  const offsetDate = function(days) {
+    return new Date(todayUtc + days * 86400000).toISOString().slice(0, 10);
+  };
+
+  if (/өнөөдөр|өнөөдрийн|today/u.test(q)) {
+    return { date_from: today, date_to: today };
+  }
+  if (/уржигдар|уржигдрын/u.test(q)) {
+    const date = offsetDate(-2);
+    return { date_from: date, date_to: date };
+  }
+  if (/өчигдөр|өчигдрийн|yesterday/u.test(q)) {
+    const date = offsetDate(-1);
+    return { date_from: date, date_to: date };
+  }
+  if (/сүүлийн\s*(?:7|долоо)\s*(?:хоног|өдөр)/u.test(q)) {
+    return { date_from: offsetDate(-6), date_to: today };
+  }
+  if (/энэ\s*(?:долоо\s*хоног|7\s*хоног)/u.test(q)) {
+    const weekday = new Date(todayUtc).getUTCDay();
+    const mondayOffset = weekday === 0 ? -6 : 1 - weekday;
+    return { date_from: offsetDate(mondayOffset), date_to: today };
+  }
+  if (/(?:өмнөх|өнгөрсөн)\s*(?:сар|сарын)/u.test(q)) {
+    const year = todayParts[1] === 1 ? todayParts[0] - 1 : todayParts[0];
+    const month = todayParts[1] === 1 ? 12 : todayParts[1] - 1;
+    const from = makeArchiveDate(year, month, 1);
+    const to = makeArchiveDate(year, month, lastDayOfMonth(year, month));
+    return from && to ? { date_from: from, date_to: to } : null;
+  }
+  if (/энэ\s*(?:сар|сарын)/u.test(q)) {
+    const from = makeArchiveDate(todayParts[0], todayParts[1], 1);
+    return from ? { date_from: from, date_to: today } : null;
+  }
+
   const isoMatches = Array.from(q.matchAll(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/gu));
   if (isoMatches.length) {
     const first = isoMatches[0];
