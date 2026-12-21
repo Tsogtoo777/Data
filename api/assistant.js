@@ -453,6 +453,7 @@ async function equipmentTimeReport(plan, token, equipment) {
   const equipmentById = new Map(matched.map(function(item) { return [String(item.id), equipmentLabel(item)]; }));
   const buckets = new Map();
   const detailRows = [];
+  let detailCount = 0;
   let totalMilliseconds = 0;
 
   events.forEach(function(event) {
@@ -497,6 +498,9 @@ async function equipmentTimeReport(plan, token, equipment) {
       totalMilliseconds += duration;
       buckets.set(key, bucket);
 
+      if (plan.status_scope === 'repair_stoppage') {
+        detailCount += 1;
+      }
       if (plan.status_scope === 'repair_stoppage' && detailRows.length < 5001) {
         detailRows.push({
           'Техник': equipmentName,
@@ -543,11 +547,11 @@ async function equipmentTimeReport(plan, token, equipment) {
     range: plan.range,
     metrics: [
       { label: isRepair ? 'Засварын зогсолт' : 'Нийт хугацаа', value: Number(hours.toFixed(2)), unit: 'цаг' },
-      { label: 'Төлөвийн мөр', value: isRepair ? detailRows.length : rows.length, unit: 'мөр' }
+      { label: 'Төлөвийн мөр', value: isRepair ? detailCount : rows.length, unit: 'мөр' }
     ],
     rows: rows,
     details: isRepair ? detailRows.slice(0, 5000) : rows,
-    truncated: eventResult.truncated || (isRepair && detailRows.length > 5000),
+    truncated: eventResult.truncated || (isRepair && detailCount > 5000),
     source: 'equipment_events + equipment_block_assignments'
   };
 }
