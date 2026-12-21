@@ -713,6 +713,7 @@ nav{top:100px!important}
 #aiAssistant h2{font-size:24px;margin:3px 0}
 #aiAssistant .ai-subtitle{font-size:12px;color:var(--ui-muted,#b1bac6);margin:3px 0;line-height:1.5}
 #aiAssistant .ai-readonly{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid #436b55;border-radius:99px;background:#1d3328;color:#a8e4b8;font-size:10px;font-weight:750}
+ #aiAssistant .ai-context{margin-top:5px;color:#97a7b8;font-size:10px;line-height:1.45;overflow-wrap:anywhere}
 #aiAssistant .ai-chat{border:1px solid var(--ui-line,#414751);border-radius:13px;background:var(--ui-panel,#22262d);overflow:hidden}
 #aiAssistant .ai-messages{display:flex;flex-direction:column;gap:13px;min-height:340px;max-height:60vh;overflow:auto;padding:15px;scroll-behavior:smooth}
 #aiAssistant .ai-welcome{padding:13px;border:1px solid #444452;border-radius:10px;background:#252a34}
@@ -6487,10 +6488,25 @@ window.renderOperatorRegistry=render;
    '<div class="ai-report-actions"><button type="button" data-ai-excel>Excel татах</button><button type="button" data-ai-pdf>PDF хэвлэх</button></div>'+
    '<div class="ai-source">Эх сурвалж: '+safe(report.source||'DATA')+(report.truncated?' · Дэлгэрэнгүй мөрийн тоо хязгаартай.':'')+'</div></section>';
  }
- function addAssistant(answer,report,isError){
+ function contextLabel(context){
+  if(!context||typeof context!=='object')return '';
+  const parts=[];
+  if(context.date_from&&context.date_to)parts.push(context.date_from+' – '+context.date_to);
+  if(context.block_code)parts.push(context.block_code);
+  if(context.level_name)parts.push(context.level_name+' түвшин');
+  if(context.equipment_query)parts.push(context.equipment_query);
+  if(context.shift_scope==='night')parts.push('шөнийн ээлж');
+  if(context.shift_scope==='day')parts.push('өдрийн ээлж');
+  const groups={equipment:'техник тус бүрээр',operator:'оператор тус бүрээр',material:'материал тус бүрээр'};
+  if(groups[context.group_by])parts.push(groups[context.group_by]);
+  if(context.status_scope==='repair_stoppage')parts.push('засварын зогсолт');
+  return parts.join(' · ');
+ }
+ function addAssistant(answer,report,isError,context){
   const node=document.createElement('div');
   node.className='ai-message assistant';
-  node.innerHTML='<div class="ai-message-label">DATA туслах</div><div class="ai-bubble '+(isError?'ai-error':'')+'">'+safe(answer)+'</div>'+(report?reportHtml(report):'');
+  const filters=contextLabel(context);
+  node.innerHTML='<div class="ai-message-label">DATA туслах</div><div class="ai-bubble '+(isError?'ai-error':'')+'">'+safe(answer)+'</div>'+(filters?'<div class="ai-context">Хадгалсан шүүлт: '+safe(filters)+'</div>':'')+(report?reportHtml(report):'');
   const reportCard=node.querySelector('[data-ai-report]');
   if(reportCard&&report)reportByCard.set(reportCard,report);
   messages.append(node);messages.scrollTop=messages.scrollHeight;
@@ -6512,7 +6528,7 @@ window.renderOperatorRegistry=render;
    if(!response.ok)throw new Error(result.error||'Туслахтай холбогдож чадсангүй.');
    if(Object.prototype.hasOwnProperty.call(result,'assistant_context'))assistantContext=result.assistant_context;
    const answer=String(result.answer||'Хариу ирсэнгүй.');
-   addAssistant(answer,result.report||null,false);
+   addAssistant(answer,result.report||null,false,result.assistant_context||null);
   }catch(error){addAssistant(error&&error.message?error.message:'Асуултыг боловсруулах үед алдаа гарлаа.',null,true);}
   finally{const typing=root.querySelector('#aiTyping');if(typing)typing.remove();sendButton.disabled=false;sendButton.textContent='Асуух ↗';input.focus();}
  }
