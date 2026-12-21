@@ -288,6 +288,7 @@ async function equipmentTimeReport(plan, token, equipment) {
   };
   const events = (await supabaseRows('equipment_events', eventParams, token, MAX_ROWS)).rows;
   const fromMs = Date.parse(from), toMs = Date.parse(to), now = Date.now();
+  const equipmentById = new Map(matched.map(function(item) { return [String(item.id), equipmentLabel(item)]; }));
   const buckets = new Map();
   events.forEach(function(event) {
     const eventStart = Date.parse(event.start_time);
@@ -304,15 +305,16 @@ async function equipmentTimeReport(plan, token, equipment) {
       if (!(end > start)) return;
       const status = event.status || 'Төлөвгүй';
       const operator = event.operator_name || 'Операторгүй';
-      const key = status + '|' + operator;
-      const bucket = buckets.get(key) || { status: status, operator: operator, milliseconds: 0, count: 0 };
+      const equipmentName = equipmentById.get(String(event.equipment_id)) || ('Техник #' + event.equipment_id);
+      const key = String(event.equipment_id) + '|' + status + '|' + operator;
+      const bucket = buckets.get(key) || { equipment: equipmentName, status: status, operator: operator, milliseconds: 0, count: 0 };
       bucket.milliseconds += end - start;
       bucket.count += 1;
       buckets.set(key, bucket);
     });
   });
   const rows = Array.from(buckets.values()).sort(function(a,b) { return b.milliseconds - a.milliseconds; }).map(function(row) {
-    return { 'Төлөв': row.status, 'Оператор': row.operator, 'Нийт цаг': Number((row.milliseconds / 3600000).toFixed(2)), 'Хугацааны мөр': row.count };
+    return { 'Техник': row.equipment, 'Төлөв': row.status, 'Оператор': row.operator, 'Нийт цаг': Number((row.milliseconds / 3600000).toFixed(2)), 'Хугацааны мөр': row.count };
   });
   const hours = rows.reduce(function(sum,row) { return sum + row['Нийт цаг']; }, 0);
   return {
