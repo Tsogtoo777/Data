@@ -72,3 +72,7 @@ test('routes excavator hourly trips to excavator hourly archive',()=>{
 test('routes normal material and haulage questions to haulage archive',()=>{
   assert.equal(selectArchiveSheet('production_summary','Хөрсний рейс, хүдэр тонн'),SHEETS.HAULAGE);
 });
+
+test('routes explicit drill production questions to the drill archive even if intent is generic',()=>{
+  assert.equal(selectArchiveSheet('production_summary','Өрөмдсөн метр, цооногийн бүтээл'),SHEETS.DRILL_DAILY);
+});
