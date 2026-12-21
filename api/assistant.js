@@ -70,7 +70,7 @@ const REPAIR_STOPPAGE_STATUSES = new Map();
   });
 });
 function repairStoppageCategory(status) {
-  const base = safeText(status, 200).split('|')[0].trim().replace(/\\s+/g, ' ');
+  const base = safeText(status, 200).split('|')[0].trim().replace(/\s+/g, ' ');
   const key = REPAIR_STOPPAGE_STATUSES.get(base.normalize('NFKC').toLocaleLowerCase());
   return key ? REPAIR_STOPPAGE_CATEGORY_LABELS[key] : null;
 }
