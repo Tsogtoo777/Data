@@ -192,7 +192,7 @@ function buildFollowUpPlan(question, rawContext, equipment, today) {
 
   // A bare confirmation should rerun the last validated report without
   // adding a new model request or changing any filter.
-  const confirmation = /^(?:за|тийм|болно|харуул|үзүүл|явуул|гарга|гаргаад өг|тийм ээ)[!.? ]*$/u.test(q);
+  const confirmation = /^(?:(?:за|тийм|болно)\\s+)?(?:харуул|үзүүл|явуул|гарга|гаргаад өг|болъё)(?:\\s+(?:дээ|л|өө))?[!.? ]*$/u.test(q) || /^(?:за|тийм|болно|тийм ээ)[!.? ]*$/u.test(q);
   if (!changed && !confirmation) return null;
 
   return next;
