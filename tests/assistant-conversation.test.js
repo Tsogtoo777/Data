@@ -69,8 +69,15 @@ test('updates only the block when a new block is specified', () => {
   const plan = buildFollowUpPlan('BL65 дээрхийг харуул', baseContext, equipment, TODAY);
   assert.ok(plan);
   assert.equal(plan.block_code, 'BL65');
-  assert.equal(plan.level_name, '970');
+  assert.equal(plan.level_name, null);
   assert.equal(plan.equipment_query, 'DR410-03');
+});
+
+test('sets a new level when the new block and level are supplied together', () => {
+  const plan = buildFollowUpPlan('BL65 1020 дээрхийг харуул', baseContext, equipment, TODAY);
+  assert.ok(plan);
+  assert.equal(plan.block_code, 'BL65');
+  assert.equal(plan.level_name, '1020');
 });
 
 test('bare confirmation reuses the last validated filters', () => {
