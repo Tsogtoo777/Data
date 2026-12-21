@@ -133,6 +133,8 @@ function summarizeArchiveRows(inputRows, sheet) {
     common.summaryText = 'Сонгосон хугацаанд Excel архивын мөр олдсонгүй.';
     return common;
   }
+  metrics.push({ label: 'Excel · Эх мөр', value: rows.length, unit: 'мөр' });
+  metrics.push({ label: 'Excel · Техник', value: common.equipmentCount, unit: 'техник' });
 
   if (sheet === SHEETS.HAULAGE) {
     const materials = new Map();
