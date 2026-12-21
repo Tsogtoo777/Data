@@ -103,7 +103,7 @@
     const records=[],unmatched=new Set(),sheets=[],dates=[];
     for(const cfg of SHEETS){
       const s=wb.Sheets[cfg.name];if(!s)throw Error('«'+cfg.name+'» sheet олдсонгүй.');validateHeaders(s,cfg.name,cfg.headerRow);
-      let count=0,missingDate=0;
+      let count=0,missingDate=0,skippedIncomplete=0;
       for(let r=cfg.headerRow+1;r<=lastRow(s);r++){
         let f=null;
         if(cfg.kind==='haulage'){
@@ -122,7 +122,7 @@
             raw_data:{drilled_holes:ncell(s,'I',r),drilled_meters:ncell(s,'J',r),drilled_block:txt(cell(s,'K',r))||null,
               restored_holes:ncell(s,'L',r),restored_meters:ncell(s,'M',r),restored_block:txt(cell(s,'N',r))||null}};
         } else if(cfg.kind==='drill-hourly'){
-          const drill=txt(cell(s,'D',r)),activity=txt(cell(s,'G',r));if(!drill||!activity)continue;
+          const drill=txt(cell(s,'D',r)),activity=txt(cell(s,'G',r));if(!drill||!activity){if(drill&&(ncell(s,'AF',r)>0||ncell(s,'AG',r)>0))skippedIncomplete++;continue;}
           const hourly=[];
           for(let slot=0;slot<12;slot++){
             const holes=ncell(s,columnName(8+slot*2),r),meters=ncell(s,columnName(9+slot*2),r);
@@ -152,10 +152,10 @@
           if(saved.quality_flags.includes('missing_date'))missingDate++;
         }
       }
-      sheets.push({name:cfg.name,rows:count,missingDate});
+      sheets.push({name:cfg.name,rows:count,missingDate,skippedIncomplete});
     }
     dates.sort();
-    return {records,sheets,warnings:sheets.filter(x=>x.missingDate).map(x=>x.name+': '+x.missingDate+' мөр огноогүй.'),
+    return {records,sheets,warnings:sheets.flatMap(x=>[(x.missingDate?x.name+': '+x.missingDate+' мөр огноогүй.':null),(x.skippedIncomplete?x.name+': '+x.skippedIncomplete+' мөрийн огноо, ээлж эсвэл бүтээлийн төрөл дутуу тул импортод оруулаагүй.':null)].filter(Boolean)),
       unmatchedEquipment:[...unmatched].sort((a,b)=>a.localeCompare(b,'mn')),
       dateRange:dates.length?{from:dates[0],to:dates[dates.length-1]}:{from:null,to:null}};
   }
@@ -219,7 +219,7 @@ function createImporter(root,Core){
     const host=$('dailyProductionImport');if(!host)return;
     if(!allowed()){host.innerHTML='<div class="card"><h2>Excel бүтээл импорт</h2><p>Энэ хэсэгт импортлох эрх шаардлагатай.</p></div>';return;}
     const p=state.preview;
-    const sheetRows=p?p.sheets.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+x.rows.toLocaleString('mn-MN')+'</td><td>'+(x.missingDate?'<span class="dpi-warning">'+x.missingDate+' огноогүй</span>':'—')+'</td></tr>').join(''):'';
+    const sheetRows=p?p.sheets.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+x.rows.toLocaleString('mn-MN')+'</td><td>'+(x.missingDate?'<span class="dpi-warning">'+x.missingDate+' огноогүй</span>':(x.skippedIncomplete?'<span class="dpi-warning">'+x.skippedIncomplete+' бүрэн бус мөр алгассан</span>':'—'))+'</td></tr>').join(''):'';
     const unmatched=p?p.unmatchedEquipment:[];
     host.innerHTML=
       '<section class="dpi-wrap">'+
