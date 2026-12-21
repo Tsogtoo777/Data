@@ -6,6 +6,75 @@ const PAGE_SIZE = 1000;
 const MAX_ROWS = 10000;
 const ROLES = new Set(['viewer','event_editor','master','dispatcher','management','admin']);
 const RATE_LIMIT = new Map();
+const REPAIR_STOPPAGE_CATEGORY_LABELS = Object.freeze({
+  planned: 'Төлөвлөгөөт засвар',
+  repair: 'Эвдрэл гэмтэл, засвар',
+  supply: 'Сэлбэг хангамж'
+});
+const REPAIR_STOPPAGE_STATUSES = new Map();
+[
+  ['planned', [
+    'Экскаватор Төлөвлөгөөт засварт зогссон',
+    'Механик төлөвлөгөөт үзлэг',
+    'Техник үйлчилгээ (мот.цаг)',
+    'Тосолгоо үйлчилгээ тос масло нэмэх',
+    'Төлөвлөгөөт түргэн элэгдэх'
+  ]],
+  ['repair', [
+    'IT Сүлжээний асуудал',
+    'Түргэн элэгдэх гэнэтийн',
+    'Механик хүлээлт',
+    'Цахилгаанчин хүлээлт',
+    'Механик гэнэтийн үзлэг',
+    'Тосолгоо хүлээлт',
+    'Станц харилцаа холбооны гэмтэл завсар',
+    'Цахилгаан систем',
+    'Гидрийн систем',
+    'Гидрийн шланк',
+    'Гидрийн цилиндр',
+    'Засвар хүлээгдэж байгаа',
+    'Засварчин хүрэлцээгүй',
+    'Хөдөлгүүр засвар',
+    'Тормозны систем',
+    'Хүч дамжуулах анги',
+    'Хөргөлт, халаалтын систем',
+    'Гагнуурын ажил',
+    'Явах анги',
+    'Хийн систем Бусад',
+    'Дугуй',
+    'Түлшний систем',
+    'Тосолгооны систем',
+    'Гэрээт гэнэтийн үзлэг',
+    'Засвар цаг хэтрэлт/ мото.цаг/',
+    'Асаалтын систем',
+    'Усны систем',
+    'Агаарын систем',
+    'Ажлын багаж',
+    'Удирдлагын систем',
+    'Кабин засвар',
+    'Шат тавцан',
+    'Дамарны гэмтэл, засвар',
+    'Цамхагийн засвар',
+    'Гэрээт компани засвар'
+  ]],
+  ['supply', [
+    'Сэлбэг хүлээлт',
+    'Сэлбэггүй зогссон',
+    'Хангамжаас шалтгаалсан',
+    'Түлш, тосгүй',
+    'Үйлчилгээний машин дутагдалтай'
+  ]]
+].forEach(function(group) {
+  group[1].forEach(function(name) {
+    REPAIR_STOPPAGE_STATUSES.set(name.normalize('NFKC').trim().toLocaleLowerCase(), group[0]);
+  });
+});
+function repairStoppageCategory(status) {
+  const base = safeText(status, 200).split('|')[0].trim().replace(/\\s+/g, ' ');
+  const key = REPAIR_STOPPAGE_STATUSES.get(base.normalize('NFKC').toLocaleLowerCase());
+  return key ? REPAIR_STOPPAGE_CATEGORY_LABELS[key] : null;
+}
+
 
 function send(res, status, payload) {
   res.statusCode = status;
@@ -381,25 +450,45 @@ async function equipmentTimeReport(plan, token, equipment) {
       const end = Math.min(eventEnd, toMs, locationEnd);
       if (!(end > start)) return;
       const status = event.status || 'Төлөвгүй';
+      const repairCategory = repairStoppageCategory(status);
+      if (plan.status_scope === 'repair_stoppage' && !repairCategory) return;
       const operator = event.operator_name || 'Операторгүй';
       const equipmentName = equipmentById.get(String(event.equipment_id)) || ('Техник #' + event.equipment_id);
       const key = String(event.equipment_id) + '|' + status + '|' + operator;
-      const bucket = buckets.get(key) || { equipment: equipmentName, status: status, operator: operator, milliseconds: 0, count: 0 };
+      const bucket = buckets.get(key) || {
+        equipment: equipmentName, status: status, operator: operator,
+        category: repairCategory || 'Бусад төлөв', milliseconds: 0, count: 0
+      };
       bucket.milliseconds += end - start;
       bucket.count += 1;
       buckets.set(key, bucket);
     });
   });
   const rows = Array.from(buckets.values()).sort(function(a,b) { return b.milliseconds - a.milliseconds; }).map(function(row) {
-    return { 'Техник': row.equipment, 'Төлөв': row.status, 'Оператор': row.operator, 'Нийт цаг': Number((row.milliseconds / 3600000).toFixed(2)), 'Хугацааны мөр': row.count };
+    return {
+      'Техник': row.equipment,
+      'Ангилал': row.category,
+      'Төлөв': row.status,
+      'Оператор': row.operator,
+      'Нийт цаг': Number((row.milliseconds / 3600000).toFixed(2)),
+      'Хугацааны мөр': row.count
+    };
   });
   const hours = rows.reduce(function(sum,row) { return sum + row['Нийт цаг']; }, 0);
+  const isRepair = plan.status_scope === 'repair_stoppage';
+  if (isRepair && !rows.length) {
+    return noResult('Засварын зогсолт олдсонгүй',
+      (plan.equipment_query || 'Сонгосон техник') + ' дээр сонгосон хугацаанд засварын зогсолтын бүртгэл олдсонгүй.', plan.range);
+  }
   return {
-    kind: 'equipment_time', title: 'Техникийн төлөвийн хугацааны нэгтгэл',
+    kind: isRepair ? 'repair_stoppage' : 'equipment_time',
+    title: isRepair ? 'Засварын зогсолтын тайлан' : 'Техникийн төлөвийн хугацааны нэгтгэл',
     answer: (locationLabel(plan) ? locationLabel(plan) + ' байршилд ' : '') + (plan.equipment_query || 'Сонгосон техник') + ' ' +
-      plan.range.from + ' – ' + plan.range.to + ' хугацаанд нийт ' + formatNumber(hours, 2) + ' цагийн төлөвийн бүртгэлтэй байна.',
+      plan.range.from + ' – ' + plan.range.to + ' хугацаанд ' +
+      (isRepair ? 'засварын зогсолтоор ' : 'нийт төлөвөөр ') + formatNumber(hours, 2) + ' цаг бүртгэгдсэн байна.' +
+      (isRepair ? ' Төлөвлөгөөт засвар, эвдрэл гэмтэл/засвар, сэлбэг хангамжийн ангиллыг хамруулсан.' : ''),
     range: plan.range, metrics: [
-      { label: 'Нийт хугацаа', value: Number(hours.toFixed(2)), unit: 'цаг' },
+      { label: isRepair ? 'Засварын зогсолт' : 'Нийт хугацаа', value: Number(hours.toFixed(2)), unit: 'цаг' },
       { label: 'Төлөвийн мөр', value: rows.length, unit: 'мөр' }
     ],
     rows: rows, details: rows, source: 'equipment_events + equipment_block_assignments'
@@ -477,7 +566,7 @@ function restoreMaskedText(value, masks) {
 async function parseIntent(question, apiKey, today) {
   const schema = {
     type: 'object', additionalProperties: false,
-    required: ['intent','block_code','level_name','equipment_query','date_from','date_to','production_type','group_by','sort_direction','clarifying_question'],
+    required: ['intent','block_code','level_name','equipment_query','date_from','date_to','production_type','group_by','sort_direction','status_scope','clarifying_question'],
     properties: {
       intent: { type: 'string', enum: ['drill_summary','production_summary','equipment_status','equipment_time','unsupported'] },
       block_code: { type: ['string','null'] },
@@ -488,6 +577,7 @@ async function parseIntent(question, apiKey, today) {
       production_type: { type: ['string','null'] },
       group_by: { type: 'string', enum: ['production_type','equipment','operator','material'] },
       sort_direction: { type: 'string', enum: ['desc','asc'] },
+      status_scope: { type: 'string', enum: ['all','repair_stoppage'] },
       clarifying_question: { type: ['string','null'] }
     }
   };
@@ -503,6 +593,8 @@ async function parseIntent(question, apiKey, today) {
     'group_by: техник тус бүр/техникүүдийн/техникээр/аль техник гэвэл equipment; оператор тус бүр гэвэл operator; материал тус бүр гэвэл material; ерөнхий бүтээлийн төрөл гэвэл production_type.',
     'Техник тус бүрийн бүтээлийг асуухад group_by=equipment сонго. Хэмжих нэгжийг заавал тусад нь бүлэглэнэ; метр, рейс зэрэг өөр нэгжийг нийлүүлж болохгүй.',
     'sort_direction: ихээс бага руу/ихээс багад гэвэл desc; багаас их рүү/багаас ихэд гэвэл asc; эрэмбэ заагаагүй бол desc.',
+    'status_scope: засварын зогсолт, засварын цаг, эвдрэл засвар гэж асуувал repair_stoppage; бүх төлөв/нийт ажилласан цаг гэж асуувал all.',
+    'Засварын зогсолтын тайланд зөвхөн Төлөвлөгөөт засвар + Эвдрэл гэмтэл, засвар + Сэлбэг хангамж гэсэн DATA ангиллыг оруул. Бүтээлтэй, бэлэн байдал, норматив, ашиглалтын, гадны нөлөөллийн төлөвийг хас.',
     'Хугацааг YYYY-MM-DD форматаар өг. Хугацаа дурдаагүй бол date_from/date_to null.',
     'Асуултад BLXX1, LEVELX2, EQUIPX3 зэрэг нууцалсан тэмдэглэгээ байвал тохирох талбарт яг хэвээр хуул; бодит утгыг таахгүй.',
     'Зөвхөн энэ нэг асуултыг боловсруул. Өмнөх чат болон өгөгдлийн мөрүүдийг ашиглахгүй.',
@@ -592,6 +684,7 @@ module.exports = async function handler(req, res) {
       production_type: intent.production_type ? safeText(intent.production_type, 60) : null,
       group_by: ['production_type','equipment','operator','material'].includes(intent.group_by) ? intent.group_by : 'production_type',
       sort_direction: intent.sort_direction === 'asc' ? 'asc' : 'desc',
+      status_scope: intent.status_scope === 'repair_stoppage' ? 'repair_stoppage' : 'all',
       range: resolveRange(intent, today)
     };
     if (plan.block_code && !/^BL[0-9A-Z-]{1,20}$/.test(plan.block_code)) {
