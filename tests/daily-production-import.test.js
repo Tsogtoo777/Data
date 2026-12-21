@@ -103,3 +103,11 @@ test('returns unknown production equipment for correction instead of guessing',(
   assert.equal(record.equipment_id,null);
   assert.ok(record.quality_flags.includes('unmatched_equipment'));
 });
+
+test('reads the final drilling hour from AD and AE columns beyond Z',()=>{
+  const wb=workbook();
+  wb.Sheets['Өрөм цагийн'].AD3={v:7};
+  wb.Sheets['Өрөм цагийн'].AE3={v:84};
+  const row=Core.parseWorkbook(wb,equipment,aliases).records.find(x=>x.source_sheet==='Өрөм цагийн'&&x.source_row===3);
+  assert.deepEqual(row.raw_data.hourly.find(x=>x.slot===12),{slot:12,holes:7,meters:84});
+});
