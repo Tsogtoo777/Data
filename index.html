@@ -643,6 +643,7 @@ nav{top:100px!important}
 <button data-page="equipmentUtilization">Техник ашиглалт</button>
 <button data-page="timeUtilization">Цаг ашиглалт</button>
 <button data-page="drillNews">Өрмийн мэдээ</button>
+<button data-page="aiAssistant">🤖 AI туслах</button>
 <button id="logoutButton" type="button" style="display:none">Гарах</button>
 </nav>
 <div id="quickToolbarQ6" style="display:none;gap:10px;align-items:end;flex-wrap:wrap;padding:12px 18px">
@@ -702,6 +703,75 @@ nav{top:100px!important}
 <section id="equipmentUtilization" style="display:none"><div id="equipmentUtilizationDashboard"></div></section>
 <section id="timeUtilization" style="display:none"><div id="timeUtilizationDashboard"></div></section>
 <section id="drillNews" style="display:none"></section>
+<section id="aiAssistant" style="display:none">
+<style id="aiAssistantStyles">
+#aiAssistant{max-width:1400px;margin:0 auto;padding:4px 0 30px;color:var(--ui-text,#edf0f4)}
+#aiAssistant .ai-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:4px 0 12px}
+#aiAssistant .ai-kicker{font-size:10px;font-weight:850;letter-spacing:1.4px;color:#ffad70}
+#aiAssistant h2{font-size:24px;margin:3px 0}
+#aiAssistant .ai-subtitle{font-size:12px;color:var(--ui-muted,#b1bac6);margin:3px 0;line-height:1.5}
+#aiAssistant .ai-readonly{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid #436b55;border-radius:99px;background:#1d3328;color:#a8e4b8;font-size:10px;font-weight:750}
+#aiAssistant .ai-chat{border:1px solid var(--ui-line,#414751);border-radius:13px;background:var(--ui-panel,#22262d);overflow:hidden}
+#aiAssistant .ai-messages{display:flex;flex-direction:column;gap:13px;min-height:340px;max-height:60vh;overflow:auto;padding:15px;scroll-behavior:smooth}
+#aiAssistant .ai-welcome{padding:13px;border:1px solid #444452;border-radius:10px;background:#252a34}
+#aiAssistant .ai-welcome strong{display:block;font-size:14px;margin-bottom:5px}
+#aiAssistant .ai-welcome p{margin:0;color:#b8c2cf;font-size:12px;line-height:1.55}
+#aiAssistant .ai-message{display:flex;flex-direction:column;gap:5px;max-width:min(900px,94%)}
+#aiAssistant .ai-message.user{align-self:flex-end;align-items:flex-end}
+#aiAssistant .ai-message.assistant{align-self:flex-start;width:100%}
+#aiAssistant .ai-message-label{font-size:10px;color:#9da8b7;font-weight:750}
+#aiAssistant .ai-bubble{padding:10px 12px;border:1px solid #424a56;border-radius:11px;background:#292f39;color:#edf0f4;font-size:13px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+#aiAssistant .ai-message.user .ai-bubble{background:#3b2c21;border-color:#79583e}
+#aiAssistant .ai-report{margin-top:7px;padding:12px;border:1px solid #414b58;border-radius:11px;background:#1c222b}
+#aiAssistant .ai-report-head{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+#aiAssistant .ai-report h3{font-size:14px;margin:0}
+#aiAssistant .ai-report-meta{font-size:10px;color:#aab5c4;margin-top:3px}
+#aiAssistant .ai-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:11px 0}
+#aiAssistant .ai-metric{min-width:0;padding:9px;border:1px solid #3c4653;border-radius:8px;background:#252c36}
+#aiAssistant .ai-metric small{display:block;color:#aeb8c6;font-size:10px}
+#aiAssistant .ai-metric strong{display:block;margin-top:3px;color:#f7c18d;font-size:19px;overflow-wrap:anywhere}
+#aiAssistant .ai-metric em{display:block;color:#9ea9b7;font-style:normal;font-size:10px}
+#aiAssistant .ai-table-wrap{overflow:auto;max-width:100%;margin-top:8px;border:1px solid #3b444f;border-radius:8px}
+#aiAssistant table{border-collapse:collapse;width:100%;font-size:11px;white-space:nowrap}
+#aiAssistant th,#aiAssistant td{padding:7px 9px;border-bottom:1px solid #39414c;text-align:left}
+#aiAssistant th{background:#2a313b;color:#bec9d7;position:sticky;top:0}
+#aiAssistant .ai-report-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+#aiAssistant .ai-report-actions button{font-size:11px}
+#aiAssistant .ai-source{margin-top:9px;color:#8996a6;font-size:10px}
+#aiAssistant .ai-composer{padding:12px;border-top:1px solid var(--ui-line,#414751);background:#1c2128}
+#aiAssistant .ai-composer textarea{width:100%;min-height:68px;max-height:180px;resize:vertical;border:1px solid #4b5665;border-radius:9px;background:#131820;color:#edf0f4;padding:10px;font:inherit;font-size:13px;line-height:1.5}
+#aiAssistant .ai-composer-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+#aiAssistant .ai-hint{font-size:10px;color:#9ba6b4}
+#aiAssistant #aiSend{min-width:112px}
+#aiAssistant #aiSend[disabled]{opacity:.6}
+#aiAssistant .ai-suggestions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+#aiAssistant .ai-suggestions button{font-size:10px;padding:6px 9px;border-radius:99px;background:#242c36}
+#aiAssistant .ai-typing{padding:8px 10px;color:#b7c2ce;font-size:11px}
+#aiAssistant .ai-error{color:#ffaaa5}
+@media(max-width:650px){#aiAssistant h2{font-size:21px}#aiAssistant .ai-messages{min-height:300px;max-height:58vh;padding:10px}#aiAssistant .ai-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#aiAssistant .ai-metric strong{font-size:17px}#aiAssistant .ai-message{max-width:100%}#aiAssistant .ai-composer{padding:10px}}
+</style>
+<div class="ai-head">
+ <div><div class="ai-kicker">DATA INTELLIGENCE</div><h2>AI туслах</h2><p class="ai-subtitle">Уурхайн бүртгэлийн мэдээллээс асууж, тооцоолол болон тайлан авна.</p></div>
+ <span class="ai-readonly">● Зөвхөн унших эрхтэй</span>
+</div>
+<div class="ai-chat">
+ <div id="aiMessages" class="ai-messages" aria-live="polite">
+  <div class="ai-welcome"><strong>Сайн байна уу. DATA туслах бэлэн байна.</strong><p>BL, түвшин, техник, оператор эсвэл хугацаагаа бичээд асуугаарай. Хариуг бодит бүртгэлээс тооцно. Таамгаар тоо хэлэхгүй.</p></div>
+ </div>
+ <div class="ai-composer">
+  <form id="aiForm">
+   <textarea id="aiQuestion" maxlength="600" placeholder="Жишээ: BL64 970 дээр энэ сард хэдэн тууш метр өрөмдсөн бэ?" required></textarea>
+   <div class="ai-composer-row"><span class="ai-hint">Enter · илгээх &nbsp; Shift + Enter · шинэ мөр</span><button id="aiSend" class="primary" type="submit">Асуух ↗</button></div>
+  </form>
+  <div class="ai-suggestions">
+   <button type="button" data-ai-prompt="BL64 970 дээр энэ сард хэдэн тууш метр өрөмдсөн бэ?">BL64 970 · Тууш метр</button>
+   <button type="button" data-ai-prompt="DR410-03 өнөөдөр ямар төлөвтэй байна вэ?">DR410-03 · Төлөв</button>
+   <button type="button" data-ai-prompt="Энэ сарын өрмийн бүтээлийг техникээр харьцуулж өг.">Сарын бүтээл · Техникээр</button>
+   <button type="button" data-ai-prompt="Өнөөдрийн техникийн ажилласан цагийг төлөвөөр нь харуул.">Өнөөдрийн цаг · Төлөвөөр</button>
+  </div>
+ </div>
+</div>
+</section>
 </main>
 <div id="msg"></div>
 <div id="statusModal" class="modal-backdrop">
@@ -1350,7 +1420,7 @@ function updateRegistryCounts(){
 function showPage(page) {
   if (isReadOnlyViewer() && ['eq','registries','production','handover','shiftReview'].includes(page)) page='dash';
   if (page === "registries" && !statusEditorU5()) { toast("Бүртгэлийн сан ашиглах эрх хүрэлцэхгүй."); page="dash"; }
-  ["dash","eq","registries","hour","production","report","allTimeline","shiftReview","handover","equipmentUtilization","timeUtilization","drillNews"].forEach(function(id) {
+  ["dash","eq","registries","hour","production","report","allTimeline","shiftReview","handover","equipmentUtilization","timeUtilization","drillNews","aiAssistant"].forEach(function(id) {
     document.getElementById(id).style.display = id === page ? "block" : "none";
   });
   // The Daily_Report_2026 Excel exporter is mounted as a sibling of #report
@@ -6363,6 +6433,98 @@ window.renderOperatorRegistry=render;
  function wrappedRender(){prior.apply(this,arguments);enhance();bindEvents();}
  wrappedRender.__editEnhanced=true;
  window.renderEquipmentRegistry=wrappedRender;
+})();
+</script>
+<script id="data-ai-assistant-client">
+(function(){
+ 'use strict';
+ const root=document.getElementById('aiAssistant');
+ if(!root||root.dataset.bound==='1')return;
+ root.dataset.bound='1';
+ const messages=root.querySelector('#aiMessages'),form=root.querySelector('#aiForm');
+ const input=root.querySelector('#aiQuestion'),sendButton=root.querySelector('#aiSend');
+ const history=[];
+ let latestReport=null;
+ function safe(value){return esc(value==null?'':String(value));}
+ function addUser(text){
+  const node=document.createElement('div');
+  node.className='ai-message user';
+  node.innerHTML='<div class="ai-message-label">Та</div><div class="ai-bubble">'+safe(text)+'</div>';
+  messages.append(node);messages.scrollTop=messages.scrollHeight;
+ }
+ function reportHtml(report){
+  if(!report)return '';
+  const metrics=Array.isArray(report.metrics)?report.metrics:[];
+  const rows=Array.isArray(report.rows)?report.rows:[];
+  const columns=rows.length?Object.keys(rows[0]):[];
+  const preview=Array.isArray(report.details)?report.details.slice(0,12):[];
+  const detailsColumns=preview.length?Object.keys(preview[0]):[];
+  const metricHtml=metrics.map(function(item){
+   return '<div class="ai-metric"><small>'+safe(item.label)+'</small><strong>'+safe(new Intl.NumberFormat('mn-MN',{maximumFractionDigits:3}).format(Number(item.value)||0))+'</strong><em>'+safe(item.unit||'')+'</em></div>';
+  }).join('');
+  const table=rows.length?'<div class="ai-table-wrap"><table><thead><tr>'+columns.map(function(key){return '<th>'+safe(key)+'</th>';}).join('')+'</tr></thead><tbody>'+rows.slice(0,30).map(function(row){return '<tr>'+columns.map(function(key){return '<td>'+safe(row[key])+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div>':'';
+  const detailTable=preview.length?'<details style="margin-top:9px"><summary style="cursor:pointer;color:#c3ccd7;font-size:11px">Дэлгэрэнгүй мөрүүд · эхний 12</summary><div class="ai-table-wrap"><table><thead><tr>'+detailsColumns.map(function(key){return '<th>'+safe(key)+'</th>';}).join('')+'</tr></thead><tbody>'+preview.map(function(row){return '<tr>'+detailsColumns.map(function(key){return '<td>'+safe(row[key])+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div></details>':'';
+  return '<section class="ai-report" data-ai-report><div class="ai-report-head"><div><h3>'+safe(report.title||'Тайлан')+'</h3><div class="ai-report-meta">'+safe(report.range?report.range.from+' – '+report.range.to:'Одоогийн мэдээлэл')+' · '+safe(report.location||'')+'</div></div><span class="ai-readonly">Бодит өгөгдөл</span></div>'+
+   (metricHtml?'<div class="ai-metrics">'+metricHtml+'</div>':'')+table+detailTable+
+   '<div class="ai-report-actions"><button type="button" data-ai-excel>Excel татах</button><button type="button" data-ai-pdf>PDF хэвлэх</button></div>'+
+   '<div class="ai-source">Эх сурвалж: '+safe(report.source||'DATA')+(report.truncated?' · Дэлгэрэнгүй мөрийн тоо хязгаартай.':'')+'</div></section>';
+ }
+ function addAssistant(answer,report,isError){
+  const node=document.createElement('div');
+  node.className='ai-message assistant';
+  node.innerHTML='<div class="ai-message-label">DATA туслах</div><div class="ai-bubble '+(isError?'ai-error':'')+'">'+safe(answer)+'</div>'+(report?reportHtml(report):'');
+  messages.append(node);messages.scrollTop=messages.scrollHeight;
+  if(report)latestReport=report;
+ }
+ function showTyping(){
+  const node=document.createElement('div');node.id='aiTyping';node.className='ai-typing';node.textContent='Бүртгэлээс мэдээлэл шалгаж байна…';
+  messages.append(node);messages.scrollTop=messages.scrollHeight;
+ }
+ async function ask(question){
+  if(sendButton.disabled)return;
+  const q=String(question||'').trim();if(!q)return;
+  const previous=history.slice(-6);
+  addUser(q);history.push({role:'user',content:q});
+  input.value='';sendButton.disabled=true;sendButton.textContent='Шалгаж байна…';showTyping();
+  try{
+   if(typeof authContext!=='function'||typeof refreshDataSession!=='function')throw new Error('DATA нэвтрэлтийн мэдээлэл олдсонгүй. Дахин нэвтэрнэ үү.');
+   const context=authContext(),session=await refreshDataSession(context);
+   const response=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},body:JSON.stringify({question:q,history:previous})});
+   const result=await response.json().catch(function(){return {};});
+   if(!response.ok)throw new Error(result.error||'Туслахтай холбогдож чадсангүй.');
+   const answer=String(result.answer||'Хариу ирсэнгүй.');
+   history.push({role:'assistant',content:answer});
+   addAssistant(answer,result.report||null,false);
+  }catch(error){addAssistant(error&&error.message?error.message:'Асуултыг боловсруулах үед алдаа гарлаа.',null,true);}
+  finally{const typing=root.querySelector('#aiTyping');if(typing)typing.remove();sendButton.disabled=false;sendButton.textContent='Асуух ↗';input.focus();}
+ }
+ form.addEventListener('submit',function(event){event.preventDefault();void ask(input.value);});
+ input.addEventListener('keydown',function(event){if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();form.requestSubmit();}});
+ root.querySelectorAll('[data-ai-prompt]').forEach(function(button){button.addEventListener('click',function(){input.value=button.dataset.aiPrompt||'';void ask(input.value);});});
+ function downloadExcel(report){
+  if(!window.XLSX)throw new Error('Excel экспортын сан ачаалсангүй.');
+  const workbook=XLSX.utils.book_new();
+  const summary=[['Тайлан',report.title||'DATA AI'],['Хугацаа',report.range?report.range.from+' – '+report.range.to:'Одоогийн мэдээлэл'],['Хариу',report.answer||'']];
+  (report.metrics||[]).forEach(function(item){summary.push([item.label,item.value,item.unit||'']);});
+  XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet(summary),'Нэгтгэл');
+  XLSX.utils.book_append_sheet(workbook,XLSX.utils.json_to_sheet(report.rows||[]),'Нэгтгэсэн');
+  if((report.details||[]).length)XLSX.utils.book_append_sheet(workbook,XLSX.utils.json_to_sheet(report.details),'Дэлгэрэнгүй');
+  XLSX.writeFile(workbook,'DATA_AI_'+new Date().toISOString().slice(0,10).replaceAll('-','')+'.xlsx');
+ }
+ function printPdf(report){
+  const popup=window.open('','_blank');
+  if(!popup)throw new Error('PDF хэвлэх цонх нээгдсэнгүй. Popup зөвшөөрнө үү.');
+  const metrics=(report.metrics||[]).map(function(item){return '<div class="metric"><small>'+safe(item.label)+'</small><b>'+safe(item.value)+' '+safe(item.unit||'')+'</b></div>';}).join('');
+  const rows=report.details&&report.details.length?report.details:(report.rows||[]);
+  const cols=rows.length?Object.keys(rows[0]):[];
+  const table=rows.length?'<table><thead><tr>'+cols.map(function(col){return '<th>'+safe(col)+'</th>';}).join('')+'</tr></thead><tbody>'+rows.map(function(row){return '<tr>'+cols.map(function(col){return '<td>'+safe(row[col])+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table>':'<p>Дэлгэрэнгүй мөр байхгүй.</p>';
+  const doc='<!doctype html><html lang="mn"><head><meta charset="utf-8"><title>'+safe(report.title||'DATA AI тайлан')+'</title><style>body{font:12px Arial,sans-serif;color:#18212b;padding:24px}h1{font-size:20px;margin:0 0 6px}.muted{color:#596579;font-size:11px}.answer{padding:10px;background:#f2f5f8;border-radius:8px;margin:14px 0;line-height:1.6}.metrics{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.metric{border:1px solid #d7dde5;border-radius:7px;padding:9px;min-width:110px}.metric small{display:block;color:#647084}.metric b{display:block;margin-top:4px;font-size:15px}table{border-collapse:collapse;width:100%;font-size:10px}th,td{border:1px solid #d7dde5;padding:6px;text-align:left}th{background:#edf1f5}@media print{body{padding:0}}</style></head><body><h1>'+safe(report.title||'DATA AI тайлан')+'</h1><div class="muted">'+safe(report.range?report.range.from+' – '+report.range.to:'Одоогийн мэдээлэл')+'</div><div class="answer">'+safe(report.answer||'')+'</div><div class="metrics">'+metrics+'</div>'+table+'<p class="muted">Эх сурвалж: '+safe(report.source||'DATA')+' · DATA AI</p><script>window.onload=function(){window.print();};<\/script></body></html>';
+  popup.document.open();popup.document.write(doc);popup.document.close();
+ }
+ root.addEventListener('click',function(event){
+  if(event.target.closest('[data-ai-excel]')&&latestReport){try{downloadExcel(latestReport);}catch(error){addAssistant(error.message,null,true);}}
+  if(event.target.closest('[data-ai-pdf]')&&latestReport){try{printPdf(latestReport);}catch(error){addAssistant(error.message,null,true);}}
+ });
 })();
 </script>
 </body>
