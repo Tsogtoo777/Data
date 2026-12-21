@@ -93,7 +93,7 @@ function buildQuestionPlan(question, parsedIntent, today) {
     result.clarifying_question = null;
   }
 
-  if (!repairQuestion && isEquipmentProductionQuestion(question)) {
+  if (!repairQuestion && !result.metric_focus && isEquipmentProductionQuestion(question)) {
     result.intent = 'production_summary';
     result.group_by = 'equipment';
     result.clarifying_question = null;
