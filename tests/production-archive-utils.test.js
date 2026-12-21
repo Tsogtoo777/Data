@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion, isVolumeMaterialQuestion } = require('../production-archive-utils');
+const { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion, isVolumeMaterialQuestion, extractMongolianDateRange, extractShiftScope, matchesShiftScope } = require('../production-archive-utils');
 
 test('haulage keeps рейс, м3 and тонн as separate units', () => {
   const report = summarizeArchiveRows([{
@@ -91,4 +91,40 @@ test('routes explicit m3 material breakdown requests away from drill reports',()
   assert.equal(selectArchiveSheet('drill_summary',question),SHEETS.HAULAGE);
   assert.equal(isVolumeMaterialQuestion('Өрмийн тууш метр, цооногийн тайлан'),false);
   assert.equal(selectArchiveSheet('drill_summary','Өрмийн цагийн метр, цооног'),SHEETS.DRILL_HOURLY);
+});
+
+test('extracts Mongolian inclusive date ranges with omitted and explicit year',()=>{
+  assert.deepEqual(
+    extractMongolianDateRange('10 сарын 1ээс 10ны шөнийн өрмийн бүтээлүүдийг явуул','2026-12-21'),
+    {date_from:'2026-10-01',date_to:'2026-10-10'}
+  );
+  assert.deepEqual(
+    extractMongolianDateRange('2025 оны 10-р сарын 1-нээс 10-ныг хүртэл','2026-12-21'),
+    {date_from:'2025-10-01',date_to:'2025-10-10'}
+  );
+  assert.deepEqual(
+    extractMongolianDateRange('10 сарын 1-10','2026-12-21'),
+    {date_from:'2026-10-01',date_to:'2026-10-10'}
+  );
+  assert.deepEqual(
+    extractMongolianDateRange('2026-10-01 – 2026-10-10','2026-12-21'),
+    {date_from:'2026-10-01',date_to:'2026-10-10'}
+  );
+  assert.deepEqual(
+    extractMongolianDateRange('9 сарын 9ны мэдээ байна уу','2026-12-21'),
+    {date_from:'2026-09-09',date_to:'2026-09-09'}
+  );
+  assert.equal(extractMongolianDateRange('2026 оны 2 сарын 30','2026-12-21'),null);
+});
+
+test('extracts and applies day or night shift labels',()=>{
+  assert.equal(extractShiftScope('10 сарын 1ээс 10ны шөнийн өрмийн бүтээлүүдийг явуул'),'night');
+  assert.equal(extractShiftScope('10 сарын 1-10 өдрийн ээлжийн өрмийн бүтээл'),'day');
+  assert.equal(extractShiftScope('10 сарын 1-10 өрмийн бүтээл'),null);
+  assert.equal(matchesShiftScope('шөнө','night'),true);
+  assert.equal(matchesShiftScope('Шөнийн ээлж','night'),true);
+  assert.equal(matchesShiftScope('өдөр','night'),false);
+  assert.equal(matchesShiftScope('Өдрийн ээлж','day'),true);
+  assert.equal(matchesShiftScope('шөнө','day'),false);
+  assert.equal(matchesShiftScope('өдөр',null),true);
 });

@@ -1,5 +1,5 @@
 'use strict';
-const { SHEETS, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion, isVolumeMaterialQuestion } = require('../production-archive-utils');
+const { SHEETS, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion, isVolumeMaterialQuestion, extractMongolianDateRange, extractShiftScope, matchesShiftScope } = require('../production-archive-utils');
 const SUPABASE_URL = 'https://vchffwfkqcscyjwjrwge.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_sxW6qob3dT2O1vrCTBxZVw_6zs5HZTN';
 const AI_MODEL = 'openai/gpt-oss-20b';
@@ -284,6 +284,12 @@ async function productionReport(plan, token, equipment) {
   if (plan.block_code) params.block_code = 'eq.' + plan.block_code;
   if (plan.level_name) params.level_name = 'eq.' + plan.level_name;
   if (plan.intent === 'drill_summary') params.measure_type = 'eq.тууш метр';
+  if (plan.shift_scope) {
+    const hours = plan.shift_scope === 'night'
+      ? [19,20,21,22,23,0,1,2,3,4,5,6]
+      : [7,8,9,10,11,12,13,14,15,16,17,18];
+    params.hour_slot = 'in.(' + hours.join(',') + ')';
+  }
   if (plan.production_type) params.production_type = 'eq.' + plan.production_type;
 
   let matched = [];
@@ -322,6 +328,7 @@ async function productionReport(plan, token, equipment) {
   const result = results[0];
   const archiveResult = results[1];
   const archiveRows = archiveResult.rows.filter(function(row) {
+    if (!matchesShiftScope(row.shift_name, plan.shift_scope)) return false;
     if (plan.level_name) {
       const location = safeText(row.raw_data && row.raw_data.location || '', 80).toLocaleUpperCase();
       if (!location.includes(String(plan.level_name).toLocaleUpperCase())) return false;
@@ -349,16 +356,19 @@ async function productionReport(plan, token, equipment) {
   const byMaterial = groupRows(rows, ['material_type']);
   const place = locationLabel(plan);
   const rangeText = plan.range.from + ' – ' + plan.range.to;
+  const shiftText = plan.shift_scope === 'night' ? 'шөнийн ээлжийн ' :
+    (plan.shift_scope === 'day' ? 'өдрийн ээлжийн ' : '');
+  const periodText = plan.shift_scope ? ' хугацааны ' + shiftText : ' хугацаанд ';
   const archiveAnswer = archiveSummary.rowCount
     ? ' Excel архивын «' + plan.archive_sheet + '» эх сурвалжид ' + archiveSummary.summaryText + ' байна. Энэ дүнг DATA цагийн бүртгэлтэй нэмж тооцоогүй.'
     : '';
   let answer;
   if (plan.intent === 'drill_summary') {
-    answer = (place ? place + ' байршилд ' : '') + rangeText + ' хугацаанд ' +
+    answer = (place ? place + ' байршилд ' : '') + rangeText + periodText +
       formatNumber(amount, 2) + ' м тууш метр бүртгэгдсэн байна.';
   } else {
     const measureText = byMeasure.map(function(row) { return row.name + ': ' + formatNumber(row.amount, 2); }).join('; ');
-    answer = (place ? place + ' байршилд ' : '') + rangeText + ' хугацаанд ' + rows.length + ' мөр бүтээлийн бүртгэл байна.' +
+    answer = (place ? place + ' байршилд ' : '') + rangeText + periodText + rows.length + ' мөр бүтээлийн бүртгэл байна.' +
       (measureText ? ' Нэгжээр: ' + measureText + '.' : '');
   }
   let tableRows;
@@ -371,7 +381,7 @@ async function productionReport(plan, token, equipment) {
         .reduce(function(sum, row) { return sum + Number(row['Нийт бүтээл'] || 0); }, 0);
       unitSummaries.push(unit + ': ' + formatNumber(total, 2));
     });
-    answer = (place ? place + ' байршилд ' : '') + rangeText + ' хугацаанд техник тус бүрийн бүтээлийг хэмжих нэгжээр салгаж ' +
+    answer = (place ? place + ' байршилд ' : '') + rangeText + periodText + 'техник тус бүрийн бүтээлийг хэмжих нэгжээр салгаж ' +
       (plan.sort_direction === 'asc' ? 'багаас их рүү' : 'ихээс бага руу') + ' эрэмбэллээ. ' + unitSummaries.join('; ') +
       '. Өөр өөр хэмжих нэгжийг хооронд нь нэмээгүй.';
   } else {
@@ -421,6 +431,7 @@ async function productionReport(plan, token, equipment) {
     title: plan.intent === 'drill_summary' ? 'Өрмийн тууш метрийн тайлан' : 'Бүтээлийн нэгтгэл',
     answer: answer,
     range: plan.range,
+    shift_scope: plan.shift_scope || 'all',
     location: place || 'Бүх байршил',
     metrics: metrics,
     archive: {
@@ -775,30 +786,6 @@ function findMentionedEquipment(equipment, question) {
   return Array.from(found.values());
 }
 
-function extractMongolianDateRange(question, today) {
-  const q = String(question || '').normalize('NFKC').toLocaleLowerCase();
-  let year = Number(String(today).slice(0, 4));
-  let month = null;
-  let day = null;
-
-  const iso = q.match(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/u);
-  if (iso) {
-    year = Number(iso[1]);
-    month = Number(iso[2]);
-    day = Number(iso[3]);
-  } else {
-    const mongolian = q.match(/(?:(20\d{2})\s*оны?\s*)?(\d{1,2})\s*[-–]?\s*р?\s*сарын\s*(\d{1,2})/u);
-    if (!mongolian) return null;
-    if (mongolian[1]) year = Number(mongolian[1]);
-    month = Number(mongolian[2]);
-    day = Number(mongolian[3]);
-  }
-
-  const value = String(year).padStart(4, '0') + '-' +
-    String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
-  return isDate(value) ? { date_from: value, date_to: value } : null;
-}
-
 function applyDeterministicQuestionRules(question, parsed, today) {
   const result = Object.assign({}, parsed || {});
   const q = String(question || '').normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
@@ -817,13 +804,16 @@ function applyDeterministicQuestionRules(question, parsed, today) {
   if (specificDate) {
     result.date_from = specificDate.date_from;
     result.date_to = specificDate.date_to;
-    // A past-day repair query is a historical event report, not a current-status lookup.
+    // A past-period repair query is a historical event report, not a current-status lookup.
     if (repairQuestion) {
       result.intent = 'equipment_time';
       result.status_scope = 'repair_stoppage';
       result.clarifying_question = null;
     }
   }
+
+  const shiftScope = extractShiftScope(question);
+  if (shiftScope) result.shift_scope = shiftScope;
 
   // A dated "мэдээ/бүртгэл байна уу?" question is a production-record lookup,
   // not unsupported small talk. Default to the daily haulage archive source.
@@ -928,6 +918,7 @@ module.exports = async function handler(req, res) {
       group_by: ['production_type','equipment','operator','material'].includes(intent.group_by) ? intent.group_by : 'production_type',
       sort_direction: intent.sort_direction === 'asc' ? 'asc' : 'desc',
       status_scope: intent.status_scope === 'repair_stoppage' ? 'repair_stoppage' : 'all',
+      shift_scope: ['night','day'].includes(intent.shift_scope) ? intent.shift_scope : null,
       archive_sheet: selectArchiveSheet(intent.intent, question),
       range: resolveRange(intent, today)
     };

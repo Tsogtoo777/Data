@@ -33,6 +33,64 @@ function hourOfSlot(slot, shift) {
   const base = text(shift).toLocaleLowerCase() === 'шөнө' ? 19 : 7;
   return (base + n - 1) % 24;
 }
+
+function isValidArchiveDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(value)) return false;
+  const parts = value.split('-').map(Number);
+  const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  return date.getUTCFullYear() === parts[0] &&
+    date.getUTCMonth() === parts[1] - 1 &&
+    date.getUTCDate() === parts[2];
+}
+
+function extractMongolianDateRange(question, today) {
+  const q = text(question).normalize('NFKC').toLocaleLowerCase();
+  const currentYear = Number(String(today).slice(0, 4));
+  const isoMatches = Array.from(q.matchAll(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/gu));
+  if (isoMatches.length) {
+    const first = isoMatches[0];
+    const last = isoMatches.length > 1 ? isoMatches[1] : first;
+    const from = String(Number(first[1])).padStart(4, '0') + '-' +
+      String(Number(first[2])).padStart(2, '0') + '-' + String(Number(first[3])).padStart(2, '0');
+    const to = String(Number(last[1])).padStart(4, '0') + '-' +
+      String(Number(last[2])).padStart(2, '0') + '-' + String(Number(last[3])).padStart(2, '0');
+    return isValidArchiveDate(from) && isValidArchiveDate(to) && from <= to
+      ? { date_from: from, date_to: to }
+      : null;
+  }
+
+  const monthMatch = q.match(/(?:(20\d{2})\s*оны?\s*)?(\d{1,2})\s*[-–]?\s*р?\s*сарын\s*/u);
+  if (!monthMatch) return null;
+  const year = monthMatch[1] ? Number(monthMatch[1]) : currentYear;
+  const month = Number(monthMatch[2]);
+  const rest = q.slice(monthMatch[0].length);
+  const rangeMatch = rest.match(/^(\d{1,2})\s*(?:(?:-?\s*(?:нээс|наас|аас|ээс|хүртэл))|[-–—])\s*(\d{1,2})/u);
+  const firstDayMatch = rest.match(/^(\d{1,2})/u);
+  if (!firstDayMatch) return null;
+
+  const fromDay = Number(firstDayMatch[1]);
+  const toDay = rangeMatch ? Number(rangeMatch[2]) : fromDay;
+  const from = String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0') + '-' + String(fromDay).padStart(2, '0');
+  const to = String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0') + '-' + String(toDay).padStart(2, '0');
+  return isValidArchiveDate(from) && isValidArchiveDate(to) && from <= to
+    ? { date_from: from, date_to: to }
+    : null;
+}
+
+function extractShiftScope(question) {
+  const q = text(question).normalize('NFKC').toLocaleLowerCase();
+  if (/шөн|night\s*shift|night/u.test(q)) return 'night';
+  if (/өдрийн\s*(?:ээлж|бүтээл|мэдээ)|өдөр\s*ээлж|day\s*shift/u.test(q)) return 'day';
+  return null;
+}
+
+function matchesShiftScope(shiftName, scope) {
+  if (!scope) return true;
+  const value = text(shiftName).normalize('NFKC').toLocaleLowerCase();
+  if (scope === 'night') return /шөн|night/u.test(value);
+  if (scope === 'day') return /өдөр|day/u.test(value);
+  return true;
+}
 function selectArchiveSheet(intent, question) {
   const q = text(question).normalize('NFKC').toLocaleLowerCase();
   if (isVolumeMaterialQuestion(question)) return SHEETS.HAULAGE;
@@ -296,4 +354,4 @@ function isVolumeMaterialQuestion(question) {
   return hasVolumeUnit && asksBreakdown;
 }
 
-module.exports = { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion, isVolumeMaterialQuestion };
+module.exports = { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion, isVolumeMaterialQuestion, extractMongolianDateRange, extractShiftScope, matchesShiftScope };
