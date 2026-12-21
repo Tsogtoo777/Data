@@ -170,7 +170,7 @@
         return '<div class="ear-hour"><i style="height:'+height+'px" title="'+esc(fmt(v,1))+'"></i><small>'+esc(x.hour)+'</small></div>';
       }).join('')+'</div>';
     }
-    return '<section class="ear-source"><div class="ear-source-head"><strong>'+esc(summary.label)+'</strong><small>'+fmt(rows.length,0)+' эх мөр · '+esc(summary.headline)+'</small></div>'+
+    return '<section class="ear-source"><div class="ear-source-head"><strong>'+esc(summary.label||sheet)+'</strong><small>'+fmt(rows.length,0)+' эх мөр · '+esc(summary.headline||summary.summaryText||'Мэдээлэл алга')+'</small></div>'+
       '<div class="ear-kpis">'+metrics+'</div>'+bars+tableFor(detailRows,columns)+'</section>';
   }
   function render(){
