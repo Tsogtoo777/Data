@@ -282,9 +282,9 @@ function summarizeArchiveRows(inputRows, sheet) {
 
 function isDatedProductionRecordQuestion(question, intent, hasDate) {
   if (!hasDate || intent !== 'unsupported') return false;
-  const q = text(question).normalize('NFKC').toLocaleLowerCase().replace(/\\s+/g, ' ').trim();
+  const q = text(question).normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
   const mentionsRecord = /мэдээ|мэдээлэл|бүртгэл|бүтээл|тайлан/u.test(q);
-  const asksForRecord = /байна\\s*уу|байгаа\\s*юу|байсан\\s*уу|харуул|үзүүл|олдох|олдсон|өг/u.test(q);
+  const asksForRecord = /байна\s*уу|байгаа\s*юу|байсан\s*уу|харуул|үзүүл|олдох|олдсон|өг/u.test(q);
   return mentionsRecord && asksForRecord;
 }
 
