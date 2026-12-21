@@ -1,0 +1,78 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet } = require('../production-archive-utils');
+
+test('haulage keeps рейс, м3 and тонн as separate units', () => {
+  const report = summarizeArchiveRows([{
+    production_date:'2026-01-01',shift_name:'өдөр',equipment_id:21,equipment_name:'830-320',
+    raw_data:{materials:[
+      {name:'Хөрс',trips:3,quantity:240,unit:'м³'},
+      {name:'Сульфидын хүдэр',trips:2,quantity:50,unit:'тн'}
+    ]}
+  }],SHEETS.HAULAGE);
+  assert.equal(report.rowCount,1);
+  assert.equal(report.metrics.find(x=>x.label==='Excel · Рейс').value,5);
+  assert.equal(report.metrics.find(x=>x.label==='Excel · Эзлэхүүн').value,240);
+  assert.equal(report.metrics.find(x=>x.label==='Excel · Хүдэр').value,50);
+  assert.equal(report.rows.length,2);
+});
+
+test('daily drill summary keeps drilling and restoration separate', () => {
+  const report = summarizeArchiveRows([{
+    production_date:'2026-02-01',equipment_id:23,equipment_name:'DR410-03',
+    raw_data:{drilled_holes:44,drilled_meters:459,restored_holes:2,restored_meters:18}
+  }],SHEETS.DRILL_DAILY);
+  assert.equal(report.metrics.find(x=>x.label==='Excel · Өрөмдсөн метр').value,459);
+  assert.equal(report.metrics.find(x=>x.label==='Excel · Сэргээсэн метр').value,18);
+  assert.equal(report.rows[0]['Өрөмдсөн метр'],459);
+});
+
+test('drill hourly breakdown maps day and night slot labels without combining daily data', () => {
+  assert.equal(hourOfSlot(1,'өдөр'),7);
+  assert.equal(hourOfSlot(12,'өдөр'),18);
+  assert.equal(hourOfSlot(1,'шөнө'),19);
+  assert.equal(hourOfSlot(6,'шөнө'),0);
+  assert.equal(hourOfSlot(12,'шөнө'),6);
+  const report = summarizeArchiveRows([{
+    production_date:'2026-10-01',shift_name:'шөнө',equipment_id:23,
+    raw_data:{total_holes:4,total_meters:48,hourly:[{slot:1,holes:2,meters:24},{slot:2,holes:2,meters:24}]}
+  }],SHEETS.DRILL_HOURLY);
+  assert.equal(report.metrics.find(x=>x.label==='Excel · Цагийн метр').value,48);
+  assert.equal(report.rows[0]['Цаг'],'19:00');
+});
+
+test('excavator hourly report keeps soil BCM and ore tonnes separate', () => {
+  const report = summarizeArchiveRows([{
+    production_date:'2026-10-02',shift_name:'өдөр',equipment_id:6,
+    raw_data:{total_trips:10,total_bcm:840,soil_trips:8,soil_bcm:672,ore_trips:2,ore_tonnes:168,hourly_trips:[{slot:1,trips:3}]}
+  }],SHEETS.EXCAVATOR_HOURLY);
+  assert.equal(report.metrics.find(x=>x.label==='Excel · Цагийн рейс').value,10);
+  assert.equal(report.metrics.find(x=>x.label==='Excel · Хөрсний BCM').value,672);
+  assert.equal(report.metrics.find(x=>x.label==='Excel · Хүдрийн тонн').value,168);
+  assert.equal(report.rows[0]['Рейс'],3);
+});
+
+test('empty sources return a clear zero-row summary', () => {
+  const report = summarizeArchiveRows([],SHEETS.HAULAGE);
+  assert.equal(report.rowCount,0);
+  assert.equal(report.details.length,0);
+  assert.match(report.summaryText,/мөр олдсонгүй/);
+});
+
+test('routes normal drilling questions to daily drill archive',()=>{
+  assert.equal(selectArchiveSheet('drill_summary','Өрмийн нийт бүтээл'),SHEETS.DRILL_DAILY);
+});
+test('routes hourly drilling questions to hourly drill archive',()=>{
+  assert.equal(selectArchiveSheet('drill_summary','Өрмийн цагийн метр, цооног'),SHEETS.DRILL_HOURLY);
+});
+test('routes excavator hourly trips to excavator hourly archive',()=>{
+  assert.equal(selectArchiveSheet('production_summary','Экскаваторын цагийн рейс'),SHEETS.EXCAVATOR_HOURLY);
+});
+test('routes normal material and haulage questions to haulage archive',()=>{
+  assert.equal(selectArchiveSheet('production_summary','Хөрсний рейс, хүдэр тонн'),SHEETS.HAULAGE);
+});
+
+test('routes explicit drill production questions to the drill archive even if intent is generic',()=>{
+  assert.equal(selectArchiveSheet('production_summary','Өрөмдсөн метр, цооногийн бүтээл'),SHEETS.DRILL_DAILY);
+});
