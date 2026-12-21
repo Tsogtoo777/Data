@@ -813,7 +813,7 @@ module.exports = async function handler(req, res) {
 
     const now = Date.now();
     const recent = (RATE_LIMIT.get(user.id) || []).filter(function(stamp) { return now - stamp < 60000; });
-    if (recent.length >= 3) return send(res, 429, { error: 'Туршилтын үед нэг минутанд 3 хүртэл асуулт илгээх боломжтой.' });
+    if (recent.length >= 3) return send(res, 429, { error: 'Нэг минутанд 3 хүртэл асуулт илгээх боломжтой.' });
     recent.push(now);
     RATE_LIMIT.set(user.id, recent);
 
@@ -824,7 +824,7 @@ module.exports = async function handler(req, res) {
     }
 
     const apiKey = process.env.GROQ_API_KEY;
-    if (!apiKey) return send(res, 503, { error: 'Groq API key тохируулагдаагүй байна. Vercel Preview орчинд GROQ_API_KEY нэмнэ үү.' });
+    if (!apiKey) return send(res, 503, { error: 'Groq API key тохируулагдаагүй байна. Vercel-ийн тухайн орчны Environment Variables тохиргоог шалгана уу.' });
 
     const today = localDate(new Date());
     const equipment = await loadEquipment(token);
