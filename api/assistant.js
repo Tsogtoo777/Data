@@ -5,6 +5,7 @@ const { getAiProviderConfig, requestStructuredCompletion } = require('../ai-prov
 const { findMentionedEquipment } = require('../equipment-lookup');
 const { buildFollowUpPlan, isContextResetQuestion } = require('../assistant-conversation');
 const { answerMiningKnowledgeQuestion } = require('../mining-knowledge');
+const { buildMasterProductionPlan, matchMasterName, summarizeMasterProduction } = require('../master-production');
 const SUPABASE_URL = 'https://vchffwfkqcscyjwjrwge.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_sxW6qob3dT2O1vrCTBxZVw_6zs5HZTN';
 const PAGE_SIZE = 1000;
@@ -141,6 +142,7 @@ function makeAssistantContext(plan) {
     block_code: plan.block_code || null,
     level_name: plan.level_name || null,
     equipment_query: plan.equipment_query || null,
+    master_query: plan.master_query || null,
     production_type: plan.production_type || null,
     group_by: plan.group_by || 'production_type',
     sort_direction: plan.sort_direction || 'desc',
@@ -475,6 +477,130 @@ async function productionReport(plan, token, equipment) {
     source: 'DATA production_logs + Excel archive (source totals kept separate)'
   };
 }
+async function masterProductionReport(plan, token, question) {
+  let masterName = plan.master_query || null;
+  let candidateResult = null;
+  if (!masterName) {
+    candidateResult = await supabaseRows('ets_daily_report_source_rows_v1', {
+      select: 'shift_master',
+      shift_master: 'not.is.null',
+      and: '(production_date.gte.' + plan.range.from + ',production_date.lte.' + plan.range.to + ')',
+      order: 'shift_master.asc'
+    }, token, MAX_ROWS);
+    const names = Array.from(new Set(candidateResult.rows
+      .map(function(row) { return safeText(row.shift_master, 160); })
+      .filter(Boolean)));
+    const match = matchMasterName(question, names);
+    if (!match.name) {
+      const answer = match.matches.length
+        ? 'Нэрийг тодруулна уу. "' + match.matches.join('", "') + '" гэсэн хэд хэдэн мастер таарч байна. Овог, нэрийн эхний үсгийг бүтнээр бичээрэй.'
+        : (names.length
+          ? 'Энэ хугацаанд дараах мастерын нэрс бүртгэлтэй байна: ' + names.join(', ') + '. Аль мастерын бүтээлийг харах вэ?'
+          : 'Сонгосон хугацаанд мастерын нэртэй бүтээлийн архив олдсонгүй.');
+      return { kind: 'clarification', answer: answer, report: null, assistant_context: null };
+    }
+    masterName = match.name;
+  }
+
+  const select = 'source_sheet,source_row,production_date,shift_name,shift_master,equipment_name,equipment_id,operator_name,related_equipment_name,related_equipment_id,activity_type,material_type,block_code,raw_data,quality_flags';
+  const common = {
+    select: select,
+    shift_master: 'eq.' + masterName,
+    and: '(production_date.gte.' + plan.range.from + ',production_date.lte.' + plan.range.to + ')',
+    order: 'production_date.asc,source_row.asc'
+  };
+  const haulageParams = Object.assign({}, common, { source_sheet: 'eq.' + SHEETS.HAULAGE });
+  const drillParams = Object.assign({}, common, { source_sheet: 'eq.' + SHEETS.DRILL_HOURLY });
+  if (plan.block_code) {
+    haulageParams.block_code = 'ilike.' + plan.block_code + '*';
+    drillParams.block_code = 'ilike.' + plan.block_code + '*';
+  }
+
+  const results = await Promise.all([
+    supabaseRows('ets_daily_report_source_rows_v1', haulageParams, token, MAX_ROWS),
+    supabaseRows('ets_daily_report_source_rows_v1', drillParams, token, MAX_ROWS)
+  ]);
+  function filterRows(rows) {
+    return rows.filter(function(row) {
+      if (!matchesBlockCode(row.block_code, plan.block_code)) return false;
+      if (!matchesShiftScope(row.shift_name, plan.shift_scope)) return false;
+      if (plan.level_name) {
+        const location = safeText(row.raw_data && row.raw_data.location || '', 80).toLocaleUpperCase();
+        if (!location.includes(String(plan.level_name).toLocaleUpperCase())) return false;
+      }
+      return true;
+    });
+  }
+  const haulageRows = filterRows(results[0].rows);
+  const drillRows = filterRows(results[1].rows);
+  if (!haulageRows.length && !drillRows.length) {
+    return Object.assign(noResult(
+      'Мастерын бүтээл олдсонгүй',
+      masterName + ' мастерын ' + plan.range.from + ' – ' + plan.range.to +
+        ' хугацаанд бүтээлийн мөр олдсонгүй.',
+      plan.range
+    ), { assistant_context: Object.assign({}, makeAssistantContext(plan), { master_query: masterName }) });
+  }
+
+  plan.master_query = masterName;
+  const summary = summarizeMasterProduction(haulageRows, drillRows);
+  const haulageSummary = summarizeArchiveRows(haulageRows, SHEETS.HAULAGE);
+  const drillSummary = summarizeArchiveRows(drillRows, SHEETS.DRILL_HOURLY);
+  const details = haulageSummary.details.map(function(row) {
+    return Object.assign({ 'Уулын мастер': masterName }, row);
+  }).concat(drillSummary.details.map(function(row) {
+    return Object.assign({ 'Уулын мастер': masterName }, row);
+  })).slice(0, 5000);
+  const rangeText = plan.range.from + ' – ' + plan.range.to;
+  const metrics = [
+    { label: 'Уулын мастер · Бүртгэлийн мөр', value: summary.haulageRowCount, unit: 'мөр' },
+    { label: 'Уулын мастер · Техник', value: summary.equipmentCount, unit: 'техник' },
+    { label: 'Уулын бүтээл · Рейс', value: summary.trips, unit: 'рейс' },
+    { label: 'Уулын бүтээл · Хүдэр', value: summary.tonnes, unit: 'тн' },
+    { label: 'Уулын бүтээл · Эзлэхүүн', value: summary.volume, unit: 'м³' },
+    { label: 'Өрмийн бүртгэл · Мөр', value: summary.drillRowCount, unit: 'мөр' },
+    { label: 'Өрмийн бүтээл · Өрөмдсөн', value: summary.drilledMeters, unit: 'м' },
+    { label: 'Өрмийн бүтээл · Сэргээсэн', value: summary.restoredMeters, unit: 'м' },
+    { label: 'Өрөмдсөн цооног', value: summary.drilledHoles, unit: 'ш' },
+    { label: 'Сэргээсэн цооног', value: summary.restoredHoles, unit: 'ш' }
+  ];
+  const answer = masterName + ' уулын мастер ' + rangeText + ' хугацаанд ' +
+    summary.haulageRowCount + ' уулын бүтээлийн мөр, ' + summary.drillRowCount +
+    ' өрмийн цагийн мөрт хариуцагчаар бүртгэгдсэн байна. ' +
+    'Уулын бүтээл: ' + formatNumber(summary.trips, 0) + ' рейс, ' +
+    formatNumber(summary.tonnes, 2) + ' тн хүдэр, ' +
+    formatNumber(summary.volume, 2) + ' м³. ' +
+    'Өрөмдлөг: ' + formatNumber(summary.drilledMeters, 2) + ' м өрөмдсөн, ' +
+    formatNumber(summary.restoredMeters, 2) + ' м сэргээсэн байна. ' +
+    'Цагийн экскаваторын sheet-ийг уулын бүтээлийн өдөр тутмын sheet-тэй давхар тоолохоос сэргийлж нийлбэрт оруулаагүй. DATA-ийн live цагийн бүртгэлийг Excel архивтай нийлүүлээгүй.';
+
+  return {
+    kind: 'master_production',
+    title: masterName + ' мастерын бүтээлийн тайлан',
+    answer: answer,
+    range: plan.range,
+    shift_scope: plan.shift_scope || 'all',
+    location: locationLabel(plan) || 'Бүх байршил',
+    metrics: metrics,
+    archive: {
+      source_sheet: SHEETS.HAULAGE + ' + ' + SHEETS.DRILL_HOURLY,
+      row_count: haulageRows.length + drillRows.length,
+      summary: haulageSummary.summaryText + '; ' + drillSummary.summaryText,
+      rows: summary.rows,
+      details_count: haulageSummary.details.length + drillSummary.details.length
+    },
+    rows: summary.rows,
+    details: details,
+    breakdowns: {
+      equipment: summary.rows,
+      haulage: haulageSummary.rows,
+      drilling: drillSummary.rows
+    },
+    truncated: results[0].truncated || results[1].truncated || details.length >= 5000,
+    source: 'Excel archive · master-filtered production (daily haulage + hourly drilling; no live DATA merge)'
+  };
+}
+
 async function equipmentStatusReport(plan, token, equipment) {
   let matched = plan.equipment_query ? findEquipment(equipment, plan.equipment_query) : equipment;
   if (plan.equipment_query && !matched.length) return noResult('Техник олдсонгүй', '"' + plan.equipment_query + '" нэртэй техник олдсонгүй.', null);
@@ -838,8 +964,9 @@ module.exports = async function handler(req, res) {
     // Resolve high-confidence Mongolian report questions locally first.
     // This reduces provider usage and keeps common reports available during
     // temporary model outages or free-tier throttling.
-    const followUpIntent = buildFollowUpPlan(question, body.context, equipment, today);
-    const deterministicIntent = followUpIntent || buildDeterministicQuestionPlan(question, today);
+    const directMasterIntent = buildMasterProductionPlan(question, today);
+    const followUpIntent = directMasterIntent ? null : buildFollowUpPlan(question, body.context, equipment, today);
+    const deterministicIntent = followUpIntent || directMasterIntent || buildDeterministicQuestionPlan(question, today);
     let intent = deterministicIntent;
     if (!intent) {
       if (process.env.DATA_AI_ENABLED !== 'true' && process.env.DATA_AI_FREE_MODEL_ENABLED !== 'true') {
@@ -856,7 +983,7 @@ module.exports = async function handler(req, res) {
       const parsedIntent = await parseIntent(redacted.text, providerConfig, today);
       intent = buildQuestionPlan(question, parsedIntent, today);
     }
-    const mentionedEquipment = findMentionedEquipment(equipment, question);
+    const mentionedEquipment = intent.intent === 'master_production' ? [] : findMentionedEquipment(equipment, question);
     if (mentionedEquipment.length > 1) {
       return send(res, 200, {
         ok: true,
@@ -878,6 +1005,7 @@ module.exports = async function handler(req, res) {
       block_code: intent.block_code ? restoreMaskedValue(intent.block_code, redacted.masks).toUpperCase() : null,
       level_name: intent.level_name ? restoreMaskedValue(intent.level_name, redacted.masks) : null,
       equipment_query: intent.equipment_query ? restoreMaskedValue(intent.equipment_query, redacted.masks) : null,
+      master_query: intent.master_query ? safeText(intent.master_query, 160) : null,
       production_type: intent.production_type ? safeText(intent.production_type, 60) : null,
       group_by: ['production_type','equipment','operator','material'].includes(intent.group_by) ? intent.group_by : 'production_type',
       sort_direction: intent.sort_direction === 'asc' ? 'asc' : 'desc',
@@ -887,6 +1015,9 @@ module.exports = async function handler(req, res) {
       archive_sheet: Object.values(SHEETS).includes(intent.archive_sheet) ? intent.archive_sheet : SHEETS.HAULAGE,
       range: resolveRange(intent, today)
     };
+    if (plan.intent === 'master_production' && (!intent.date_from || !intent.date_to)) {
+      return send(res, 200, { ok: true, kind: 'clarification', answer: 'Уулын мастерын бүтээлийг харах хугацаагаа заана уу. Жишээ нь: “Д.Од уулын мастерын 10 сарын бүтээл”.', report: null, assistant_context: null });
+    }
     if (plan.block_code && !/^BL[0-9A-Z-]{1,20}$/.test(plan.block_code)) {
       return send(res, 200, { ok: true, kind: 'clarification', answer: 'BL дугаарыг жишээ нь BL64 хэлбэрээр оруулна уу.', report: null });
     }
@@ -894,11 +1025,12 @@ module.exports = async function handler(req, res) {
       plan.production_type = null;
     }
     let report;
-    if (plan.intent === 'drill_summary' || plan.intent === 'production_summary') report = await productionReport(plan, token, equipment);
+    if (plan.intent === 'master_production') report = await masterProductionReport(plan, token, question);
+    else if (plan.intent === 'drill_summary' || plan.intent === 'production_summary') report = await productionReport(plan, token, equipment);
     else if (plan.intent === 'equipment_status') report = await equipmentStatusReport(plan, token, equipment);
     else if (plan.intent === 'equipment_time') report = await equipmentTimeReport(plan, token, equipment);
     else return send(res, 200, { ok: true, kind: 'unsupported', answer: 'Энэ төрлийн тайлан эхний хувилбарт холбогдоогүй байна.', report: null });
-    return send(res, 200, { ok: true, kind: report.kind, answer: report.answer, report: report, assistant_context: makeAssistantContext(plan) });
+    return send(res, 200, { ok: true, kind: report.kind, answer: report.answer, report: report, assistant_context: Object.prototype.hasOwnProperty.call(report, 'assistant_context') ? report.assistant_context : makeAssistantContext(plan) });
   } catch (error) {
     const timedOut = error && (error.name === 'TimeoutError' || error.name === 'AbortError');
     const status = timedOut ? 504 :
