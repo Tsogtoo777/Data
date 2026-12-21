@@ -93,6 +93,11 @@ function normalizeAssistantContext(raw, equipment, today) {
   };
 }
 
+function isContextResetQuestion(question) {
+  const q = cleanText(question, 200).normalize('NFKC').toLocaleLowerCase();
+  return /^(?:шинээр эхэлье|шинэ асуулт|шинэ яриа|өмнөх шүүлтийг цэвэрлэ|өмнөх шүүлтээ цэвэрлэ|шүүлт цэвэрлэ|яриагаа эхнээс нь эхэлье)[!.? ]*$/u.test(q);
+}
+
 function buildFollowUpPlan(question, rawContext, equipment, today) {
   const previous = normalizeAssistantContext(rawContext, equipment, today);
   if (!previous) return null;
@@ -200,5 +205,6 @@ function buildFollowUpPlan(question, rawContext, equipment, today) {
 
 module.exports = {
   normalizeAssistantContext,
-  buildFollowUpPlan
+  buildFollowUpPlan,
+  isContextResetQuestion
 };
