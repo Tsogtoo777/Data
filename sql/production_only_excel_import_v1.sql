@@ -1,3 +1,111 @@
+-- Reproducible base schema. Safe to re-run against an existing DATA Event Supabase project.
+create table if not exists public.equipment_name_aliases (
+  alias_key text primary key,
+  alias_name text not null,
+  equipment_id bigint not null references public.equipment(id) on delete cascade,
+  source_note text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.ets_daily_report_imports_v1 (
+  id uuid primary key default gen_random_uuid(),
+  source_filename text not null,
+  source_sha256 text not null unique,
+  date_from date,
+  date_to date,
+  source_sheet_count integer not null default 0,
+  source_rows integer not null default 0,
+  imported_rows integer not null default 0,
+  import_status text not null default 'pending'
+    check (import_status in ('pending','complete','partial','failed')),
+  source_metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.ets_daily_report_source_rows_v1 (
+  id bigint generated always as identity primary key,
+  import_id uuid not null references public.ets_daily_report_imports_v1(id) on delete cascade,
+  source_sheet text not null,
+  source_row integer not null,
+  production_date date,
+  shift_name text,
+  equipment_name text,
+  operator_name text,
+  activity_type text,
+  material_type text,
+  block_code text,
+  raw_data jsonb not null,
+  quality_flags text[] not null default '{}'::text[],
+  created_at timestamptz not null default now(),
+  unique (import_id, source_sheet, source_row)
+);
+
+create table if not exists public.ets_daily_report_payload_parts_v1 (
+  import_id uuid not null references public.ets_daily_report_imports_v1(id) on delete cascade,
+  part_no integer not null,
+  part_data text not null,
+  created_at timestamptz not null default now(),
+  primary key (import_id, part_no)
+);
+
+create index if not exists ets_daily_report_source_rows_date_idx
+  on public.ets_daily_report_source_rows_v1 (production_date);
+create index if not exists ets_daily_report_source_rows_sheet_date_idx
+  on public.ets_daily_report_source_rows_v1 (source_sheet, production_date);
+
+alter table public.equipment_name_aliases enable row level security;
+alter table public.ets_daily_report_imports_v1 enable row level security;
+alter table public.ets_daily_report_source_rows_v1 enable row level security;
+alter table public.ets_daily_report_payload_parts_v1 enable row level security;
+
+revoke all on table public.equipment_name_aliases from anon, authenticated;
+revoke all on table public.ets_daily_report_imports_v1 from anon, authenticated;
+revoke all on table public.ets_daily_report_source_rows_v1 from anon, authenticated;
+revoke all on table public.ets_daily_report_payload_parts_v1 from anon, authenticated;
+
+grant select on table public.equipment_name_aliases to authenticated;
+grant select on table public.ets_daily_report_imports_v1 to authenticated;
+grant select on table public.ets_daily_report_source_rows_v1 to authenticated;
+grant all on table public.equipment_name_aliases to service_role;
+grant all on table public.ets_daily_report_imports_v1 to service_role;
+grant all on table public.ets_daily_report_source_rows_v1 to service_role;
+grant all on table public.ets_daily_report_payload_parts_v1 to service_role;
+
+do $$
+begin
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='equipment_name_aliases' and policyname='equipment_name_aliases_import_read') then
+    create policy equipment_name_aliases_import_read on public.equipment_name_aliases
+      for select to authenticated
+      using (auth.uid() is not null and coalesce(auth.jwt()->'app_metadata'->>'role','') = any(array['event_editor','master','dispatcher','management','admin']));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='ets_daily_report_imports_v1' and policyname='daily_report_imports_read_authorized') then
+    create policy daily_report_imports_read_authorized on public.ets_daily_report_imports_v1
+      for select to authenticated
+      using (auth.uid() is not null and coalesce(auth.jwt()->'app_metadata'->>'role','') = any(array['event_editor','master','dispatcher','management','admin','viewer']));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='ets_daily_report_source_rows_v1' and policyname='daily_report_source_rows_read_authorized') then
+    create policy daily_report_source_rows_read_authorized on public.ets_daily_report_source_rows_v1
+      for select to authenticated
+      using (auth.uid() is not null and coalesce(auth.jwt()->'app_metadata'->>'role','') = any(array['event_editor','master','dispatcher','management','admin','viewer']));
+  end if;
+end $$;
+
+-- Confirmed workbook aliases: never add a second equipment record for these names.
+insert into public.equipment_name_aliases(alias_key,alias_name,equipment_id,source_note)
+select 'komatsu 830e-4','Komatsu 830E-4',id,'Workbook alias for fleet 830-320'
+from public.equipment where display_name='830-320'
+on conflict(alias_key) do update set alias_name=excluded.alias_name,equipment_id=excluded.equipment_id,source_note=excluded.source_note;
+
+insert into public.equipment_name_aliases(alias_key,alias_name,equipment_id,source_note)
+select 'sany-1','Sany-1',id,'Workbook alias for Sany-01'
+from public.equipment where display_name='Sany-01'
+on conflict(alias_key) do update set alias_name=excluded.alias_name,equipment_id=excluded.equipment_id,source_note=excluded.source_note;
+
+insert into public.equipment_name_aliases(alias_key,alias_name,equipment_id,source_note)
+select 'sany-2','Sany-2',id,'Workbook alias for Sany-02'
+from public.equipment where display_name='Sany-02'
+on conflict(alias_key) do update set alias_name=excluded.alias_name,equipment_id=excluded.equipment_id,source_note=excluded.source_note;
+
 
 alter table public.ets_daily_report_imports_v1
   add column if not exists created_by uuid references auth.users(id);
