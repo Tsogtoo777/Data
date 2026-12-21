@@ -698,6 +698,18 @@ nav{top:100px!important}
       <input id="statusSearch" type="search" autocomplete="off" placeholder="🔎 Төлөвийн нэрээр хайх (жишээ: гидр, сэлбэг, IT)" aria-label="Төлөв хайх" style="margin:10px 0">
       <div id="statusCategoryBack" style="display:none;margin:10px 0"><button type="button" data-back-categories>← Ангилал руу буцах</button></div>
       <div class="modal-grid" id="modalStatuses"></div>
+      <div id="statusCreateWrap" class="status-create-wrap" hidden>
+        <button type="button" class="status-create-toggle" data-open-status-create>＋ Шинэ төлөв үүсгэх</button>
+        <form id="statusCreateForm" class="status-create-form" hidden>
+          <div class="status-create-fields">
+            <label>Шинэ төлөвийн нэр<input id="statusCreateName" type="text" maxlength="100" placeholder="Жишээ: Хучилт хүлээлт" autocomplete="off" required></label>
+            <label>Хамаарах ангилал<select id="statusCreateCategory" required></select></label>
+          </div>
+          <small>Хадгалах үед нэрийн ард <b>| ЭЦС</b> автоматаар нэмэгдэнэ. Шинэ төлөв сонгосон ангиллын өнгөөр харагдана.</small>
+          <p id="statusCreateMessage" role="status" aria-live="polite"></p>
+          <div class="status-create-actions"><button type="submit" id="statusCreateSave" class="primary">Төлөв хадгалах</button><button type="button" data-cancel-status-create>Болих</button></div>
+        </form>
+      </div>
     </div>
     <div id="eventDetailStep" style="display:none">
       <div class="current"><b>Сонгосон төлөв:</b><br><span id="selectedStatusLabel"></span></div>
@@ -728,7 +740,7 @@ function candidates(roster,equipment){const key=family((equipment.name||'')+' '+
 const api={family,candidates};if(typeof module!=='undefined')module.exports=api;else root.DataEventOperators=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
 </script>
-<script>(function(root){"use strict";const categories=[{"name": "Бүтээлтэй", "key": "work", "color": "#2DAA70", "text": "#071D12", "statuses": ["Б Бүтээлтэй | ЭЦС"]}, {"name": "Бэлэн байдалд", "key": "ready", "color": "#A9D6EF", "text": "#102534", "statuses": ["Төлөвлөгөөний дагуу ажиллахгүй | ЭЦС", "Бэлэн нөөцөнд зогсож байна | ЭЦС"]}, {"name": "Норматив", "key": "normative", "color": "#F2D34F", "text": "#292100", "statuses": ["Амралт цайны цаг | ЭЦС", "Түлш авах хугацаа | ЭЦС", "Унтлагын цаг | ЭЦС", "Ээлж солилцох | ЭЦС", "Усан хангамж | ЭЦС"]}, {"name": "Ашиглалтаас шалтгаалсан", "key": "operating", "color": "#F28C28", "text": "#301500", "statuses": ["Цайны цаг хэтрэлт | ЭЦС", "Түлш авах хугацаа хэтрэлт | ЭЦС", "Унтлагын цаг хэтрэлт | ЭЦС", "Ээлж солилцох хэтрэлт | ЭЦС", "Ус хангамж хэтрэлт | ЭЦС", "Тэсэлгээний хугацаа хэтрэлт | ЭЦС", "Операторын тойрох үзлэг | ЭЦС", "Операторын гэнэтийн үзлэг | ЭЦС", "Тэсэлгээнээс шалтгаалсан нүүдэл | ЭЦС", "Хувийн цаг | ЭЦС", "Уул технологийн хүндрэл | ЭЦС", "Хорших техник дутагдалтай | ЭЦС", "Ажиллах талбайгүй | ЭЦС", "Ачуулах экскаватороо хүлээсэн | ЭЦС", "Ажиллах хүнгүй | ЭЦС", "Операторгүй | ЭЦС", "Операторын бие муудсан | ЭЦС", "Оператор сургалтанд суусан | ЭЦС", "Экскаваторт гэнэтийн эвдрэл гарсан | ЭЦС", "Инженерийн ажил | ЭЦС", "Ул түрэх, ажлын талбай бэлдэх | ЭЦС", "Маркшейдер шалтгаалсан зогсолт | ЭЦС", "Геологи шалтгаалсан зогсолт | ЭЦС", "Цахилгааны зөөвөр нүүдэл | ЭЦС", "Мөргөцөг хоорондын шилжилт хөдөлгөөн | ЭЦС", "Якно зөөвөрлөх | ЭЦС"]}, {"name": "Төлөвлөгөөт засвар", "key": "planned", "color": "#EC8FC2", "text": "#311125", "statuses": ["Экскаватор Төлөвлөгөөт засварт зогссон | ЭЦС", "Механик төлөвлөгөөт үзлэг | ЭЦС", "Техник үйлчилгээ (мот.цаг) | ЭЦС", "Тосолгоо үйлчилгээ тос масло нэмэх | ЭЦС", "Төлөвлөгөөт түргэн элэгдэх | ЭЦС"]}, {"name": "Эвдрэл гэмтэл, түүнтэй холбоотой засварын хүлээлт", "key": "repair", "color": "#DC4444", "text": "#FFFFFF", "statuses": ["IT Сүлжээний асуудал", "Түргэн элэгдэх гэнэтийн | ЭЦС", "Механик хүлээлт | ЭЦС", "Цахилгаанчин хүлээлт | ЭЦС", "Механик гэнэтийн үзлэг | ЭЦС", "Тосолгоо хүлээлт | ЭЦС", "Станц харилцаа холбооны гэмтэл завсар | ЭЦС", "Цахилгаан систем | ЭЦС", "Гидрийн систем | ЭЦС", "Гидрийн шланк | ЭЦС", "Гидрийн цилиндр | ЭЦС", "Засвар хүлээгдэж байгаа | ЭЦС", "Засварчин хүрэлцээгүй | ЭЦС", "Хөдөлгүүр засвар | ЭЦС", "Тормозны систем | ЭЦС", "Хүч дамжуулах анги | ЭЦС", "Хөргөлт, халаалтын систем | ЭЦС", "Гагнуурын ажил | ЭЦС", "Явах анги | ЭЦС", "Хийн систем Бусад | ЭЦС", "Дугуй | ЭЦС", "Түлшний систем | ЭЦС", "Тосолгооны систем | ЭЦС", "Гэрээт гэнэтийн үзлэг | ЭЦС", "Засвар цаг хэтрэлт/ мото.цаг/ | ЭЦС", "Асаалтын систем | ЭЦС", "Усны систем | ЭЦС", "Агаарын систем | ЭЦС", "Ажлын багаж | ЭЦС", "Удирдлагын систем | ЭЦС", "Кабин засвар | ЭЦС", "Шат тавцан | ЭЦС", "Дамарны гэмтэл, засвар | ЭЦС", "Цамхагийн засвар | ЭЦС", "Гэрээт компани засвар | ЭЦС"]}, {"name": "Сэлбэг хангамж", "key": "supply", "color": "#999999", "text": "#181818", "statuses": ["Сэлбэг хүлээлт | ЭЦС", "Сэлбэггүй зогссон | ЭЦС", "Хангамжаас шалтгаалсан | ЭЦС", "Түлш, тосгүй | ЭЦС", "Үйлчилгээний машин дутагдалтай | ЭЦС"]}, {"name": "Гадны нөлөөлөл", "key": "external", "color": "#966344", "text": "#FFFFFF", "statuses": ["Цаг агаарын саатал, хүндрэл | ЭЦС", "Захиргааны шийдвэрээр зогсоосон сул зогсолт | ЭЦС", "Өөр төсөлд ажиллах | ЭЦС", "Цахилгаан тасралт Төвийн шугам | ЭЦС", "Дэд бүтэцийн цахилгааны гэмтэл Өндрийн | ЭЦС", "Улсын байгууллага хяналт шалгалт | ЭЦС"]}];const clean=v=>String(v??" ").split("|")[0].trim().replace(/\s+/g," ");const lookup=new Map();categories.forEach((c,i)=>c.statuses.forEach(s=>lookup.set(clean(s),i)));function index(s){return lookup.get(clean(s))??-1;}const api={categories,index,category:s=>categories[index(s)]||null};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.DataStatusCatalog=api;})(globalThis);</script>
+<script>(function(root){"use strict";const categories=[{"name": "Бүтээлтэй", "key": "work", "color": "#2DAA70", "text": "#071D12", "statuses": ["Б Бүтээлтэй | ЭЦС"]}, {"name": "Бэлэн байдалд", "key": "ready", "color": "#A9D6EF", "text": "#102534", "statuses": ["Төлөвлөгөөний дагуу ажиллахгүй | ЭЦС", "Бэлэн нөөцөнд зогсож байна | ЭЦС"]}, {"name": "Норматив", "key": "normative", "color": "#F2D34F", "text": "#292100", "statuses": ["Амралт цайны цаг | ЭЦС", "Түлш авах хугацаа | ЭЦС", "Унтлагын цаг | ЭЦС", "Ээлж солилцох | ЭЦС", "Усан хангамж | ЭЦС"]}, {"name": "Ашиглалтаас шалтгаалсан", "key": "operating", "color": "#F28C28", "text": "#301500", "statuses": ["Цайны цаг хэтрэлт | ЭЦС", "Түлш авах хугацаа хэтрэлт | ЭЦС", "Унтлагын цаг хэтрэлт | ЭЦС", "Ээлж солилцох хэтрэлт | ЭЦС", "Ус хангамж хэтрэлт | ЭЦС", "Тэсэлгээний хугацаа хэтрэлт | ЭЦС", "Операторын тойрох үзлэг | ЭЦС", "Операторын гэнэтийн үзлэг | ЭЦС", "Тэсэлгээнээс шалтгаалсан нүүдэл | ЭЦС", "Хувийн цаг | ЭЦС", "Уул технологийн хүндрэл | ЭЦС", "Хорших техник дутагдалтай | ЭЦС", "Ажиллах талбайгүй | ЭЦС", "Ачуулах экскаватороо хүлээсэн | ЭЦС", "Ажиллах хүнгүй | ЭЦС", "Операторгүй | ЭЦС", "Операторын бие муудсан | ЭЦС", "Оператор сургалтанд суусан | ЭЦС", "Экскаваторт гэнэтийн эвдрэл гарсан | ЭЦС", "Инженерийн ажил | ЭЦС", "Ул түрэх, ажлын талбай бэлдэх | ЭЦС", "Маркшейдер шалтгаалсан зогсолт | ЭЦС", "Геологи шалтгаалсан зогсолт | ЭЦС", "Цахилгааны зөөвөр нүүдэл | ЭЦС", "Мөргөцөг хоорондын шилжилт хөдөлгөөн | ЭЦС", "Якно зөөвөрлөх | ЭЦС"]}, {"name": "Төлөвлөгөөт засвар", "key": "planned", "color": "#EC8FC2", "text": "#311125", "statuses": ["Экскаватор Төлөвлөгөөт засварт зогссон | ЭЦС", "Механик төлөвлөгөөт үзлэг | ЭЦС", "Техник үйлчилгээ (мот.цаг) | ЭЦС", "Тосолгоо үйлчилгээ тос масло нэмэх | ЭЦС", "Төлөвлөгөөт түргэн элэгдэх | ЭЦС"]}, {"name": "Эвдрэл гэмтэл, түүнтэй холбоотой засварын хүлээлт", "key": "repair", "color": "#DC4444", "text": "#FFFFFF", "statuses": ["IT Сүлжээний асуудал", "Түргэн элэгдэх гэнэтийн | ЭЦС", "Механик хүлээлт | ЭЦС", "Цахилгаанчин хүлээлт | ЭЦС", "Механик гэнэтийн үзлэг | ЭЦС", "Тосолгоо хүлээлт | ЭЦС", "Станц харилцаа холбооны гэмтэл завсар | ЭЦС", "Цахилгаан систем | ЭЦС", "Гидрийн систем | ЭЦС", "Гидрийн шланк | ЭЦС", "Гидрийн цилиндр | ЭЦС", "Засвар хүлээгдэж байгаа | ЭЦС", "Засварчин хүрэлцээгүй | ЭЦС", "Хөдөлгүүр засвар | ЭЦС", "Тормозны систем | ЭЦС", "Хүч дамжуулах анги | ЭЦС", "Хөргөлт, халаалтын систем | ЭЦС", "Гагнуурын ажил | ЭЦС", "Явах анги | ЭЦС", "Хийн систем Бусад | ЭЦС", "Дугуй | ЭЦС", "Түлшний систем | ЭЦС", "Тосолгооны систем | ЭЦС", "Гэрээт гэнэтийн үзлэг | ЭЦС", "Засвар цаг хэтрэлт/ мото.цаг/ | ЭЦС", "Асаалтын систем | ЭЦС", "Усны систем | ЭЦС", "Агаарын систем | ЭЦС", "Ажлын багаж | ЭЦС", "Удирдлагын систем | ЭЦС", "Кабин засвар | ЭЦС", "Шат тавцан | ЭЦС", "Дамарны гэмтэл, засвар | ЭЦС", "Цамхагийн засвар | ЭЦС", "Гэрээт компани засвар | ЭЦС"]}, {"name": "Сэлбэг хангамж", "key": "supply", "color": "#999999", "text": "#181818", "statuses": ["Сэлбэг хүлээлт | ЭЦС", "Сэлбэггүй зогссон | ЭЦС", "Хангамжаас шалтгаалсан | ЭЦС", "Түлш, тосгүй | ЭЦС", "Үйлчилгээний машин дутагдалтай | ЭЦС"]}, {"name": "Гадны нөлөөлөл", "key": "external", "color": "#966344", "text": "#FFFFFF", "statuses": ["Цаг агаарын саатал, хүндрэл | ЭЦС", "Захиргааны шийдвэрээр зогсоосон сул зогсолт | ЭЦС", "Өөр төсөлд ажиллах | ЭЦС", "Цахилгаан тасралт Төвийн шугам | ЭЦС", "Дэд бүтэцийн цахилгааны гэмтэл Өндрийн | ЭЦС", "Улсын байгууллага хяналт шалгалт | ЭЦС"]}];const clean=v=>String(v??" ").split("|")[0].trim().replace(/\s+/g," ");const lookup=new Map(),dynamicLookup=new Map();categories.forEach((c,i)=>c.statuses.forEach(s=>lookup.set(clean(s),i)));function setDynamicStatuses(rows){dynamicLookup.clear();(rows||[]).forEach(row=>{const i=categories.findIndex(c=>c.key===row.category_key);if(i>=0&&row.name)dynamicLookup.set(clean(row.name),i);});}function index(s){const key=clean(s);return dynamicLookup.has(key)?dynamicLookup.get(key):(lookup.get(key)??-1);}const api={categories,index,category:s=>categories[index(s)]||null,setDynamicStatuses};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.DataStatusCatalog=api;})(globalThis);</script>
 <script>(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.MeterCoreQ6=api;})(globalThis,function(){
 'use strict';
 const OFFSET=8*3600000;
@@ -760,6 +772,7 @@ let equipmentPanelItems = [];
 let equipmentPanelEditor = null;
 let activeEquipmentPanelId = null;
 let statuses = [];
+let statusCategoryRows = [];
 let events = [];
 let productionLogs = [];
 let drillPlanRows = [];
@@ -891,7 +904,7 @@ async function restoreOfflineSnapshot() {
     const saved=await DataOffline.getSnapshot(uid);
     if(!saved?.data?.equipment?.length||!saved?.data?.statuses?.length)return false;
     const s=saved.data;
-    equipment=s.equipment;equipmentPanels=s.equipmentPanels||[];equipmentPanelItems=s.equipmentPanelItems||[];statuses=s.statuses;events=s.events||[];operatorRoster=s.operatorRoster||[];
+    equipment=s.equipment;equipmentPanels=s.equipmentPanels||[];equipmentPanelItems=s.equipmentPanelItems||[];statuses=s.statuses;statusCategoryRows=s.statusCategoryRows||[];DataStatusCatalog.setDynamicStatuses(statusCategoryRows);events=s.events||[];operatorRoster=s.operatorRoster||[];
     window.dataEventEventsLoadError = null;
     productionLogs=s.productionLogs||[];drillPlanRows=s.drillPlanRows||[];sharedOperators=s.sharedOperators||{};
     blockLocations=s.blockLocations||[];workLocations=s.workLocations||[];workingAssignments=s.workingAssignments||[];equipmentBlockAssignments=s.equipmentBlockAssignments||[];loadingEquipmentMaterials=s.loadingEquipmentMaterials||[];operatorSyncReady=true;
@@ -903,7 +916,7 @@ async function restoreOfflineSnapshot() {
 async function saveOfflineSnapshot(){
   const uid=activeSession?.user?.id;
   if(!window.DataOffline||!uid||!equipment.length||!statuses.length)return false;
-  const snapshot={equipment,equipmentPanels,equipmentPanelItems,statuses,events,productionLogs,drillPlanRows,sharedOperators,blockLocations,workLocations,workingAssignments,equipmentBlockAssignments,loadingEquipmentMaterials,operatorRoster};
+  const snapshot={equipment,equipmentPanels,equipmentPanelItems,statuses,statusCategoryRows,events,productionLogs,drillPlanRows,sharedOperators,blockLocations,workLocations,workingAssignments,equipmentBlockAssignments,loadingEquipmentMaterials,operatorRoster};
   try{
     await DataOffline.saveSnapshot(uid,snapshot);
     document.dispatchEvent(new CustomEvent('data-offline-snapshot-saved'));
@@ -914,7 +927,9 @@ async function loadData() {
   if((activeSession?.access_token==='offline-only'||!navigator.onLine)&&await restoreOfflineSnapshot())return;
   try {
     equipment = await api("equipment?select=*&order=name");
-    const statusRows = await api("status_types?select=name&order=id");
+    const statusRows = await api("status_types?select=id,name,category_key&order=id");
+    statusCategoryRows = statusRows.filter(function(row){ return !!row.category_key; });
+    DataStatusCatalog.setDynamicStatuses(statusCategoryRows);
     statuses = statusRows.map(function(row){ return row.name; }).filter(function(name){ return typeof name === "string" && (name.trim().endsWith("| ЭЦС") || name.trim() === "IT Сүлжээний асуудал"); });
 
     try {
@@ -1063,7 +1078,21 @@ function statusIconSymbol(status){
 }
 const OPERATOR_OPTIONAL_STATUSES = new Set(["IT Сүлжээний асуудал", "IT Хүлээлт | ЭЦС", "Түргэн элэгдэх гэнэтийн | ЭЦС", "Экскаватор Төлөвлөгөөт засварт зогссон | ЭЦС", "Механик хүлээлт | ЭЦС", "Цахилгаанчин хүлээлт | ЭЦС", "Механик гэнэтийн үзлэг | ЭЦС", "Тосолгоо хүлээлт | ЭЦС", "Станц харилцаа холбооны гэмтэл завсар | ЭЦС", "Цахилгаан систем | ЭЦС", "Сэлбэг хүлээлт | ЭЦС", "Гидрийн систем | ЭЦС", "Гидрийн шланк | ЭЦС", "Гидрийн цилиндр | ЭЦС", "Засвар хүлээгдэж байгаа | ЭЦС", "Засварчин хүрэлцээгүй | ЭЦС", "Хөдөлгүүр засвар | ЭЦС", "Тормозны систем | ЭЦС", "Хүч дамжуулах анги | ЭЦС", "Хөргөлт, халаалтын систем | ЭЦС", "Гагнуурын ажил | ЭЦС", "Явах анги | ЭЦС", "Хийн систем Бусад | ЭЦС", "Дугуй | ЭЦС", "Түлшний систем | ЭЦС", "Тосолгооны систем | ЭЦС", "Гэрээт гэнэтийн үзлэг | ЭЦС", "Засвар цаг хэтрэлт/ мото.цаг/ | ЭЦС", "Асаалтын систем | ЭЦС", "Усны систем | ЭЦС", "Агаарын систем | ЭЦС", "Ажлын багаж | ЭЦС", "Удирдлагын систем | ЭЦС", "Кабин засвар | ЭЦС", "Шат тавцан | ЭЦС", "Дамарны гэмтэл, засвар | ЭЦС", "Цамхагийн засвар | ЭЦС", "Механик төлөвлөгөөт үзлэг | ЭЦС", "Техник үйлчилгээ (мот.цаг) | ЭЦС", "Гэрээт компани засвар | ЭЦС", "Тосолгоо үйлчилгээ тос масло нэмэх | ЭЦС", "Төлөвлөгөөт түргэн элэгдэх | ЭЦС", "Сэлбэггүй зогссон | ЭЦС", "Хангамжаас шалтгаалсан | ЭЦС", "Түлш, тосгүй | ЭЦС", "Цаг агаарын саатал, хүндрэл | ЭЦС", "Захиргааны шийдвэрээр зогсоосон сул зогсолт | ЭЦС", "Өөр төсөлд ажиллах | ЭЦС", "Цахилгаан тасралт Төвийн шугам | ЭЦС", "Дэд бүтэцийн цахилгааны гэмтэл Өндрийн | ЭЦС", "Үйлчилгээний машин дутагдалтай | ЭЦС", "Улсын байгууллага хяналт шалгалт | ЭЦС"]);
 function operatorOptionalForStatus(status) { return OPERATOR_OPTIONAL_STATUSES.has(status); }
+function setupStatusCreateUI(){
+  const wrap=document.getElementById('statusCreateWrap'),select=document.getElementById('statusCreateCategory');
+  if(!wrap||!select)return;
+  wrap.hidden=!statusEditorU5();
+  if(select.options.length!==DataStatusCatalog.categories.length){
+    select.innerHTML=DataStatusCatalog.categories.map(category=>'<option value="'+esc(category.key)+'">'+esc(category.name)+'</option>').join('');
+  }
+  if(!document.getElementById('statusCreateStyles')){
+    const style=document.createElement('style');style.id='statusCreateStyles';
+    style.textContent='.status-create-wrap{margin-top:12px;padding-top:10px;border-top:1px solid #414751}.status-create-toggle{width:100%;text-align:left;background:#252d37;border-style:dashed;color:#ffad70}.status-create-form{margin-top:9px;padding:12px;border:1px solid #536174;border-radius:9px;background:#1c222c}.status-create-fields{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(180px,.8fr);gap:10px}.status-create-form label{display:block;font-size:11px;color:#b9c4d1}.status-create-form input,.status-create-form select{width:100%;box-sizing:border-box;min-height:36px;margin-top:5px;padding:7px 9px;border:1px solid #4b5668;border-radius:7px;background:#111821;color:#edf0f4;font:inherit}.status-create-form small{display:block;margin:8px 0;color:#aeb8c6;font-size:10px}.status-create-form p{min-height:16px;margin:7px 0;color:#a7e0b6;font-size:11px}.status-create-form p.is-error{color:#ffaaaa}.status-create-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}.status-create-form[hidden],.status-create-wrap[hidden]{display:none!important}@media(max-width:520px){.status-create-fields{grid-template-columns:1fr}.status-create-actions button{flex:1}}';
+    document.head.append(style);
+  }
+}
 function showStatusCategories() {
+  setupStatusCreateUI();
   const search = document.getElementById("statusSearch");
   if (search && search.value.trim()) { showStatusSearchResults(); return; }
   document.getElementById("statusCategoryBack").style.display = "none";
@@ -1094,6 +1123,58 @@ function showStatusCategory(index) {
     return '<button type="button" class="' + (item && item.current_status === status ? "active " : "") + statusClass(status) + '" data-modal-status="' + esc(status) + '">' + esc(status) + '</button>';
   }).join("");
 }
+function closeStatusCreateForm(){
+  const form=document.getElementById('statusCreateForm'),message=document.getElementById('statusCreateMessage');
+  if(form){form.hidden=true;form.reset();}
+  if(message){message.textContent='';message.classList.remove('is-error');}
+}
+document.addEventListener('click',function(event){
+  const open=event.target.closest('[data-open-status-create]');
+  if(open){
+    if(!statusEditorU5())return;
+    const form=document.getElementById('statusCreateForm');setupStatusCreateUI();
+    if(form){form.hidden=false;document.getElementById('statusCreateName')?.focus();}
+    return;
+  }
+  if(event.target.closest('[data-cancel-status-create]')){closeStatusCreateForm();return;}
+});
+document.getElementById('statusCreateForm').addEventListener('submit',async function(event){
+  event.preventDefault();
+  if(!statusEditorU5())return toast('Шинэ төлөв үүсгэх эрх хүрэхгүй.');
+  const nameInput=document.getElementById('statusCreateName'),categorySelect=document.getElementById('statusCreateCategory');
+  const message=document.getElementById('statusCreateMessage'),save=document.getElementById('statusCreateSave');
+  message.textContent='';message.classList.remove('is-error');
+  const raw=String(nameInput.value||'').normalize('NFKC').replace(/\\s+/g,' ').trim();
+  const categoryKey=String(categorySelect.value||'');
+  const categoryIndex=DataStatusCatalog.categories.findIndex(item=>item.key===categoryKey);
+  if(!raw){message.textContent='Төлөвийн нэр оруулна уу.';message.classList.add('is-error');return;}
+  if(raw.includes('|')&&!/\\|\\s*ЭЦС$/i.test(raw)){message.textContent='Нэрэнд | тэмдэгт оруулахгүй. ЭЦС дагавар автоматаар нэмэгдэнэ.';message.classList.add('is-error');return;}
+  const baseName=raw.replace(/\\s*\\|\\s*ЭЦС$/i,'').trim();
+  if(!baseName||baseName.length>100){message.textContent='Нэр 1–100 тэмдэгт байх ёстой.';message.classList.add('is-error');return;}
+  if(categoryIndex<0){message.textContent='Ангиллаа сонгоно уу.';message.classList.add('is-error');return;}
+  const fullName=baseName+' | ЭЦС';
+  if(allStatuses().some(item=>String(item).trim().toLocaleLowerCase()===fullName.toLocaleLowerCase())){message.textContent='Ийм нэртэй төлөв аль хэдийн бүртгэлтэй байна.';message.classList.add('is-error');return;}
+  save.disabled=true;save.textContent='Хадгалж байна…';
+  try{
+    const result=await api('status_types?select=id,name,category_key',{method:'POST',headers:{'Prefer':'return=representation'},body:JSON.stringify({name:fullName,category_key:categoryKey})});
+    const created=Array.isArray(result)?result[0]:result;
+    if(!created?.id||created.name!==fullName||created.category_key!==categoryKey)throw Error('Шинэ төлөвийн баталгаатай хариу ирсэнгүй.');
+    if(!statuses.includes(created.name))statuses.push(created.name);
+    statusCategoryRows=statusCategoryRows.filter(row=>String(row.id)!==String(created.id));
+    statusCategoryRows.push({id:created.id,name:created.name,category_key:created.category_key});
+    DataStatusCatalog.setDynamicStatuses(statusCategoryRows);
+    await saveOfflineSnapshot();
+    const newIndex=DataStatusCatalog.index(created.name);
+    document.getElementById('statusSearch').value='';closeStatusCreateForm();
+    showStatusCategory(newIndex);
+    markStatusChoiceQ6(0);
+    toast('Шинэ төлөв нэмэгдлээ: '+created.name);
+  }catch(error){
+    const duplicate=error?.status===409||error?.code==='23505';
+    message.textContent=duplicate?'Ийм нэртэй төлөв аль хэдийн бүртгэлтэй байна.':'Төлөв хадгалж чадсангүй: '+String(error?.message||error);
+    message.classList.add('is-error');
+  }finally{save.disabled=false;save.textContent='Төлөв хадгалах';}
+});
 function openStatusModal(equipmentId) {
   const item = equipment.find(function(x){ return String(x.id) === String(equipmentId); });
   if (!item) return;
