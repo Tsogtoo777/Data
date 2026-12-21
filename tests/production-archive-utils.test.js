@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion } = require('../production-archive-utils');
+const { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion, isVolumeMaterialQuestion } = require('../production-archive-utils');
 
 test('haulage keeps рейс, м3 and тонн as separate units', () => {
   const report = summarizeArchiveRows([{
@@ -83,4 +83,12 @@ test('routes a dated Mongolian news or records availability question into produc
   assert.equal(isDatedProductionRecordQuestion('9 сарын 10ны мэдээ байна уу','unsupported',false),false);
   assert.equal(isDatedProductionRecordQuestion('мэдээ байна уу','unsupported',true),false);
   assert.equal(isDatedProductionRecordQuestion('9 сарын 10ны мэдээ байна уу','equipment_status',true),false);
+});
+
+test('routes explicit m3 material breakdown requests away from drill reports',()=>{
+  const question='09 сарын 9ны мэдээг м3-аар ялгаад явуул';
+  assert.equal(isVolumeMaterialQuestion(question),true);
+  assert.equal(selectArchiveSheet('drill_summary',question),SHEETS.HAULAGE);
+  assert.equal(isVolumeMaterialQuestion('Өрмийн тууш метр, цооногийн тайлан'),false);
+  assert.equal(selectArchiveSheet('drill_summary','Өрмийн цагийн метр, цооног'),SHEETS.DRILL_HOURLY);
 });

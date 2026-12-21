@@ -35,6 +35,7 @@ function hourOfSlot(slot, shift) {
 }
 function selectArchiveSheet(intent, question) {
   const q = text(question).normalize('NFKC').toLocaleLowerCase();
+  if (isVolumeMaterialQuestion(question)) return SHEETS.HAULAGE;
   const hourly = /цагийн|цаг\s*тутмын|цаг\s*бүрийн|цагийн\s*задаргаа/u.test(q);
   const drillQuestion = /өрөм|өрмийн|өрөмд|тууш\s*метр|цооног|drill/u.test(q);
   if (intent === 'drill_summary' || drillQuestion) return hourly ? SHEETS.DRILL_HOURLY : SHEETS.DRILL_DAILY;
@@ -288,4 +289,11 @@ function isDatedProductionRecordQuestion(question, intent, hasDate) {
   return mentionsRecord && asksForRecord;
 }
 
-module.exports = { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion };
+function isVolumeMaterialQuestion(question) {
+  const q = text(question).normalize('NFKC').toLocaleLowerCase();
+  const hasVolumeUnit = /м\s*[³3]|куб|bcm/iu.test(q);
+  const asksBreakdown = /ялга|задал|ангил|материал|хөрс|хүдэр|мэдээ|тайлан/u.test(q);
+  return hasVolumeUnit && asksBreakdown;
+}
+
+module.exports = { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion, isVolumeMaterialQuestion };

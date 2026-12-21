@@ -1,5 +1,5 @@
 'use strict';
-const { SHEETS, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion } = require('../production-archive-utils');
+const { SHEETS, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion, isVolumeMaterialQuestion } = require('../production-archive-utils');
 const SUPABASE_URL = 'https://vchffwfkqcscyjwjrwge.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_sxW6qob3dT2O1vrCTBxZVw_6zs5HZTN';
 const AI_MODEL = 'openai/gpt-oss-20b';
@@ -830,6 +830,14 @@ function applyDeterministicQuestionRules(question, parsed, today) {
   if (isDatedProductionRecordQuestion(question, result.intent, !!specificDate)) {
     result.intent = 'production_summary';
     result.group_by = 'production_type';
+    result.clarifying_question = null;
+  }
+
+  // Explicit m³ / BCM breakdown requests are haulage-material questions,
+  // even if the language model mistakenly labels them as drilling questions.
+  if (!repairQuestion && isVolumeMaterialQuestion(question)) {
+    result.intent = 'production_summary';
+    result.group_by = 'material';
     result.clarifying_question = null;
   }
 
