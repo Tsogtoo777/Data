@@ -1,9 +1,9 @@
 'use strict';
 const { SHEETS, summarizeArchiveRows, focusArchiveSummary, matchesShiftScope, matchesBlockCode } = require('../production-archive-utils');
-const { buildQuestionPlan } = require('../production-query-plan');
+const { buildQuestionPlan, buildDeterministicQuestionPlan } = require('../production-query-plan');
+const { getAiProviderConfig, requestStructuredCompletion } = require('../ai-provider');
 const SUPABASE_URL = 'https://vchffwfkqcscyjwjrwge.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_sxW6qob3dT2O1vrCTBxZVw_6zs5HZTN';
-const AI_MODEL = 'openai/gpt-oss-20b';
 const PAGE_SIZE = 1000;
 const MAX_ROWS = 10000;
 const ROLES = new Set(['viewer','event_editor','master','dispatcher','management','admin']);
@@ -700,7 +700,7 @@ function restoreMaskedText(value, masks) {
   return text;
 }
 
-async function parseIntent(question, apiKey, today) {
+async function parseIntent(question, providerConfig, today) {
   const schema = {
     type: 'object', additionalProperties: false,
     required: ['intent','block_code','level_name','equipment_query','date_from','date_to','production_type','group_by','sort_direction','status_scope','clarifying_question'],
@@ -741,41 +741,16 @@ async function parseIntent(question, apiKey, today) {
     { role: 'system', content: system },
     { role: 'user', content: safeText(question, 600) }
   ];
-  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: AI_MODEL,
-      messages: messages,
-      temperature: 0,
-      reasoning_effort: 'low',
-      include_reasoning: false,
-      max_completion_tokens: 512,
-      response_format: { type: 'json_schema', json_schema: { name: 'data_query', strict: true, schema: schema } }
-    }),
-    signal: AbortSignal.timeout(18000)
+  const content = await requestStructuredCompletion({
+    config: providerConfig,
+    messages: messages,
+    schema: schema
   });
-  const raw = await response.text();
-  let data;
-  try { data = JSON.parse(raw); } catch (_) { data = {}; }
-  if (!response.ok) {
-    let message = 'Groq AI үйлчилгээ түр хугацаанд ажиллахгүй байна. Дахин оролдоно уу.';
-    let status = 503;
-    if (response.status === 429) {
-      message = 'AI үйлчилгээний үнэгүй хүсэлтийн хязгаарт хүрлээ. Түр хүлээгээд дахин оролдоно уу.';
-      status = 429;
-    } else if (response.status === 401 || response.status === 403) {
-      message = 'Groq API түлхүүр эсвэл үйлчилгээний эрхийн тохиргоог шалгана уу.';
-    } else if (response.status === 404) {
-      message = 'Сонгосон AI загвар одоогоор боломжгүй байна.';
-    }
-    const error = new Error(message);
-    error.status = status;
-    throw error;
+  try {
+    return JSON.parse(content);
+  } catch (_) {
+    throw new Error('AI туслахын JSON хариуг уншиж чадсангүй.');
   }
-  const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-  if (typeof content !== 'string') throw new Error('AI туслахын бүтэцтэй хариу ирсэнгүй.');
-  return JSON.parse(content);
 }
 
 function findMentionedEquipment(equipment, question) {
@@ -829,14 +804,25 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    const apiKey = process.env.GROQ_API_KEY;
-    if (!apiKey) return send(res, 503, { error: 'Groq API key тохируулагдаагүй байна. Vercel-ийн тухайн орчны Environment Variables тохиргоог шалгана уу.' });
-
     const today = localDate(new Date());
     const equipment = await loadEquipment(token);
     const redacted = redactForFreeModel(question, equipment);
-    const parsedIntent = await parseIntent(redacted.text, apiKey, today);
-    const intent = buildQuestionPlan(question, parsedIntent, today);
+
+    // Resolve high-confidence Mongolian report questions locally first.
+    // This reduces provider usage and keeps common reports available during
+    // temporary model outages or free-tier throttling.
+    const deterministicIntent = buildDeterministicQuestionPlan(question, today);
+    let intent = deterministicIntent;
+    if (!intent) {
+      const providerConfig = getAiProviderConfig(process.env);
+      if (!providerConfig.apiKey) {
+        return send(res, 503, {
+          error: 'AI API key тохируулаагүй байна. Vercel Environment Variables тохиргоог шалгана уу.'
+        });
+      }
+      const parsedIntent = await parseIntent(redacted.text, providerConfig, today);
+      intent = buildQuestionPlan(question, parsedIntent, today);
+    }
     const mentionedEquipment = findMentionedEquipment(equipment, question);
     if (mentionedEquipment.length > 1) {
       return send(res, 200, {
