@@ -917,9 +917,6 @@ module.exports = async function handler(req, res) {
       archive_sheet: selectArchiveSheet(intent.intent, question),
       range: resolveRange(intent, today)
     };
-    if (plan.intent === 'drill_summary' || plan.intent === 'production_summary') {
-      plan.archive_sheet = archiveSheetForQuestion(plan, question);
-    }
     if (plan.block_code && !/^BL[0-9A-Z-]{1,20}$/.test(plan.block_code)) {
       return send(res, 200, { ok: true, kind: 'clarification', answer: 'BL дугаарыг жишээ нь BL64 хэлбэрээр оруулна уу.', report: null });
     }
