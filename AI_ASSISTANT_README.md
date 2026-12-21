@@ -47,3 +47,23 @@ AI authentication нь `GROQ_API_KEY` серверийн environment variable а
 ## Гол файлууд
 - `api/assistant.js`: auth шалгалт, асуултыг тайлангийн төрөл болгох, зөвшөөрөгдсөн SELECT query, тооцоо.
 - `index.html`: AI туслахын хуудас, чат, Excel болон PDF экспорт.
+
+
+## AI provider тохиргоо
+
+AI хүсэлт нь OpenAI-compatible Chat Completions интерфэйсээр дамжина. Үйлчилгээ эсвэл загварыг солихын тулд эх код өөрчлөх шаардлагагүй; Vercel Environment Variables дээр дараах утгуудыг тохируулна.
+
+| Variable | Зориулалт |
+| --- | --- |
+| `DATA_AI_PROVIDER` | `groq` (default), `openai`, эсвэл `openai-compatible` |
+| `DATA_AI_MODEL` | Ашиглах загварын ID |
+| `DATA_AI_API_KEY` | Сонгосон үйлчилгээний API key; тохируулаагүй бол Groq/OpenAI-ийн хуучин key variable-ийг ашиглаж болно |
+| `DATA_AI_BASE_URL` | Зөвхөн `openai-compatible` үед заавал; бусад үед үйлчилгээний стандарт URL ашиглана |
+| `DATA_AI_TOKEN_PARAMETER` | API нь `max_tokens` шаарддаг бол тохируулна; default нь `max_completion_tokens` |
+
+Одоогийн тохиргоог өөрчлөхгүй бол Groq-ийн хуучин `GROQ_API_KEY`, `openai/gpt-oss-20b` утгууд хэвээр ажиллана. API key-г зөвхөн серверийн Encrypted Environment Variable-д хадгална.
+
+AI загвар шаардахгүй өндөр итгэлтэй асуултууд (жишээ нь блок/түвшний өрмийн бүтээл, сэргээн засварласан метр, огноотой материалын задаргаа, засварын түүх) эхлээд локал дүрмээр query plan үүсгэнэ. Ингэснээр эдгээр түгээмэл тайлангийн хүсэлт бүр Groq-ийн quota ашиглахгүй. Хоёрдмол хэллэгийг AI загвараар тайлбарлуулна.
+
+Энэ тохиргоо нь үйлчилгээ солих боломж олгохоос биш тухайн үйлчилгээний үнэгүй эрх, API key, model availability-г баталгаажуулахгүй. Шилжихийн өмнө шинэ provider-ийн key, model ID, JSON Schema дэмжлэгийг Preview орчинд шалгана.
+
