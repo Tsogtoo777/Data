@@ -80,3 +80,18 @@ test('recognizes a monthly mining master question even when the name includes pu
   assert.equal(isMasterProductionQuestion('Д.Од уулын мастер 10-р сарын тайлан гарга'), true);
   assert.equal(isMasterProductionQuestion('PC4000 10 сарын бүтээл'), false);
 });
+
+test('uses the archived mining_volume_bcm total when material rows are recorded in tonnes', () => {
+  const result = summarizeMasterProduction([
+    {
+      equipment_name:'Komatsu 830E 303',
+      raw_data:{
+        totals:{mining_volume_bcm:148344},
+        materials:[{name:'Исэлдсэн хүдэр',unit:'тн',trips:10,quantity:2400}]
+      }
+    }
+  ], []);
+  assert.equal(result.tonnes, 2400);
+  assert.equal(result.volume, 148344);
+  assert.ok(result.rows.some(row => row['Материал / төрөл']==='Уулын эзлэхүүн' && row['Нийт хэмжээ']===148344 && row['Хэмжих нэгж']==='м³'));
+});
