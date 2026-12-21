@@ -1,5 +1,5 @@
 'use strict';
-const { SHEETS, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion, isVolumeMaterialQuestion, extractMongolianDateRange, extractShiftScope, matchesShiftScope } = require('../production-archive-utils');
+const { SHEETS, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion, isVolumeMaterialQuestion, extractMongolianDateRange, extractShiftScope, matchesShiftScope, matchesBlockCode } = require('../production-archive-utils');
 const SUPABASE_URL = 'https://vchffwfkqcscyjwjrwge.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_sxW6qob3dT2O1vrCTBxZVw_6zs5HZTN';
 const AI_MODEL = 'openai/gpt-oss-20b';
@@ -281,7 +281,7 @@ async function productionReport(plan, token, equipment) {
     and: '(production_date.gte.' + plan.range.from + ',production_date.lte.' + plan.range.to + ')',
     order: 'production_date.asc,hour_slot.asc,id.asc'
   };
-  if (plan.block_code) params.block_code = 'eq.' + plan.block_code;
+  if (plan.block_code) params.block_code = 'ilike.' + plan.block_code + '*';
   if (plan.level_name) params.level_name = 'eq.' + plan.level_name;
   if (plan.intent === 'drill_summary') params.measure_type = 'eq.тууш метр';
   if (plan.shift_scope) {
@@ -310,7 +310,7 @@ async function productionReport(plan, token, equipment) {
     and: '(production_date.gte.' + plan.range.from + ',production_date.lte.' + plan.range.to + ')',
     order: 'production_date.asc,source_row.asc'
   };
-  if (plan.block_code) archiveParams.block_code = 'eq.' + plan.block_code;
+  if (plan.block_code) archiveParams.block_code = 'ilike.' + plan.block_code + '*';
   if (matched.length) {
     const ids = matched.map(function(item) { return Number(item.id); }).filter(Number.isSafeInteger);
     if (matched.length === 1 && isLoadingEquipmentItem(matched[0]) &&
@@ -328,6 +328,7 @@ async function productionReport(plan, token, equipment) {
   const result = results[0];
   const archiveResult = results[1];
   const archiveRows = archiveResult.rows.filter(function(row) {
+    if (!matchesBlockCode(row.block_code, plan.block_code)) return false;
     if (!matchesShiftScope(row.shift_name, plan.shift_scope)) return false;
     if (plan.level_name) {
       const location = safeText(row.raw_data && row.raw_data.location || '', 80).toLocaleUpperCase();
@@ -339,7 +340,9 @@ async function productionReport(plan, token, equipment) {
   const equipmentNames = new Map((equipment || []).map(function(item) {
     return [String(item.id), equipmentLabel(item)];
   }));
-  const rows = result.rows.map(function(row) {
+  const rows = result.rows.filter(function(row) {
+    return matchesBlockCode(row.block_code, plan.block_code);
+  }).map(function(row) {
     // The equipment registry is canonical: production_logs.equipment_name may
     // contain older aliases or inconsistent spelling for the same equipment_id.
     return Object.assign({}, row, {
