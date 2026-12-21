@@ -677,7 +677,21 @@ async function parseIntent(question, apiKey, today) {
   const raw = await response.text();
   let data;
   try { data = JSON.parse(raw); } catch (_) { data = {}; }
-  if (!response.ok) throw new Error(safeText(data.error && data.error.message, 300) || ('Groq API HTTP ' + response.status));
+  if (!response.ok) {
+    let message = 'Groq AI үйлчилгээ түр хугацаанд ажиллахгүй байна. Дахин оролдоно уу.';
+    let status = 503;
+    if (response.status === 429) {
+      message = 'AI үйлчилгээний үнэгүй хүсэлтийн хязгаарт хүрлээ. Түр хүлээгээд дахин оролдоно уу.';
+      status = 429;
+    } else if (response.status === 401 || response.status === 403) {
+      message = 'Groq API түлхүүр эсвэл үйлчилгээний эрхийн тохиргоог шалгана уу.';
+    } else if (response.status === 404) {
+      message = 'Сонгосон AI загвар одоогоор боломжгүй байна.';
+    }
+    const error = new Error(message);
+    error.status = status;
+    throw error;
+  }
   const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
   if (typeof content !== 'string') throw new Error('AI туслахын бүтэцтэй хариу ирсэнгүй.');
   return JSON.parse(content);
@@ -786,8 +800,15 @@ module.exports = async function handler(req, res) {
     else return send(res, 200, { ok: true, kind: 'unsupported', answer: 'Энэ төрлийн тайлан эхний хувилбарт холбогдоогүй байна.', report: null });
     return send(res, 200, { ok: true, kind: report.kind, answer: report.answer, report: report });
   } catch (error) {
-    const status = [400,401,403,429].includes(error.status) ? error.status : 500;
+    const timedOut = error && (error.name === 'TimeoutError' || error.name === 'AbortError');
+    const status = timedOut ? 504 :
+      ([400,401,403,429,503,504].includes(error.status) ? error.status : 500);
+    const message = timedOut
+      ? 'AI үйлчилгээний хариу удааширлаа. Дахин оролдоно уу.'
+      : (status === 500
+        ? 'Тайлан бэлтгэх үед алдаа гарлаа. Хугацаа, техник, байршлыг шалгаад дахин оролдоно уу.'
+        : safeText(error.message, 300));
     console.error('[data-ai-assistant]', status, safeText(error.message, 300));
-    return send(res, status, { error: status === 500 ? 'Тайлан бэлтгэх үед алдаа гарлаа. Хугацаа, техник, байршлыг шалгаад дахин оролдоно уу.' : safeText(error.message, 300) });
+    return send(res, status, { error: message });
   }
 };
