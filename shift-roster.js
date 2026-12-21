@@ -158,8 +158,10 @@
       for(const item of remove){
         await root.api('ets_shift_assignments_v1?id=eq.'+encodeURIComponent(item.existing.id),{method:'DELETE',headers:{Prefer:'return=minimal'}});
       }
+      const query='ets_shift_assignments_v1?select=id,shift_date,shift_name,role_key,role_label,person_name,notes,created_by,updated_by&shift_date=eq.'+
+        encodeURIComponent(date)+'&shift_name=eq.'+encodeURIComponent(shift)+'&order=role_key.asc';
+      rows=await root.apiAll(query);
       message='Ээлжийн бүрэлдэхүүнийг хадгаллаа.';
-      await load();
     }catch(error){message='Алдаа: Хадгалж чадсангүй. '+(error.message||String(error));}
     finally{saving=false;render();}
   }
