@@ -140,7 +140,6 @@
     const invalid=formRows.find(x=>x.name&&x.name.length<2);
     if(invalid){message='Алдаа: '+invalid.role.label+' нэрийг бүрэн бичнэ үү.';render();return;}
     const active=formRows.filter(x=>x.name);
-    if(!active.length){message='Алдаа: Дор хаяж нэг хариуцагчийн нэр оруулна уу.';render();return;}
     saving=true;message='Ээлжийн бүрэлдэхүүн хадгалж байна…';render();
     try{
       const uid=userId();
