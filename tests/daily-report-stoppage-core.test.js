@@ -56,7 +56,7 @@ test('rejects rows that exist in the workbook but were not written by this expor
     writtenRows:[2341],
     expectedRows:2,
     readCell:()=> 'OK'
-  }),/2 мөр бичих ёстой ч 2 мөр баталгаажлаа/);
+  }),/2 мөр бичих ёстой ч экспорт 1 мөр бичсэн байна/);
 });
 
 test('verifies operating stoppage rows using the operating sheet columns', () => {
