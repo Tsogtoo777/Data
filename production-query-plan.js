@@ -83,12 +83,15 @@ function buildQuestionPlan(question, parsedIntent, today) {
     result.intent = 'equipment_time';
     result.status_scope = 'repair_stoppage';
     result.clarifying_question = null;
-  } else if (isDatedProductionRecordQuestion(question, result.intent, !!dateRange)) {
-    result.intent = 'production_summary';
+  } else if (
+    ['unsupported','production_summary'].includes(result.intent) &&
+    isExplicitDrillQuestion(question)
+  ) {
+    result.intent = 'drill_summary';
     result.group_by = 'production_type';
     result.clarifying_question = null;
-  } else if (result.intent === 'unsupported' && isExplicitDrillQuestion(question)) {
-    result.intent = 'drill_summary';
+  } else if (isDatedProductionRecordQuestion(question, result.intent, !!dateRange)) {
+    result.intent = 'production_summary';
     result.group_by = 'production_type';
     result.clarifying_question = null;
   }
