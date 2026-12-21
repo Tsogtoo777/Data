@@ -51,10 +51,10 @@
     return m?excelDateToISO(m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'),false):null;
   }
   const REQUIRED_HEADERS = {
-    'Бүтээл бүртгэл': {C:'Огноо',D:'Ээлж',F:'Ачих техник',H:'Техник',J:'Хөрс'},
+    'Бүтээл бүртгэл': {C:'Огноо',D:'Ээлж',E:'Ээлжийн мастер',F:'Ачих техник',H:'Техник',J:'Хөрс'},
     'Өрөм бүтээл бүртгэл': {B:'Огноо',C:'Ээлж',D:'Операторын нэр',E:'Техник',I:'Цооногийн тоо',J:'Өрөмдлөг'},
-    'Өрөм цагийн': {A:'Огноо',B:'Ээлж',D:'Техник',G:'Цооногийн төрөл',AF:'Нийт цооног',AG:'Нийт тууш метр'},
-    'Экс Цагийн бүтээл': {A:'Огноо',B:'Ээлж',D:'Ачих техник',F:'Техник',H:'Чиглэл',U:'Нийт рейс',V:'Нийт эзлэхүүн'}
+    'Өрөм цагийн': {A:'Огноо',B:'Ээлж',C:'Ээлжийн мастер',D:'Техник',G:'Цооногийн төрөл',AF:'Нийт цооног',AG:'Нийт тууш метр'},
+    'Экс Цагийн бүтээл': {A:'Огноо',B:'Ээлж',C:'Ээлжийн мастер',D:'Ачих техник',F:'Техник',H:'Чиглэл',U:'Нийт рейс',V:'Нийт эзлэхүүн'}
   };
   function validateHeaders(sheet,name,headerRow) {
     for(const [column,expected] of Object.entries(REQUIRED_HEADERS[name]||{})){
@@ -94,16 +94,16 @@
       equipment_name:f.equipment_name||null,equipment_id:eq?eq.id:null,operator_name:f.operator_name||null,
       related_equipment_name:f.related_equipment_name||null,related_equipment_id:related?related.id:null,
       activity_type:f.activity_type||null,material_type:f.material_type||null,block_code:f.block_code||null,
-      raw_data:f.raw_data||{},quality_flags:[...new Set(flags)]
+      shift_master:f.shift_master||null,raw_data:f.raw_data||{},quality_flags:[...new Set(flags)]
     });
   }
   function parseWorkbook(wb,equipment,aliases) {
     if(!wb||!wb.Sheets)throw Error('Excel workbook уншигдсангүй.');
     const date1904=!!(wb.Workbook&&wb.Workbook.WBProps&&wb.Workbook.WBProps.date1904);
-    const records=[],unmatched=new Set(),sheets=[],dates=[];
+    const records=[],unmatched=new Set(),sheets=[],dates=[],shiftMasters=new Set();let rowsWithShiftMaster=0;
     for(const cfg of SHEETS){
       const s=wb.Sheets[cfg.name];if(!s)throw Error('«'+cfg.name+'» sheet олдсонгүй.');validateHeaders(s,cfg.name,cfg.headerRow);
-      let count=0,missingDate=0,skippedIncomplete=0;
+      let count=0,missingDate=0,skippedIncomplete=0;const sheetMasters=new Set();
       for(let r=cfg.headerRow+1;r<=lastRow(s);r++){
         let f=null;
         if(cfg.kind==='haulage'){
@@ -112,7 +112,7 @@
           const mats=MATERIALS.map(m=>({name:m[0],trips:ncell(s,m[1],r),quantity:ncell(s,m[2],r),unit:m[3]})).filter(m=>m.trips!==0||m.quantity!==0);
           f={production_date:date,shift_name:txt(cell(s,'D',r)),equipment_name:truck,operator_name:txt(cell(s,'I',r)),
             related_equipment_name:txt(cell(s,'F',r)),equipment:equipment,aliases:aliases,
-            activity_type:'Уулын бүтээл',raw_data:{shift_master:txt(cell(s,'E',r)),related_operator_name:txt(cell(s,'G',r)),materials:mats,
+            shift_master:txt(cell(s,'E',r))||null,activity_type:'Уулын бүтээл',raw_data:{shift_master:txt(cell(s,'E',r)),related_operator_name:txt(cell(s,'G',r)),materials:mats,
               totals:{ore_trips:ncell(s,'AH',r),ore_tonnes:ncell(s,'AI',r),soil_trips:ncell(s,'AJ',r),soil_bcm:ncell(s,'AK',r),mining_volume_bcm:ncell(s,'AL',r)}}};
           f.quality_flags=[];
         } else if(cfg.kind==='drill-summary'){
@@ -130,7 +130,7 @@
           }
           const date=excelDateToISO(cell(s,'A',r),date1904);
           f={production_date:date,shift_name:txt(cell(s,'B',r)),equipment_name:drill,operator_name:txt(cell(s,'E',r)),
-            activity_type:activity,block_code:txt(cell(s,'F',r))||null,equipment:equipment,aliases:aliases,
+            shift_master:txt(cell(s,'C',r))||null,activity_type:activity,block_code:txt(cell(s,'F',r))||null,equipment:equipment,aliases:aliases,
             quality_flags:date?[]:['missing_date'],
             raw_data:{shift_master:txt(cell(s,'C',r)),location:txt(cell(s,'F',r))||null,hourly,
               total_holes:ncell(s,'AF',r),total_meters:ncell(s,'AG',r)}};
@@ -140,7 +140,8 @@
           const hourlyTrips=[];
           for(let slot=0;slot<12;slot++){const trips=ncell(s,String.fromCharCode(73+slot),r);if(trips!==0)hourlyTrips.push({slot:slot+1,trips});}
           f={production_date:date,shift_name:txt(cell(s,'B',r)),equipment_name:truck,operator_name:txt(cell(s,'G',r)),
-            related_equipment_name:txt(cell(s,'D',r)),activity_type:'Экскаваторын цагийн бүтээл',material_type:material,
+            related_equipment_name:txt(cell(s,'D',r)),shift_master:txt(cell(s,'C',r))||null,
+            activity_type:'Экскаваторын цагийн бүтээл',material_type:material,
             equipment:equipment,aliases:aliases,
             raw_data:{shift_master:txt(cell(s,'C',r)),related_operator_name:txt(cell(s,'E',r)),route_material:material,
               hourly_trips:hourlyTrips,total_trips:ncell(s,'U',r),total_bcm:ncell(s,'V',r),category:txt(cell(s,'W',r))||null,
@@ -149,14 +150,16 @@
         if(f){
           pushRecord(records,unmatched,cfg.name,r,f);count++;
           const saved=records[records.length-1];if(saved.production_date)dates.push(saved.production_date);
+          if(saved.shift_master){sheetMasters.add(saved.shift_master);shiftMasters.add(saved.shift_master);rowsWithShiftMaster++;}
           if(saved.quality_flags.includes('missing_date'))missingDate++;
         }
       }
-      sheets.push({name:cfg.name,rows:count,missingDate,skippedIncomplete});
+      sheets.push({name:cfg.name,rows:count,missingDate,skippedIncomplete,shiftMasters:[...sheetMasters].sort((a,b)=>a.localeCompare(b,'mn'))});
     }
     dates.sort();
     return {records,sheets,warnings:sheets.flatMap(x=>[(x.missingDate?x.name+': '+x.missingDate+' мөр огноогүй.':null),(x.skippedIncomplete?x.name+': '+x.skippedIncomplete+' мөрийн огноо, ээлж эсвэл бүтээлийн төрөл дутуу тул импортод оруулаагүй.':null)].filter(Boolean)),
       unmatchedEquipment:[...unmatched].sort((a,b)=>a.localeCompare(b,'mn')),
+      shiftMasters:[...shiftMasters].sort((a,b)=>a.localeCompare(b,'mn')),rowsWithShiftMaster,
       dateRange:dates.length?{from:dates[0],to:dates[dates.length-1]}:{from:null,to:null}};
   }
   return {SHEETS,MATERIALS,normalizeKey:nk,excelDateToISO,resolveEquipment,parseWorkbook};
@@ -200,7 +203,7 @@ function createImporter(root,Core){
       '#dailyProductionImport .dpi-actions,#dailyProductionImport .dpi-confirm{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}',
       '#dailyProductionImport .dpi-primary{border:0;border-radius:8px;background:#318453;color:white;padding:9px 15px;font-weight:750;cursor:pointer}',
       '#dailyProductionImport .dpi-primary:disabled{opacity:.45;cursor:not-allowed}',
-      '#dailyProductionImport .dpi-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}',
+      '#dailyProductionImport .dpi-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:12px 0}',
       '#dailyProductionImport .dpi-kpis>div{background:var(--ui-raised,#2b3038);border:1px solid var(--ui-line,#414751);border-radius:9px;padding:10px}',
       '#dailyProductionImport .dpi-kpis small,#dailyProductionImport .dpi-kpis b{display:block}#dailyProductionImport .dpi-kpis small{font-size:10px}#dailyProductionImport .dpi-kpis b{font-size:16px;margin-top:4px}',
       '#dailyProductionImport .dpi-table{border-collapse:collapse;width:100%;font-size:12px;margin:12px 0}',
@@ -219,7 +222,7 @@ function createImporter(root,Core){
     const host=$('dailyProductionImport');if(!host)return;
     if(!allowed()){host.innerHTML='<div class="card"><h2>Excel бүтээл импорт</h2><p>Энэ хэсэгт импортлох эрх шаардлагатай.</p></div>';return;}
     const p=state.preview;
-    const sheetRows=p?p.sheets.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+x.rows.toLocaleString('mn-MN')+'</td><td>'+(x.missingDate?'<span class="dpi-warning">'+x.missingDate+' огноогүй</span>':(x.skippedIncomplete?'<span class="dpi-warning">'+x.skippedIncomplete+' бүрэн бус мөр алгассан</span>':'—'))+'</td></tr>').join(''):'';
+    const sheetRows=p?p.sheets.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+x.rows.toLocaleString('mn-MN')+'</td><td>'+esc(x.shiftMasters.length?x.shiftMasters.join(' · '):'—')+'</td><td>'+(x.missingDate?'<span class="dpi-warning">'+x.missingDate+' огноогүй</span>':(x.skippedIncomplete?'<span class="dpi-warning">'+x.skippedIncomplete+' бүрэн бус мөр алгассан</span>':'—'))+'</td></tr>').join(''):'';
     const unmatched=p?p.unmatchedEquipment:[];
     host.innerHTML=
       '<section class="dpi-wrap">'+
@@ -229,8 +232,8 @@ function createImporter(root,Core){
       '<div class="dpi-includes"><span>Оруулах: рейс · м³ · тонн · өрөмдсөн метр · сэргээсэн метр · цооног · цагийн бүтээл</span><span>Алгасах: мот цаг · түлш · засвар · бусад sheet</span></div>'+
       '<div class="dpi-actions"><button id="dpiPreview" class="dpi-primary" type="button" '+(!state.file||state.busy?'disabled':'')+'>Урьдчилан шалгах</button></div></div>'+
       (p?'<div class="dpi-card"><div class="dpi-step"><b>2</b><div><strong>Импортын өмнөх шалгалт</strong><small>'+esc(state.file.name)+' · '+p.records.length.toLocaleString('mn-MN')+' бүтээлийн мөр</small></div></div>'+
-        '<div class="dpi-kpis"><div><small>Нийт мөр</small><b>'+p.records.length.toLocaleString('mn-MN')+'</b></div><div><small>Техник</small><b>'+new Set(p.records.map(x=>x.equipment_id).filter(Boolean)).size+'</b></div><div><small>Хугацаа</small><b>'+esc(p.dateRange.from||'—')+' – '+esc(p.dateRange.to||'—')+'</b></div></div>'+
-        '<table class="dpi-table"><thead><tr><th>Sheet</th><th>Мөр</th><th>Шалгах зүйл</th></tr></thead><tbody>'+sheetRows+'</tbody></table>'+
+        '<div class="dpi-kpis"><div><small>Нийт мөр</small><b>'+p.records.length.toLocaleString('mn-MN')+'</b></div><div><small>Техник</small><b>'+new Set(p.records.map(x=>x.equipment_id).filter(Boolean)).size+'</b></div><div><small>Ээлжийн мастер</small><b>'+p.shiftMasters.length+' нэр · '+p.rowsWithShiftMaster+' мөр</b></div><div><small>Хугацаа</small><b>'+esc(p.dateRange.from||'—')+' – '+esc(p.dateRange.to||'—')+'</b></div></div>'+
+        '<table class="dpi-table"><thead><tr><th>Sheet</th><th>Мөр</th><th>Ээлжийн мастер</th><th>Шалгах зүйл</th></tr></thead><tbody>'+sheetRows+'</tbody></table>'+
         (unmatched.length?'<div class="dpi-error"><b>Техникийн нэр бүртгэлтэй таарсангүй ('+unmatched.length+')</b><p>'+unmatched.map(esc).join(' · ')+'</p><small>Техникийн бүртгэл эсвэл alias зассаны дараа дахин шалгана. Автоматаар техник үүсгэхгүй.</small></div>':'<div class="dpi-ok">Техникийн нэрс бүртгэлтэй таарлаа.</div>')+
         (p.warnings.length?'<div class="dpi-warning-box"><b>Анхаарах зүйл</b><p>'+p.warnings.map(esc).join('<br>')+'</p>Огноогүй мөрийг устгахгүй, тэмдэглэгээтэй хадгална.</div>':'')+
         '<div class="dpi-confirm"><label><input type="checkbox" id="dpiConfirm" '+(state.busy?'disabled':'')+'> Зөвхөн бүтээлийн мэдээлэл импортлохыг зөвшөөрч байна.</label><button id="dpiImport" class="dpi-primary" type="button" '+(state.busy||unmatched.length||!p.records.length?'disabled':'')+'>Supabase-д импортлох</button></div></div>':'')+
