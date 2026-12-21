@@ -497,12 +497,18 @@ async function equipmentTimeReport(plan, token, equipment) {
   if (plan.equipment_query && !matched.length) return noResult('Техник олдсонгүй', '"' + plan.equipment_query + '" нэртэй техник олдсонгүй.', plan.range);
   const from = dateStart(plan.range.from);
   const to = dateEnd(plan.range.to);
+  const periodDays = Math.round((Date.parse(plan.range.to) - Date.parse(plan.range.from)) / 86400000) + 1;
+  const previousRange = plan.compare_previous ? {
+    from: shiftDate(plan.range.from, -periodDays),
+    to: shiftDate(plan.range.from, -1)
+  } : null;
+  const queryFrom = previousRange ? dateStart(previousRange.from) : from;
   let assignments = [];
   if (plan.block_code || plan.level_name) {
     const filters = {
       select: 'equipment_id,block_code,level_name,started_at,ended_at',
       started_at: 'lt.' + to,
-      or: '(ended_at.is.null,ended_at.gt.' + from + ')',
+      or: '(ended_at.is.null,ended_at.gt.' + queryFrom + ')',
       order: 'started_at.asc'
     };
     if (plan.block_code) filters.block_code = 'eq.' + plan.block_code;
@@ -519,17 +525,23 @@ async function equipmentTimeReport(plan, token, equipment) {
     select: 'id,equipment_id,status,start_time,end_time,operator_name',
     equipment_id: 'in.(' + ids.join(',') + ')',
     start_time: 'lt.' + to,
-    or: '(end_time.is.null,end_time.gt.' + from + ')',
+    or: '(end_time.is.null,end_time.gt.' + queryFrom + ')',
     order: 'start_time.asc'
   };
   const eventResult = await supabaseRows('equipment_events', eventParams, token, MAX_ROWS);
   const events = eventResult.rows;
-  const fromMs = Date.parse(from), toMs = Date.parse(to), now = Date.now();
+  const fromMs = Date.parse(from), toMs = Date.parse(to), queryFromMs = Date.parse(queryFrom), now = Date.now();
   const equipmentById = new Map(matched.map(function(item) { return [String(item.id), equipmentLabel(item)]; }));
   const buckets = new Map();
+  const comparisonBuckets = new Map();
+  const periods = previousRange ? [
+    { key: 'previous', from: Date.parse(dateStart(previousRange.from)), to: fromMs },
+    { key: 'current', from: fromMs, to: toMs }
+  ] : [{ key: 'current', from: fromMs, to: toMs }];
   const detailRows = [];
   let detailCount = 0;
   let totalMilliseconds = 0;
+  let comparisonMilliseconds = 0;
 
   events.forEach(function(event) {
     const eventStart = Date.parse(event.start_time);
@@ -548,10 +560,6 @@ async function equipmentTimeReport(plan, token, equipment) {
       const locationEnd = assignment
         ? (assignment.ended_at ? Date.parse(assignment.ended_at) : Infinity)
         : Infinity;
-      const start = Math.max(eventStart, fromMs, locationStart);
-      const end = Math.min(eventEnd, toMs, locationEnd);
-      if (!(end > start)) return;
-
       const status = event.status || 'Төлөвгүй';
       const repairCategory = repairStoppageCategory(status);
       if (plan.status_scope === 'repair_stoppage' && !repairCategory) return;
@@ -559,36 +567,47 @@ async function equipmentTimeReport(plan, token, equipment) {
       const operator = event.operator_name || 'Операторгүй';
       const equipmentName = equipmentById.get(String(event.equipment_id)) || ('Техник #' + event.equipment_id);
       const key = String(event.equipment_id) + '|' + status + '|' + operator;
-      const duration = end - start;
-      const bucket = buckets.get(key) || {
-        equipment: equipmentName,
-        status: status,
-        operator: operator,
-        category: repairCategory || 'Бусад төлөв',
-        milliseconds: 0,
-        count: 0
-      };
-      bucket.milliseconds += duration;
-      bucket.count += 1;
-      totalMilliseconds += duration;
-      buckets.set(key, bucket);
+      periods.forEach(function(period) {
+        const start = Math.max(eventStart, period.from, locationStart);
+        const end = Math.min(eventEnd, period.to, locationEnd);
+        if (!(end > start)) return;
 
-      if (plan.status_scope === 'repair_stoppage') {
-        detailCount += 1;
-      }
-      if (plan.status_scope === 'repair_stoppage' && detailRows.length < 5001) {
-        detailRows.push({
-          'Техник': equipmentName,
-          'Ангилал': repairCategory,
-          'Төлөв': status,
-          'Оператор': operator,
-          'Бодит эхэлсэн цаг (УБ)': formatLocalDateTime(eventStart),
-          'Бодит дууссан цаг (УБ)': event.end_time
-            ? formatLocalDateTime(Date.parse(event.end_time))
-            : 'Одоогоор нээлттэй',
-          'Тайлангийн өдөрт ногдох цаг': Number((duration / 3600000).toFixed(3))
-        });
-      }
+        const duration = end - start;
+        const target = period.key === 'previous' ? comparisonBuckets : buckets;
+        const bucket = target.get(key) || {
+          equipment: equipmentName,
+          status: status,
+          operator: operator,
+          category: repairCategory || 'Бусад төлөв',
+          milliseconds: 0,
+          count: 0
+        };
+        bucket.milliseconds += duration;
+        bucket.count += 1;
+        target.set(key, bucket);
+
+        if (period.key === 'previous') {
+          comparisonMilliseconds += duration;
+        } else {
+          totalMilliseconds += duration;
+          if (plan.status_scope === 'repair_stoppage') {
+            detailCount += 1;
+            if (detailRows.length < 5001) {
+              detailRows.push({
+                'Техник': equipmentName,
+                'Ангилал': repairCategory,
+                'Төлөв': status,
+                'Оператор': operator,
+                'Бодит эхэлсэн цаг (УБ)': formatLocalDateTime(Math.max(eventStart, start)),
+                'Бодит дууссан цаг (УБ)': event.end_time
+                  ? formatLocalDateTime(Math.min(Date.parse(event.end_time), end))
+                  : 'Одоогоор нээлттэй',
+                'Тайлангийн өдөрт ногдох цаг': Number((duration / 3600000).toFixed(3))
+              });
+            }
+          }
+        }
+      });
     });
   });
 
@@ -606,27 +625,60 @@ async function equipmentTimeReport(plan, token, equipment) {
     });
   const hours = totalMilliseconds / 3600000;
   const isRepair = plan.status_scope === 'repair_stoppage';
-  if (isRepair && !rows.length) {
+  if (isRepair && !rows.length && !comparisonBuckets.size) {
     return noResult('Засварын зогсолт олдсонгүй',
       (plan.equipment_query || 'Сонгосон техник') + ' дээр сонгосон хугацаанд засварын зогсолтын бүртгэл олдсонгүй.', plan.range);
   }
 
   detailRows.sort(function(a,b) {
-    return String(a['Эхэлсэн']).localeCompare(String(b['Эхэлсэн']));
+    return String(a['Бодит эхэлсэн цаг (УБ)']).localeCompare(String(b['Бодит эхэлсэн цаг (УБ)']));
   });
+  const comparison = new Map();
+  function addComparisonRows(source, field) {
+    source.forEach(function(row) {
+      const current = comparison.get(row.category) || { category: row.category, previous: 0, current: 0 };
+      current[field] += row.milliseconds / 3600000;
+      comparison.set(row.category, current);
+    });
+  }
+  if (previousRange) {
+    addComparisonRows(comparisonBuckets, 'previous');
+    addComparisonRows(buckets, 'current');
+  }
+  const comparisonRows = Array.from(comparison.values()).map(function(row) {
+    const delta = row.current - row.previous;
+    return {
+      'Засварын ангилал': row.category,
+      'Өмнөх үе (цаг)': Number(row.previous.toFixed(2)),
+      'Сонгосон үе (цаг)': Number(row.current.toFixed(2)),
+      'Өөрчлөлт (цаг)': Number(delta.toFixed(2)),
+      'Өөрчлөлт (%)': row.previous > 0 ? Number((delta / row.previous * 100).toFixed(1)) : null
+    };
+  }).sort(function(a,b) { return Math.abs(b['Өөрчлөлт (цаг)']) - Math.abs(a['Өөрчлөлт (цаг)']); });
+  const deltaHours = hours - comparisonMilliseconds / 3600000;
+  const comparisonText = previousRange
+    ? ' Өмнөх ижил урттай үе (' + previousRange.from + ' – ' + previousRange.to + ')-тэй харьцуулахад ' +
+      formatNumber(Math.abs(deltaHours), 2) + ' цагаар ' + (deltaHours > 0 ? 'өссөн' : (deltaHours < 0 ? 'буурсан' : 'өөрчлөгдөөгүй')) +
+      (comparisonMilliseconds > 0 ? ' (' + formatNumber((deltaHours / (comparisonMilliseconds / 3600000)) * 100, 1) + '%).' : ' байна; өмнөх үед засварын цаг бүртгэгдээгүй.')
+    : '';
   return {
     kind: isRepair ? 'repair_stoppage' : 'equipment_time',
     title: isRepair ? 'Засварын зогсолтын тайлан' : 'Техникийн төлөвийн хугацааны нэгтгэл',
     answer: (locationLabel(plan) ? locationLabel(plan) + ' байршилд ' : '') + (plan.equipment_query || 'Сонгосон техник') + ' ' +
       plan.range.from + ' – ' + plan.range.to + ' хугацаанд ' +
       (isRepair ? 'засварын зогсолтоор ' : 'нийт төлөвөөр ') + formatNumber(hours, 2) + ' цаг бүртгэгдсэн байна.' +
-      (isRepair ? ' Төлөвлөгөөт засвар, эвдрэл гэмтэл/засвар, сэлбэг хангамжийн ангиллыг хамруулсан.' : ''),
+      (isRepair ? ' Төлөвлөгөөт засвар, эвдрэл гэмтэл/засвар, сэлбэг хангамжийн ангиллыг хамруулсан.' : '') + comparisonText,
     range: plan.range,
     metrics: [
       { label: isRepair ? 'Засварын зогсолт' : 'Нийт хугацаа', value: Number(hours.toFixed(2)), unit: 'цаг' },
       { label: 'Төлөвийн мөр', value: isRepair ? detailCount : rows.length, unit: 'мөр' }
-    ],
+    ].concat(previousRange ? [
+      { label: 'Өмнөх үеийн засвар', value: Number((comparisonMilliseconds / 3600000).toFixed(2)), unit: 'цаг' },
+      { label: 'Өөрчлөлт', value: Number(deltaHours.toFixed(2)), unit: 'цаг' }
+    ] : []),
     rows: rows,
+    comparison_rows: comparisonRows,
+    comparison_range: previousRange,
     details: isRepair ? detailRows.slice(0, 5000) : rows,
     truncated: eventResult.truncated || (isRepair && detailCount > 5000),
     source: 'equipment_events + equipment_block_assignments'
@@ -863,6 +915,7 @@ module.exports = async function handler(req, res) {
       group_by: ['production_type','equipment','operator','material'].includes(intent.group_by) ? intent.group_by : 'production_type',
       sort_direction: intent.sort_direction === 'asc' ? 'asc' : 'desc',
       status_scope: intent.status_scope === 'repair_stoppage' ? 'repair_stoppage' : 'all',
+      compare_previous: intent.compare_previous === true,
       shift_scope: ['night','day'].includes(intent.shift_scope) ? intent.shift_scope : null,
       metric_focus: intent.metric_focus === 'restoration' ? 'restoration' : null,
       archive_sheet: intent.archive_sheet || SHEETS.HAULAGE,
