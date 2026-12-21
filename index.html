@@ -261,6 +261,8 @@ select option{background:#101010;color:var(--mak-orange)}
 .production-material-group-heading strong{font-size:10px;font-weight:800}
 .production-material-group-heading span{font-size:9px;color:#b7adc9;white-space:nowrap}
 .production-material-group-rows{display:block}
+.production-material-group-heading::after{content:'⌄';font-size:14px;line-height:1;color:#c9b7f5;flex:0 0 auto;transition:transform .16s ease}
+.production-material-group[open]>.production-material-group-heading::after{transform:rotate(180deg)}
 .production-entry-row .production-fixed-cell select:disabled{opacity:1;color:#eee8f8;cursor:not-allowed}
 #eq .equipment-location-block .elc-material-list{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
 #eq .equipment-location-block .elc-material-list>small{font-size:9px;color:#9da8b7}
@@ -3057,6 +3059,7 @@ function renderProductionRows(){
  if(activeProductionGroup==='truck')syncAssignedDumpProductionRows(rows);
  const rowMarkup=rows.map((state,index)=>({state,index,html:productionRowHtml(state,index)}));
  if(activeProductionGroup==='truck'){
+  const groupsInitialized=host.dataset.materialGroupsInitialized==='true';
   const wasOpen=new Set([...host.querySelectorAll('details.production-material-group[open]')].map(x=>x.dataset.materialGroup));
   const grouped=new Map();
   rowMarkup.forEach(entry=>{
@@ -3065,18 +3068,18 @@ function renderProductionRows(){
    if(!grouped.has(key))grouped.set(key,{key,loaderId,material,entries:[],manual:!(loaderId&&material)});
    grouped.get(key).entries.push(entry);
   });
-  let groupIndex=0;
   host.innerHTML=[...grouped.values()].map(group=>{
    const body=group.entries.map(entry=>entry.html).join('');
    if(group.manual)return body;
    const loader=equipment.find(x=>String(x.id)===group.loaderId);
    const dumpCount=new Set(group.entries.map(x=>String(x.state.equipmentId))).size;
-   const open=wasOpen.size?wasOpen.has(group.key):groupIndex===0;
-   groupIndex++;
+   const open=groupsInitialized&&wasOpen.has(group.key);
+   const groupTrips=group.entries.reduce((sum,entry)=>sum+productionTripsForRow(entry.state),0);
    return '<details class="production-material-group" data-material-group="'+esc(group.key)+'"'+(open?' open':'')+'>'+
-    '<summary class="production-material-group-heading"><strong>🚜 '+esc(loader?.name||'Ачих техник')+' · '+esc(group.material)+'</strong><span>'+dumpCount+' дамп · '+(open?'Хураах':'Дэлгэх')+'</span></summary>'+
+    '<summary class="production-material-group-heading"><strong>🚜 '+esc(loader?.name||'Ачих техник')+' · '+esc(group.material)+'</strong><span>'+dumpCount+' дамп · '+groupTrips+' рейс</span></summary>'+
     '<div class="production-material-group-rows">'+body+'</div></details>';
   }).join('');
+  host.dataset.materialGroupsInitialized='true';
  }else{
   host.innerHTML=rowMarkup.map(x=>x.html).join('');
  }
