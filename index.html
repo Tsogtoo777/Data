@@ -6465,16 +6465,24 @@ window.renderOperatorRegistry=render;
   const metrics=Array.isArray(report.metrics)?report.metrics:[];
   const rows=Array.isArray(report.rows)?report.rows:[];
   const columns=rows.length?Object.keys(rows[0]):[];
+  const archive=report.archive&&typeof report.archive==='object'?report.archive:null;
+  const archiveRows=archive&&Array.isArray(archive.rows)?archive.rows:[];
+  const archiveColumns=archiveRows.length?Object.keys(archiveRows[0]):[];
   const preview=Array.isArray(report.details)?report.details.slice(0,12):[];
   const detailsColumns=preview.length?Object.keys(preview[0]):[];
   const metricHtml=metrics.map(function(item){
    return '<div class="ai-metric"><small>'+safe(item.label)+'</small><strong>'+safe(new Intl.NumberFormat('mn-MN',{maximumFractionDigits:3}).format(Number(item.value)||0))+'</strong><em>'+safe(item.unit||'')+'</em></div>';
   }).join('');
   const table=rows.length?'<div class="ai-table-wrap"><table><thead><tr>'+columns.map(function(key){return '<th>'+safe(key)+'</th>';}).join('')+'</tr></thead><tbody>'+rows.slice(0,30).map(function(row){return '<tr>'+columns.map(function(key){return '<td>'+safe(row[key])+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div>':'';
+  const archiveTable=archive&&archiveRows.length?
+   '<details style="margin-top:9px" open><summary style="cursor:pointer;color:#c3ccd7;font-size:11px">Excel түүх · '+safe(archive.source_sheet||'Эх сурвалж')+' · '+safe(archive.summary||archive.row_count+' мөр')+'</summary><div class="ai-table-wrap"><table><thead><tr>'+
+   archiveColumns.map(function(key){return '<th>'+safe(key)+'</th>';}).join('')+'</tr></thead><tbody>'+
+   archiveRows.slice(0,30).map(function(row){return '<tr>'+archiveColumns.map(function(key){return '<td>'+safe(row[key])+'</td>';}).join('')+'</tr>';}).join('')+
+   '</tbody></table></div></details>':'';
   const detailTitle=report.kind==='repair_stoppage'?'Засварын зогсолтын дэлгэрэнгүй · эхний 12':'Дэлгэрэнгүй мөрүүд · эхний 12';
   const detailTable=preview.length?'<details style="margin-top:9px"><summary style="cursor:pointer;color:#c3ccd7;font-size:11px">'+safe(detailTitle)+'</summary><div class="ai-table-wrap"><table><thead><tr>'+detailsColumns.map(function(key){return '<th>'+safe(key)+'</th>';}).join('')+'</tr></thead><tbody>'+preview.map(function(row){return '<tr>'+detailsColumns.map(function(key){return '<td>'+safe(row[key])+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div></details>':'';
   return '<section class="ai-report" data-ai-report><div class="ai-report-head"><div><h3>'+safe(report.title||'Тайлан')+'</h3><div class="ai-report-meta">'+safe(report.range?report.range.from+' – '+report.range.to:'Одоогийн мэдээлэл')+' · '+safe(report.location||'')+'</div></div><span class="ai-readonly">Бодит өгөгдөл</span></div>'+
-   (metricHtml?'<div class="ai-metrics">'+metricHtml+'</div>':'')+table+detailTable+
+   (metricHtml?'<div class="ai-metrics">'+metricHtml+'</div>':'')+table+archiveTable+detailTable+
    '<div class="ai-report-actions"><button type="button" data-ai-excel>Excel татах</button><button type="button" data-ai-pdf>PDF хэвлэх</button></div>'+
    '<div class="ai-source">Эх сурвалж: '+safe(report.source||'DATA')+(report.truncated?' · Дэлгэрэнгүй мөрийн тоо хязгаартай.':'')+'</div></section>';
  }
@@ -6515,7 +6523,9 @@ window.renderOperatorRegistry=render;
   const summary=[['Тайлан',report.title||'DATA AI'],['Хугацаа',report.range?report.range.from+' – '+report.range.to:'Одоогийн мэдээлэл'],['Хариу',report.answer||'']];
   (report.metrics||[]).forEach(function(item){summary.push([item.label,item.value,item.unit||'']);});
   XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet(summary),'Нэгтгэл');
-  XLSX.utils.book_append_sheet(workbook,XLSX.utils.json_to_sheet(report.rows||[]),'Нэгтгэсэн');
+  XLSX.utils.book_append_sheet(workbook,XLSX.utils.json_to_sheet(report.rows||[]),'DATA нэгтгэл');
+  if(report.archive&&Array.isArray(report.archive.rows)&&report.archive.rows.length)
+   XLSX.utils.book_append_sheet(workbook,XLSX.utils.json_to_sheet(report.archive.rows),'Excel түүх');
   if((report.details||[]).length)XLSX.utils.book_append_sheet(workbook,XLSX.utils.json_to_sheet(report.details),'Дэлгэрэнгүй');
   XLSX.writeFile(workbook,'DATA_AI_'+new Date().toISOString().slice(0,10).replaceAll('-','')+'.xlsx');
  }
