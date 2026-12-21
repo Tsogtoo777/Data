@@ -1,9 +1,8 @@
 (function(root){
   'use strict';
   const ROLES=[
-    {key:'mining_master',label:'Уулын мастер',hint:'Олборлолтын ээлжийн ажлыг хариуцсан'},
+    {key:'mining_master',label:'Уулын мастер',hint:'Олборлолт, өрөмдлөгийн ээлжийн ажлыг хариуцсан'},
     {key:'maintenance_master',label:'Засварын мастер',hint:'Техникийн засвар үйлчилгээ хариуцсан'},
-    {key:'drill_master',label:'Өрмийн мастер',hint:'Өрөмдлөгийн ажлыг хариуцсан'},
     {key:'safety_officer',label:'ХАБЭА хариуцагч',hint:'Аюулгүй ажиллагааны хяналт'},
     {key:'shift_master',label:'Ээлжийн мастер',hint:'Ээлжийн нэгдсэн хариуцагч'}
   ];
