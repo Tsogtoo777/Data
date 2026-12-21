@@ -1,5 +1,5 @@
 'use strict';
-const { SHEETS, summarizeArchiveRows, selectArchiveSheet } = require('../production-archive-utils');
+const { SHEETS, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion } = require('../production-archive-utils');
 const SUPABASE_URL = 'https://vchffwfkqcscyjwjrwge.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_sxW6qob3dT2O1vrCTBxZVw_6zs5HZTN';
 const AI_MODEL = 'openai/gpt-oss-20b';
@@ -823,6 +823,14 @@ function applyDeterministicQuestionRules(question, parsed, today) {
       result.status_scope = 'repair_stoppage';
       result.clarifying_question = null;
     }
+  }
+
+  // A dated "мэдээ/бүртгэл байна уу?" question is a production-record lookup,
+  // not unsupported small talk. Default to the daily haulage archive source.
+  if (isDatedProductionRecordQuestion(question, result.intent, !!specificDate)) {
+    result.intent = 'production_summary';
+    result.group_by = 'production_type';
+    result.clarifying_question = null;
   }
 
   const equipmentProductionQuestion =
