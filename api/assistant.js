@@ -498,10 +498,21 @@ async function equipmentTimeReport(plan, token, equipment) {
   const from = dateStart(plan.range.from);
   const to = dateEnd(plan.range.to);
   const periodDays = Math.round((Date.parse(plan.range.to) - Date.parse(plan.range.from)) / 86400000) + 1;
-  const previousRange = plan.compare_previous ? {
+  const rangeStart = new Date(plan.range.from + 'T00:00:00Z');
+  const rangeEnd = new Date(plan.range.to + 'T00:00:00Z');
+  const nextMonthStart = new Date(Date.UTC(rangeStart.getUTCFullYear(), rangeStart.getUTCMonth() + 1, 1));
+  const lastDayOfStartMonth = new Date(nextMonthStart.getTime() - 86400000).getUTCDate();
+  const isFullCalendarMonth = rangeStart.getUTCDate() === 1 &&
+    rangeEnd.getUTCFullYear() === rangeStart.getUTCFullYear() &&
+    rangeEnd.getUTCMonth() === rangeStart.getUTCMonth() &&
+    rangeEnd.getUTCDate() === lastDayOfStartMonth;
+  const previousRange = plan.compare_previous ? (isFullCalendarMonth ? {
+    from: new Date(Date.UTC(rangeStart.getUTCFullYear(), rangeStart.getUTCMonth() - 1, 1)).toISOString().slice(0, 10),
+    to: new Date(Date.UTC(rangeStart.getUTCFullYear(), rangeStart.getUTCMonth(), 0)).toISOString().slice(0, 10)
+  } : {
     from: shiftDate(plan.range.from, -periodDays),
     to: shiftDate(plan.range.from, -1)
-  } : null;
+  }) : null;
   const queryFrom = previousRange ? dateStart(previousRange.from) : from;
   let assignments = [];
   if (plan.block_code || plan.level_name) {
