@@ -331,7 +331,7 @@ async function equipmentTimeReport(plan, token, equipment) {
 
 
 function escapeRegExp(value) {
-  return String(value).replace(/[.*+?^$()|[\]\\]/g, '\\async function parseIntent(question, history, oidc, today) {');
+  return String(value).replace(/[.*+?^$()|[\]\\]/g, '\\$&');
 }
 function redactForFreeModel(question, equipment) {
   let text = safeText(question, 600);
