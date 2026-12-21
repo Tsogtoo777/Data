@@ -109,8 +109,28 @@ function buildQuestionPlan(question, parsedIntent, today) {
   return result;
 }
 
+
+function buildDeterministicQuestionPlan(question, today) {
+  const seed = {
+    intent: 'unsupported',
+    block_code: null,
+    level_name: null,
+    equipment_query: null,
+    date_from: null,
+    date_to: null,
+    production_type: null,
+    group_by: 'production_type',
+    sort_direction: 'desc',
+    status_scope: 'all',
+    clarifying_question: null
+  };
+  const plan = buildQuestionPlan(question, seed, today);
+  return plan.intent === 'unsupported' ? null : plan;
+}
+
 module.exports = {
   buildQuestionPlan,
+  buildDeterministicQuestionPlan,
   extractBlockCode,
   extractLevelName,
   isExplicitDrillQuestion,
