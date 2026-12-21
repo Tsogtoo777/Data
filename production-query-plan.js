@@ -63,6 +63,10 @@ function buildQuestionPlan(question, parsedIntent, today) {
     result.date_to = dateRange.date_to;
   }
 
+  // Repair comparisons use the immediately preceding period of equal length.
+  result.compare_previous = repairQuestion &&
+    /харьцуул|харьцуулалт|өмнөх\\s*(?:сар|хугацаа|үе)|өссөн|буурсан|өөрчлөлт/u.test(q);
+
   const shiftScope = extractShiftScope(question);
   if (shiftScope) result.shift_scope = shiftScope;
 
