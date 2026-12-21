@@ -5109,7 +5109,7 @@ function verifyWrittenShiftRows(xml,sheet,day,shift,sharedStrings,writtenRows,ex
  if(actualRows.length!==expectedRows||actualRows.length!==writtenRows.length){
   throw Error(sheet+': '+expectedRows+' мөр бичих ёстой ч '+actualRows.length+' мөр баталгаажлаа. Таталтыг зогсоолоо.');
  }
- const rowPattern=/<row\\b[^>]*\\br="(\\d+)"[^>]*>[\\s\\S]*?<\\/row>/g;
+ const rowPattern=/<row\b[^>]*\br="(\d+)"[^>]*>[\s\S]*?<\/row>/g;
  const byNumber=new Map();let match;
  while((match=rowPattern.exec(xml))!==null)byNumber.set(Number(match[1]),match[0]);
  const required=sheet==='Засварын зогсолт'?['C','F','H','I','J']:['C','E','F','G'];
