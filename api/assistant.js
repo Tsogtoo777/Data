@@ -147,9 +147,13 @@ function groupEquipmentByUnit(rows, direction) {
   const grouped = new Map();
   rows.forEach(function(row) {
     const equipmentName = safeText(row.equipment_name || 'Техник бүртгэлгүй', 100);
+    const equipmentKey = row.equipment_id == null
+      ? 'name:' + equipmentName.toLocaleLowerCase()
+      : 'id:' + String(row.equipment_id);
     const measureType = safeText(row.measure_type || 'Нэгжгүй', 60);
-    const key = equipmentName + '\u0000' + measureType;
+    const key = equipmentKey + '\u0000' + measureType;
     const item = grouped.get(key) || {
+      equipmentId: row.equipment_id == null ? null : String(row.equipment_id),
       equipment: equipmentName, measureType: measureType, count: 0, amount: 0
     };
     item.count += 1;
@@ -207,8 +211,10 @@ async function productionReport(plan, token, equipment) {
     return [String(item.id), equipmentLabel(item)];
   }));
   const rows = result.rows.map(function(row) {
+    // The equipment registry is canonical: production_logs.equipment_name may
+    // contain older aliases or inconsistent spelling for the same equipment_id.
     return Object.assign({}, row, {
-      equipment_name: safeText(row.equipment_name || equipmentNames.get(String(row.equipment_id)) || 'Техник бүртгэлгүй', 100)
+      equipment_name: safeText(equipmentNames.get(String(row.equipment_id)) || row.equipment_name || 'Техник бүртгэлгүй', 100)
     });
   });
   const amount = rows.reduce(function(sum, row) { return sum + (Number(row.amount) || 0); }, 0);
