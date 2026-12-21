@@ -6444,7 +6444,7 @@ window.renderOperatorRegistry=render;
  const messages=root.querySelector('#aiMessages'),form=root.querySelector('#aiForm');
  const input=root.querySelector('#aiQuestion'),sendButton=root.querySelector('#aiSend');
  const history=[];
- let latestReport=null;
+ const reportByCard=new WeakMap();
  function safe(value){return esc(value==null?'':String(value));}
  function addUser(text){
   const node=document.createElement('div');
@@ -6473,8 +6473,9 @@ window.renderOperatorRegistry=render;
   const node=document.createElement('div');
   node.className='ai-message assistant';
   node.innerHTML='<div class="ai-message-label">DATA туслах</div><div class="ai-bubble '+(isError?'ai-error':'')+'">'+safe(answer)+'</div>'+(report?reportHtml(report):'');
+  const reportCard=node.querySelector('[data-ai-report]');
+  if(reportCard&&report)reportByCard.set(reportCard,report);
   messages.append(node);messages.scrollTop=messages.scrollHeight;
-  if(report)latestReport=report;
  }
  function showTyping(){
   const node=document.createElement('div');node.id='aiTyping';node.className='ai-typing';node.textContent='Бүртгэлээс мэдээлэл шалгаж байна…';
@@ -6522,8 +6523,10 @@ window.renderOperatorRegistry=render;
   popup.document.open();popup.document.write(doc);popup.document.close();
  }
  root.addEventListener('click',function(event){
-  if(event.target.closest('[data-ai-excel]')&&latestReport){try{downloadExcel(latestReport);}catch(error){addAssistant(error.message,null,true);}}
-  if(event.target.closest('[data-ai-pdf]')&&latestReport){try{printPdf(latestReport);}catch(error){addAssistant(error.message,null,true);}}
+  const card=event.target.closest('[data-ai-report]');
+  const report=card?reportByCard.get(card):null;
+  if(event.target.closest('[data-ai-excel]')&&report){try{downloadExcel(report);}catch(error){addAssistant(error.message,null,true);}}
+  if(event.target.closest('[data-ai-pdf]')&&report){try{printPdf(report);}catch(error){addAssistant(error.message,null,true);}}
  });
 })();
 </script>
