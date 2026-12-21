@@ -1,5 +1,5 @@
 'use strict';
-const { SHEETS, summarizeArchiveRows } = require('../production-archive-utils');
+const { SHEETS, summarizeArchiveRows, selectArchiveSheet } = require('../production-archive-utils');
 const SUPABASE_URL = 'https://vchffwfkqcscyjwjrwge.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_sxW6qob3dT2O1vrCTBxZVw_6zs5HZTN';
 const AI_MODEL = 'openai/gpt-oss-20b';
@@ -269,16 +269,6 @@ function groupEquipmentByUnit(rows, direction) {
 }
 function noResult(title, answer, range) {
   return { kind: 'empty', title: title, answer: answer, range: range, metrics: [], rows: [], details: [] };
-}
-
-function archiveSheetForQuestion(plan, question) {
-  const q = safeText(question, 600).normalize('NFKC').toLocaleLowerCase();
-  const hourly = /цагийн|цаг\s*тутмын|цаг\s*бүрийн|цагийн\s*задаргаа/u.test(q);
-  if (plan.intent === 'drill_summary') return hourly ? SHEETS.DRILL_HOURLY : SHEETS.DRILL_DAILY;
-  if (/экс|экскаватор|ачилтын\s*цаг/u.test(q) && (hourly || /рейс|бүтээл|цаг/u.test(q))) {
-    return SHEETS.EXCAVATOR_HOURLY;
-  }
-  return SHEETS.HAULAGE;
 }
 
 async function productionReport(plan, token, equipment) {
@@ -902,6 +892,7 @@ module.exports = async function handler(req, res) {
       group_by: ['production_type','equipment','operator','material'].includes(intent.group_by) ? intent.group_by : 'production_type',
       sort_direction: intent.sort_direction === 'asc' ? 'asc' : 'desc',
       status_scope: intent.status_scope === 'repair_stoppage' ? 'repair_stoppage' : 'all',
+      archive_sheet: selectArchiveSheet(intent.intent, question),
       range: resolveRange(intent, today)
     };
     if (plan.intent === 'drill_summary' || plan.intent === 'production_summary') {
