@@ -4,6 +4,7 @@ const { buildQuestionPlan, buildDeterministicQuestionPlan } = require('../produc
 const { getAiProviderConfig, requestStructuredCompletion } = require('../ai-provider');
 const { findMentionedEquipment } = require('../equipment-lookup');
 const { buildFollowUpPlan, isContextResetQuestion } = require('../assistant-conversation');
+const { answerMiningKnowledgeQuestion } = require('../mining-knowledge');
 const SUPABASE_URL = 'https://vchffwfkqcscyjwjrwge.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_sxW6qob3dT2O1vrCTBxZVw_6zs5HZTN';
 const PAGE_SIZE = 1000;
@@ -815,6 +816,22 @@ module.exports = async function handler(req, res) {
         assistant_context: null
       });
     }
+
+    // Answer curated mining-method and recordkeeping questions locally.
+    // These answers carry their source links and never use live production data.
+    const knowledge = answerMiningKnowledgeQuestion(question);
+    if (knowledge) {
+      return send(res, 200, {
+        ok: true,
+        kind: 'knowledge',
+        answer: knowledge.answer,
+        report: null,
+        assistant_context: null,
+        sources: knowledge.sources,
+        knowledge_version: knowledge.knowledge_version
+      });
+    }
+
     const equipment = await loadEquipment(token);
     const redacted = redactForFreeModel(question, equipment);
 
