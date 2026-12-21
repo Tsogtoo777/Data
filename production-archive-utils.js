@@ -407,7 +407,7 @@ function summarizeArchiveRows(inputRows, sheet) {
 }
 
 function focusArchiveSummary(summary, metricFocus) {
-  if (metricFocus !== 'restoration' || !summary || summary.sourceSheet !== SHEETS.DRILL_DAILY) return summary;
+  if (metricFocus !== 'restoration' || !summary || !summary.rowCount || summary.sourceSheet !== SHEETS.DRILL_DAILY) return summary;
   const metric = function(label) {
     const item = summary.metrics.find(function(row) { return row.label === label; });
     return item ? Number(item.value) || 0 : 0;
