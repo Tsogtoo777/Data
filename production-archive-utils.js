@@ -43,6 +43,16 @@ function isValidArchiveDate(value) {
     date.getUTCDate() === parts[2];
 }
 
+function makeArchiveDate(year, month, day) {
+  const value = String(year).padStart(4, '0') + '-' +
+    String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+  return isValidArchiveDate(value) ? value : null;
+}
+
+function lastDayOfMonth(year, month) {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
 function extractMongolianDateRange(question, today) {
   const q = text(question).normalize('NFKC').toLocaleLowerCase();
   const currentYear = Number(String(today).slice(0, 4));
@@ -50,31 +60,56 @@ function extractMongolianDateRange(question, today) {
   if (isoMatches.length) {
     const first = isoMatches[0];
     const last = isoMatches.length > 1 ? isoMatches[1] : first;
-    const from = String(Number(first[1])).padStart(4, '0') + '-' +
-      String(Number(first[2])).padStart(2, '0') + '-' + String(Number(first[3])).padStart(2, '0');
-    const to = String(Number(last[1])).padStart(4, '0') + '-' +
-      String(Number(last[2])).padStart(2, '0') + '-' + String(Number(last[3])).padStart(2, '0');
-    return isValidArchiveDate(from) && isValidArchiveDate(to) && from <= to
-      ? { date_from: from, date_to: to }
-      : null;
+    const from = makeArchiveDate(Number(first[1]), Number(first[2]), Number(first[3]));
+    const to = makeArchiveDate(Number(last[1]), Number(last[2]), Number(last[3]));
+    return from && to && from <= to ? { date_from: from, date_to: to } : null;
   }
 
-  const monthMatch = q.match(/(?:(20\d{2})\s*оны?\s*)?(\d{1,2})\s*[-–]?\s*р?\s*сарын\s*/u);
+  // Full-month ranges: "9-11 сар", "9–11 сарын", "9-р сараас 11-р сар".
+  const monthDash = q.match(/(?:(20\d{2})\s*оны?\s*)?(\d{1,2})\s*[-–—]\s*(\d{1,2})\s*[-–]?\s*р?\s*сар(?:ын)?/u);
+  const monthWords = q.match(/(?:(20\d{2})\s*оны?\s*)?(\d{1,2})\s*[-–]?\s*р?\s*сараас\s*(\d{1,2})\s*[-–]?\s*р?\s*сар(?:ын)?/u);
+  const monthRange = monthDash || monthWords;
+  if (monthRange) {
+    const year = monthRange[1] ? Number(monthRange[1]) : currentYear;
+    const fromMonth = Number(monthRange[2]);
+    const toMonth = Number(monthRange[3]);
+    if (fromMonth < 1 || fromMonth > 12 || toMonth < fromMonth || toMonth > 12) return null;
+    const from = makeArchiveDate(year, fromMonth, 1);
+    const to = makeArchiveDate(year, toMonth, lastDayOfMonth(year, toMonth));
+    return from && to ? { date_from: from, date_to: to } : null;
+  }
+
+  // A single month, optionally with day endpoints.
+  const monthMatch = q.match(/(?:(20\d{2})\s*оны?\s*)?(\d{1,2})\s*[-–]?\s*р?\s*сар(?:ын)?\s*/u);
   if (!monthMatch) return null;
   const year = monthMatch[1] ? Number(monthMatch[1]) : currentYear;
   const month = Number(monthMatch[2]);
+  if (month < 1 || month > 12) return null;
   const rest = q.slice(monthMatch[0].length);
-  const rangeMatch = rest.match(/^(\d{1,2})\s*(?:(?:-?\s*(?:нээс|наас|аас|ээс|хүртэл))|[-–—])\s*(\d{1,2})/u);
-  const firstDayMatch = rest.match(/^(\d{1,2})/u);
-  if (!firstDayMatch) return null;
 
+  // Cross-month day range: "9 сарын 1-нээс 11 сарын 30 хүртэл".
+  const crossMonth = rest.match(/^(\d{1,2})\s*-?\s*(?:нээс|наас|аас|ээс)\s*(?:(20\d{2})\s*оны?\s*)?(\d{1,2})\s*[-–]?\s*р?\s*сар(?:ын)?\s*(\d{1,2})/u);
+  if (crossMonth) {
+    const from = makeArchiveDate(year, month, Number(crossMonth[1]));
+    const toYear = crossMonth[2] ? Number(crossMonth[2]) : year;
+    const toMonth = Number(crossMonth[3]);
+    const to = makeArchiveDate(toYear, toMonth, Number(crossMonth[4]));
+    return from && to && from <= to ? { date_from: from, date_to: to } : null;
+  }
+
+  const firstDayMatch = rest.match(/^(\d{1,2})/u);
+  if (!firstDayMatch) {
+    const from = makeArchiveDate(year, month, 1);
+    const to = makeArchiveDate(year, month, lastDayOfMonth(year, month));
+    return from && to ? { date_from: from, date_to: to } : null;
+  }
+
+  const rangeMatch = rest.match(/^(\d{1,2})\s*(?:(?:-?\s*(?:нээс|наас|аас|ээс|хүртэл))|[-–—])\s*(\d{1,2})/u);
   const fromDay = Number(firstDayMatch[1]);
   const toDay = rangeMatch ? Number(rangeMatch[2]) : fromDay;
-  const from = String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0') + '-' + String(fromDay).padStart(2, '0');
-  const to = String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0') + '-' + String(toDay).padStart(2, '0');
-  return isValidArchiveDate(from) && isValidArchiveDate(to) && from <= to
-    ? { date_from: from, date_to: to }
-    : null;
+  const from = makeArchiveDate(year, month, fromDay);
+  const to = makeArchiveDate(year, month, toDay);
+  return from && to && from <= to ? { date_from: from, date_to: to } : null;
 }
 
 function extractShiftScope(question) {
@@ -100,9 +135,15 @@ function matchesBlockCode(actualValue, requestedValue) {
   if (actual === requested) return true;
   return actual.startsWith(requested) && /[\s/-]/u.test(actual.charAt(requested.length));
 }
+function isRestorationQuestion(question) {
+  const q = text(question).normalize('NFKC').toLocaleLowerCase();
+  return /сэргээлт|сэргээсэн|сэргээх|сэргээн|restor(?:ation|e|ed|ing)?/u.test(q);
+}
+
 function selectArchiveSheet(intent, question) {
   const q = text(question).normalize('NFKC').toLocaleLowerCase();
   if (isVolumeMaterialQuestion(question)) return SHEETS.HAULAGE;
+  if (isRestorationQuestion(question)) return SHEETS.DRILL_DAILY;
   const hourly = /цагийн|цаг\s*тутмын|цаг\s*бүрийн|цагийн\s*задаргаа/u.test(q);
   const drillQuestion = /өрөм|өрмийн|өрөмд|тууш\s*метр|цооног|drill/u.test(q);
   if (intent === 'drill_summary' || drillQuestion) return hourly ? SHEETS.DRILL_HOURLY : SHEETS.DRILL_DAILY;
@@ -348,6 +389,37 @@ function summarizeArchiveRows(inputRows, sheet) {
   return Object.assign(common, { summaryText: 'Танигдаагүй Excel эх үүсвэр.' });
 }
 
+function focusArchiveSummary(summary, metricFocus) {
+  if (metricFocus !== 'restoration' || !summary || summary.sourceSheet !== SHEETS.DRILL_DAILY) return summary;
+  const metric = function(label) {
+    const item = summary.metrics.find(function(row) { return row.label === label; });
+    return item ? Number(item.value) || 0 : 0;
+  };
+  const meters = metric('Excel · Сэргээсэн метр');
+  const holes = metric('Excel · Сэргээсэн цооног');
+  const keepMetrics = new Set(['Excel · Эх мөр','Excel · Техник','Excel · Сэргээсэн метр','Excel · Сэргээсэн цооног']);
+  const detailColumns = ['Эх сурвалж','Огноо','Ээлж','Техник','Оператор','Сэргээсэн цооног','Сэргээсэн метр','Сэргээсэн блок'];
+  return Object.assign({}, summary, {
+    metrics: summary.metrics.filter(function(row) { return keepMetrics.has(row.label); }),
+    rows: summary.rows.map(function(row) {
+      return {
+        'Техник': row['Техник'],
+        'Сэргээсэн цооног': row['Сэргээсэн цооног'],
+        'Сэргээсэн метр': row['Сэргээсэн метр'],
+        'Мөр': row['Мөр']
+      };
+    }),
+    details: summary.details.map(function(row) {
+      const item = {};
+      detailColumns.forEach(function(key) {
+        if (Object.prototype.hasOwnProperty.call(row, key)) item[key] = row[key];
+      });
+      return item;
+    }),
+    summaryText: summary.rowCount + ' ээлжийн мөр; сэргээсэн ' + meters.toFixed(1) + ' м (' + holes.toFixed(0) + ' цооног)'
+  });
+}
+
 function isDatedProductionRecordQuestion(question, intent, hasDate) {
   if (!hasDate || intent !== 'unsupported') return false;
   const q = text(question).normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
@@ -363,4 +435,4 @@ function isVolumeMaterialQuestion(question) {
   return hasVolumeUnit && asksBreakdown;
 }
 
-module.exports = { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion, isVolumeMaterialQuestion, extractMongolianDateRange, extractShiftScope, matchesShiftScope, matchesBlockCode };
+module.exports = { SHEETS, hourOfSlot, summarizeArchiveRows, selectArchiveSheet, isDatedProductionRecordQuestion, isVolumeMaterialQuestion, isRestorationQuestion, focusArchiveSummary, extractMongolianDateRange, extractShiftScope, matchesShiftScope, matchesBlockCode };
