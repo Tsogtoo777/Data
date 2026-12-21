@@ -60,6 +60,7 @@ AI хүсэлт нь OpenAI-compatible Chat Completions интерфэйсээр
 | `DATA_AI_API_KEY` | Сонгосон үйлчилгээний API key; тохируулаагүй бол Groq/OpenAI-ийн хуучин key variable-ийг ашиглаж болно |
 | `DATA_AI_BASE_URL` | Зөвхөн `openai-compatible` үед заавал; бусад үед үйлчилгээний стандарт URL ашиглана |
 | `DATA_AI_TOKEN_PARAMETER` | API нь `max_tokens` шаарддаг бол тохируулна; default нь `max_completion_tokens` |
+| `DATA_AI_REASONING_EFFORT` | Provider/model дэмждэг бол `none`, `low`, `medium`, `high`, `xhigh`, `max` утгын аль нэг |
 
 Одоогийн тохиргоог өөрчлөхгүй бол Groq-ийн хуучин `GROQ_API_KEY`, `openai/gpt-oss-20b` утгууд хэвээр ажиллана. API key-г зөвхөн серверийн Encrypted Environment Variable-д хадгална.
 
