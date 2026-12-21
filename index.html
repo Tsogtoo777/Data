@@ -6501,6 +6501,7 @@ window.renderOperatorRegistry=render;
   if(!context||typeof context!=='object')return '';
   const parts=[];
   if(context.date_from&&context.date_to)parts.push(context.date_from+' – '+context.date_to);
+  if(context.master_query)parts.push('Мастер: '+context.master_query);
   if(context.block_code)parts.push(context.block_code);
   if(context.level_name)parts.push(context.level_name+' түвшин');
   if(context.equipment_query)parts.push(context.equipment_query);
