@@ -416,6 +416,12 @@ module.exports = async function handler(req, res) {
     recent.push(now);
     RATE_LIMIT.set(user.id, recent);
 
+    if (process.env.DATA_AI_USAGE_APPROVED !== 'true') {
+      return send(res, 503, {
+        error: 'AI загварын хэрэглээ төлбөртэй. Vercel AI Gateway-ийн ашиглалтыг эзэн зөвшөөрсний дараа идэвхжүүлнэ.'
+      });
+    }
+
     const oidc = req.headers['x-vercel-oidc-token'] || process.env.AI_GATEWAY_API_KEY;
     if (!oidc) return send(res, 503, { error: 'AI Gateway нэвтрэлт тохируулагдаагүй байна. Vercel OIDC тохиргоог шалгах шаардлагатай.' });
 
