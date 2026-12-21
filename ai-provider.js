@@ -8,7 +8,6 @@ const DEFAULTS = Object.freeze({
   },
   openai: {
     baseUrl: 'https://api.openai.com/v1',
-    model: 'gpt-4.1-mini',
     keyName: 'OPENAI_API_KEY'
   }
 });
@@ -48,13 +47,19 @@ function getAiProviderConfig(env) {
   const keyName = known ? known.keyName : 'DATA_AI_API_KEY';
   const apiKey = String(source.DATA_AI_API_KEY || source[keyName] || '').trim();
   const model = String(source.DATA_AI_MODEL || (known && known.model) || '').trim();
-  if (!model) throw configError('DATA_AI_MODEL тохируулаагүй байна.');
+  if (!model) throw configError('DATA_AI_MODEL тохируулаагүй байна. Сонгосон provider-ийн одоогийн model ID-г тохируулна уу.');
+  const reasoningEffort = String(source.DATA_AI_REASONING_EFFORT || '').trim().toLowerCase();
+  const allowedEfforts = ['none','low','medium','high','xhigh','max'];
+  if (reasoningEffort && !allowedEfforts.includes(reasoningEffort)) {
+    throw configError('DATA_AI_REASONING_EFFORT нь none, low, medium, high, xhigh эсвэл max байх ёстой.');
+  }
 
   return Object.freeze({
     provider: provider,
     baseUrl: baseUrl,
     apiKey: apiKey,
     model: model,
+    reasoningEffort: reasoningEffort || null,
     tokenParameter: source.DATA_AI_TOKEN_PARAMETER === 'max_tokens' ? 'max_tokens' : 'max_completion_tokens'
   });
 }
@@ -81,10 +86,10 @@ async function requestStructuredCompletion(options) {
     }
   };
   body[config.tokenParameter || 'max_completion_tokens'] = 512;
-  if (config.provider === 'groq') {
-    body.reasoning_effort = 'low';
-    body.include_reasoning = false;
+  if (config.reasoningEffort || config.provider === 'groq') {
+    body.reasoning_effort = config.reasoningEffort || 'low';
   }
+  if (config.provider === 'groq') body.include_reasoning = false;
 
   const response = await fetchImpl(endpoint, {
     method: 'POST',
