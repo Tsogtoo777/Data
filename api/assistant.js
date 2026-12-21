@@ -3,6 +3,7 @@ const { SHEETS, summarizeArchiveRows, focusArchiveSummary, matchesShiftScope, ma
 const { buildQuestionPlan, buildDeterministicQuestionPlan } = require('../production-query-plan');
 const { getAiProviderConfig, requestStructuredCompletion } = require('../ai-provider');
 const { findMentionedEquipment } = require('../equipment-lookup');
+const { buildFollowUpPlan } = require('../assistant-conversation');
 const SUPABASE_URL = 'https://vchffwfkqcscyjwjrwge.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_sxW6qob3dT2O1vrCTBxZVw_6zs5HZTN';
 const PAGE_SIZE = 1000;
@@ -133,6 +134,24 @@ function resolveRange(plan, today) {
   if (days > 366) throw new Error('Нэг тайлангаар 12 сараас урт хугацаа асуух боломжгүй.');
   return { from: from, to: to };
 }
+function makeAssistantContext(plan) {
+  return {
+    intent: plan.intent,
+    block_code: plan.block_code || null,
+    level_name: plan.level_name || null,
+    equipment_query: plan.equipment_query || null,
+    production_type: plan.production_type || null,
+    group_by: plan.group_by || 'production_type',
+    sort_direction: plan.sort_direction || 'desc',
+    status_scope: plan.status_scope || 'all',
+    shift_scope: plan.shift_scope || null,
+    metric_focus: plan.metric_focus || null,
+    archive_sheet: plan.archive_sheet || SHEETS.HAULAGE,
+    date_from: plan.range.from,
+    date_to: plan.range.to
+  };
+}
+
 function formatNumber(value, digits) {
   return new Intl.NumberFormat('mn-MN', { maximumFractionDigits: digits == null ? 2 : digits }).format(value);
 }
@@ -799,7 +818,8 @@ module.exports = async function handler(req, res) {
     // Resolve high-confidence Mongolian report questions locally first.
     // This reduces provider usage and keeps common reports available during
     // temporary model outages or free-tier throttling.
-    const deterministicIntent = buildDeterministicQuestionPlan(question, today);
+    const followUpIntent = buildFollowUpPlan(question, body.context, equipment, today);
+    const deterministicIntent = followUpIntent || buildDeterministicQuestionPlan(question, today);
     let intent = deterministicIntent;
     if (!intent) {
       const providerConfig = getAiProviderConfig(process.env);
@@ -825,7 +845,7 @@ module.exports = async function handler(req, res) {
     }
     if (intent.clarifying_question) return send(res, 200, { ok: true, kind: 'clarification', answer: restoreMaskedText(intent.clarifying_question, redacted.masks), report: null });
     if (intent.intent === 'unsupported') {
-      return send(res, 200, { ok: true, kind: 'unsupported', answer: 'Эхний хувилбарт өрмийн тууш метр, үйлдвэрлэлийн бүтээл, техникийн одоогийн төлөв, төлөвийн хугацаа холбогдсон. Түлш, цалин зэрэг хэсэг дараагийн шатанд холбогдоно.', report: null });
+      return send(res, 200, { ok: true, kind: 'unsupported', answer: 'Эхний хувилбарт өрмийн тууш метр, үйлдвэрлэлийн бүтээл, техникийн одоогийн төлөв, төлөвийн хугацаа холбогдсон. Түлш, цалин зэрэг хэсэг дараагийн шатанд холбогдоно.', report: null, assistant_context: null });
     }
 
     const plan = {
@@ -839,7 +859,7 @@ module.exports = async function handler(req, res) {
       status_scope: intent.status_scope === 'repair_stoppage' ? 'repair_stoppage' : 'all',
       shift_scope: ['night','day'].includes(intent.shift_scope) ? intent.shift_scope : null,
       metric_focus: intent.metric_focus === 'restoration' ? 'restoration' : null,
-      archive_sheet: intent.archive_sheet || SHEETS.HAULAGE,
+      archive_sheet: Object.values(SHEETS).includes(intent.archive_sheet) ? intent.archive_sheet : SHEETS.HAULAGE,
       range: resolveRange(intent, today)
     };
     if (plan.block_code && !/^BL[0-9A-Z-]{1,20}$/.test(plan.block_code)) {
@@ -853,7 +873,7 @@ module.exports = async function handler(req, res) {
     else if (plan.intent === 'equipment_status') report = await equipmentStatusReport(plan, token, equipment);
     else if (plan.intent === 'equipment_time') report = await equipmentTimeReport(plan, token, equipment);
     else return send(res, 200, { ok: true, kind: 'unsupported', answer: 'Энэ төрлийн тайлан эхний хувилбарт холбогдоогүй байна.', report: null });
-    return send(res, 200, { ok: true, kind: report.kind, answer: report.answer, report: report });
+    return send(res, 200, { ok: true, kind: report.kind, answer: report.answer, report: report, assistant_context: makeAssistantContext(plan) });
   } catch (error) {
     const timedOut = error && (error.name === 'TimeoutError' || error.name === 'AbortError');
     const status = timedOut ? 504 :
