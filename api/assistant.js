@@ -345,7 +345,6 @@ async function productionReport(plan, token, equipment) {
     answer = (place ? place + ' байршилд ' : '') + rangeText + ' хугацаанд ' + rows.length + ' мөр бүтээлийн бүртгэл байна.' +
       (measureText ? ' Нэгжээр: ' + measureText + '.' : '');
   }
-  answer += archiveAnswer;
   let tableRows;
   if (plan.group_by === 'equipment') {
     tableRows = groupEquipmentByUnit(rows, plan.sort_direction);
@@ -373,6 +372,7 @@ async function productionReport(plan, token, equipment) {
       };
     });
   }
+  answer += archiveAnswer;
   if (!tableRows.length && archiveSummary.rows.length) {
     tableRows = archiveSummary.rows;
   }
@@ -409,7 +409,13 @@ async function productionReport(plan, token, equipment) {
     range: plan.range,
     location: place || 'Бүх байршил',
     metrics: metrics,
-    archive: { source_sheet: archiveSummary.sourceSheet, rows: archiveSummary.rowCount, summary: archiveSummary.summaryText, breakdown: archiveSummary.rows },
+    archive: {
+      source_sheet: archiveSummary.sourceSheet,
+      row_count: archiveSummary.rowCount,
+      summary: archiveSummary.summaryText,
+      rows: archiveSummary.rows,
+      details_count: archiveSummary.details.length
+    },
     rows: tableRows,
     details: details,
     breakdowns: { productionType: byType, equipment: byEquipment.slice(0, 25), operator: byOperator.slice(0, 25), material: byMaterial.slice(0, 25) },
