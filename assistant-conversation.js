@@ -116,6 +116,8 @@ function buildFollowUpPlan(question, rawContext, equipment, today) {
   const blockCode = extractBlockCode(question);
   if (blockCode && blockCode !== next.block_code) {
     next.block_code = blockCode;
+    // A level selected under the previous block must not silently carry over.
+    next.level_name = null;
     changed = true;
   }
   const levelName = extractLevelName(question);
