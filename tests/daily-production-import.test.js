@@ -21,7 +21,8 @@ function workbook() {
       'Өрөм цагийн':sheet({
         A2:'Огноо',B2:'Ээлж',C2:'Ээлжийн мастер',D2:'Техник',E2:'Өрмийн мастер',F2:'Байршил',G2:'Цооногийн төрөл',AF2:'Нийт цооног',AG2:'Нийт тууш метр',
         A3:46294,B3:'өдөр',C3:'Ц.Эрдэнэтулга',D3:'Sandvik 410iE-01 229',E3:'Г.Мөнх-Оргил',F3:'BL42',G3:'Өрөмдсөн цооног',H3:2,I3:24,J3:3,K3:36,AF3:5,AG3:60,
-        A4:'',B4:'шөнө',C4:'Б.Батхилчин',D4:'Sandvik 410iE-01 229',E4:'О.Ганзориг',F4:'BL42',G4:'Сэргээсэн цооног',H4:1,I4:12,AF4:1,AG4:12
+        A4:'',B4:'шөнө',C4:'Б.Батхилчин',D4:'Sandvik 410iE-01 229',E4:'О.Ганзориг',F4:'BL42',G4:'Сэргээсэн цооног',H4:1,I4:12,AF4:1,AG4:12,
+        D5:'Sandvik 41IE-03 165мм',F5:'BL64',AF5:4,AG5:45
       }),
       'Экс Цагийн бүтээл':sheet({
         A4:'Огноо',B4:'Ээлж',C4:'Ээлжийн мастер',D4:'Ачих техник',E4:'Экскаваторын оператор',F4:'Техник',G4:'Оператор',H4:'Чиглэл',
@@ -42,7 +43,9 @@ const equipment=[
 const aliases=[
   {alias_key:'komatsu 830e-4',alias_name:'Komatsu 830E-4',equipment_id:21},
   {alias_key:'sany-1',alias_name:'Sany-1',equipment_id:26},
-  {alias_key:'sany-2',alias_name:'Sany-2',equipment_id:27}
+  {alias_key:'sany-2',alias_name:'Sany-2',equipment_id:27},
+  {alias_key:'sandvik 41ie-03 165мм',alias_name:'Sandvik 41IE-03 165мм',equipment_id:23},
+  {alias_key:'sandvik 41e-03 165мм',alias_name:'Sandvik 41E-03 165мм',equipment_id:23}
 ];
 
 test('normalizes only the four production sheets and resolves loader/dump IDs',()=>{
@@ -110,4 +113,19 @@ test('reads the final drilling hour from AD and AE columns beyond Z',()=>{
   wb.Sheets['Өрөм цагийн'].AE3={v:84};
   const row=Core.parseWorkbook(wb,equipment,aliases).records.find(x=>x.source_sheet==='Өрөм цагийн'&&x.source_row===3);
   assert.deepEqual(row.raw_data.hourly.find(x=>x.slot===12),{slot:12,holes:7,meters:84});
+});
+
+test('maps workbook Sandvik 41IE-03 165mm spelling to registered DR410-03',()=>{
+  const match=Core.resolveEquipment('Sandvik 41IE-03 165мм',equipment,aliases);
+  assert.equal(match.id,23);
+  assert.equal(match.display_name,'DR410-03');
+});
+
+test('reports undated drill rows with production totals but no shift or activity',()=>{
+  const parsed=Core.parseWorkbook(workbook(),equipment,aliases);
+  const drillSheet=parsed.sheets.find(x=>x.name==='Өрөм цагийн');
+  assert.equal(drillSheet.rows,2);
+  assert.equal(drillSheet.skippedIncomplete,1);
+  assert.ok(parsed.warnings.some(x=>x.includes('1 мөрийн огноо, ээлж эсвэл бүтээлийн төрөл дутуу')));
+  assert.ok(!parsed.records.some(x=>x.source_sheet==='Өрөм цагийн'&&x.source_row===5));
 });
