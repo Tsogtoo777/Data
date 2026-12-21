@@ -14,8 +14,11 @@
     const readCell=options.readCell;
     if(!Number.isInteger(expectedRows)||expectedRows<0)throw new Error(sheet+': хүлээгдсэн мөрийн тоо буруу.');
     if(typeof readCell!=='function')throw new Error(sheet+': нүд унших функц алга.');
-    if(actualRows.length!==expectedRows||actualRows.length!==writtenRows.length){
-      throw new Error(sheet+': '+expectedRows+' мөр бичих ёстой ч '+actualRows.length+' мөр баталгаажлаа. Таталтыг зогсоолоо.');
+    if(writtenRows.length!==expectedRows){
+      throw new Error(sheet+': '+expectedRows+' мөр бичих ёстой ч экспорт '+writtenRows.length+' мөр бичсэн байна. Таталтыг зогсоолоо.');
+    }
+    if(actualRows.length!==expectedRows){
+      throw new Error(sheet+': '+expectedRows+' мөр бичих ёстой ч Excel-д '+actualRows.length+' мөр баталгаажлаа. Таталтыг зогсоолоо.');
     }
     const writtenSet=new Set(writtenRows);
     if(writtenSet.size!==writtenRows.length)throw new Error(sheet+': нэг мөрийг давхар бичсэн байна.');
