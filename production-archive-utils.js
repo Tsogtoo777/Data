@@ -36,7 +36,8 @@ function hourOfSlot(slot, shift) {
 function selectArchiveSheet(intent, question) {
   const q = text(question).normalize('NFKC').toLocaleLowerCase();
   const hourly = /цагийн|цаг\s*тутмын|цаг\s*бүрийн|цагийн\s*задаргаа/u.test(q);
-  if (intent === 'drill_summary') return hourly ? SHEETS.DRILL_HOURLY : SHEETS.DRILL_DAILY;
+  const drillQuestion = /өрөм|өрмийн|өрөмд|тууш\s*метр|цооног|drill/u.test(q);
+  if (intent === 'drill_summary' || drillQuestion) return hourly ? SHEETS.DRILL_HOURLY : SHEETS.DRILL_DAILY;
   if (/экс|экскаватор|ачилтын\s*цаг/u.test(q) && (hourly || /рейс|бүтээл|цаг/u.test(q))) {
     return SHEETS.EXCAVATOR_HOURLY;
   }
