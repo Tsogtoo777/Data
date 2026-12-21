@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 const { SHEETS } = require('../production-archive-utils');
 const {
   normalizeAssistantContext,
-  buildFollowUpPlan
+  buildFollowUpPlan,
+  isContextResetQuestion
 } = require('../assistant-conversation');
 
 const TODAY = '2026-12-21';
@@ -92,6 +93,13 @@ test('does not reuse missing, malformed or oversized contexts', () => {
   assert.equal(normalizeAssistantContext({ ...baseContext, date_to: '2028-01-01' }, equipment, TODAY), null);
   assert.equal(normalizeAssistantContext({ ...baseContext, date_to: '2026-12-22' }, equipment, TODAY), null);
   assert.equal(normalizeAssistantContext({ ...baseContext, equipment_query: 'PC4000' }, equipment, TODAY), null);
+});
+
+test('recognizes explicit commands to reset the previous report context', () => {
+  for (const question of ['шинээр эхэлье','өмнөх шүүлтийг цэвэрлэ','шинэ асуулт']) {
+    assert.equal(isContextResetQuestion(question), true);
+  }
+  assert.equal(isContextResetQuestion('шөнийн ээлжийг харуул'), false);
 });
 
 test('does not let client context select an unapproved archive source or intent', () => {
