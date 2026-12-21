@@ -36,7 +36,12 @@ function dateStart(date) { return new Date(date + 'T00:00:00+08:00').toISOString
 function dateEnd(date) { return dateStart(shiftDate(date, 1)); }
 function resolveRange(plan, today) {
   const from = isDate(plan.date_from) ? plan.date_from : today.slice(0, 7) + '-01';
-  const to = isDate(plan.date_to) ? plan.date_to : today;
+  let to = isDate(plan.date_to) ? plan.date_to : today;
+
+  // Current-month actual reports must never include future calendar days.
+  if (to > today && to.slice(0, 7) === today.slice(0, 7)) {
+    to = today;
+  }
   if (from > to) throw new Error('Эхлэх огноо дуусах огнооноос хойш байна.');
   const days = (Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000;
   if (days > 366) throw new Error('Нэг тайлангаар 12 сараас урт хугацаа асуух боломжгүй.');
