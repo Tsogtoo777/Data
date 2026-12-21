@@ -37,22 +37,22 @@ Add a controlled Excel import workflow to DATA Event for the production data in 
 - Build a preview showing record counts by sheet, date coverage, unmatched equipment, and data-quality warnings. Block commit when equipment cannot be mapped; do not invent a mapping.
 - Upload rows in batches of at most 200 through authenticated Postgres RPCs. RPCs verify an authenticated manager/editor role; client-side code never uses service-role credentials.
 - Use file SHA-256 as import identity and unique `(import_id, source_sheet, source_row)` keys for idempotency. Repeated upload of a completed file is detected rather than duplicated.
-- Preserve all production records including meaningful zero-output rows when the source row has the sheet's required identifying fields. Keep the two known undated hourly-drill rows with a `missing_date` quality flag rather than discarding them.
+- Preserve production rows including meaningful zero-output rows when the sheet's required identifying fields are present. The two known hourly-drill rows without date, shift, and production type contain derived totals only; exclude them from import and report them as incomplete in the preview.
 - Keep `raw_data` limited to production values. Resolve primary and related equipment IDs separately (truck/drill and loading equipment) and retain original names.
 - Report success only after Supabase confirms the final imported row count equals the preview count. If interrupted, leave a resumable partial import; never show false success.
 
 ## Constraints and implementation calls
 - Sheet names and header rows: `Бүтээл бүртгэл` row 5; `Өрөм бүтээл бүртгэл` row 4; `Өрөм цагийн` row 2; `Экс Цагийн бүтээл` row 4.
-- Expected meaningful source rows in the current workbook: 3,780; 815; 325; and 3,072 respectively (7,992 total). Preview counts are authoritative for the file being uploaded.
+- Screenshot-verified preview rows in the current workbook: 2,766; 815; 323; and 3,072 respectively (6,976 total). Two additional drill-hour rows with totals but no date, shift, or activity type are excluded and shown as incomplete. Preview counts are authoritative for the exact file being uploaded.
 - Equipment alias matching is canonicalized, but unresolved names are shown and prevent importing until corrected in the registry/alias data.
 - Only `event_editor`, `master`, `dispatcher`, `management`, and `admin` may import. `viewer`/ETTS remains read-only.
 - No destructive changes to current production/event tables.
 
 ## Acceptance checks
-- All four sheets parse and produce expected normalized production records.
+- All four sheets parse and produce expected normalized production records; incomplete drill rows are visibly counted as skipped.
 - Motor-hour and fuel columns never appear in stored `raw_data`.
 - Hourly drill meter production remains distinct from SMU.
-- Known aliases resolve to the intended canonical equipment IDs.
+- Known aliases resolve to intended canonical equipment IDs, including `Sandvik 41IE-03 165мм → DR410-03 (ID 23)`.
 - Unknown equipment names block commit and are listed.
 - Same file and same source row can be retried without duplication.
 - A failed batch is not reported as successful; finalized count must equal preview count.
