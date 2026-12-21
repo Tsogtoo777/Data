@@ -2916,6 +2916,16 @@ function syncDrillBlockProductionRows(rows,day){
    _autoBlockAssignmentRow:true
   });
  });
+ rows.sort((a,b)=>{
+  const aIndex=equipment.findIndex(x=>String(x.id)===String(a?.equipmentId));
+  const bIndex=equipment.findIndex(x=>String(x.id)===String(b?.equipmentId));
+  if(aIndex!==bIndex)return (aIndex<0?Infinity:aIndex)-(bIndex<0?Infinity:bIndex);
+  const aAssignment=equipmentBlockAssignments.find(x=>String(x.id)===String(a?.blockAssignmentId));
+  const bAssignment=equipmentBlockAssignments.find(x=>String(x.id)===String(b?.blockAssignmentId));
+  const aStart=aAssignment?Date.parse(aAssignment.started_at):Infinity;
+  const bStart=bAssignment?Date.parse(bAssignment.started_at):Infinity;
+  return aStart-bStart;
+ });
  return rows;
 }
 function productionLocationOptions(selectedId,legacyLabel=''){
