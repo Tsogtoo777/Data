@@ -122,4 +122,6 @@ test('resolves a surname-only request to a registered shift master', () => {
 test('does not route an anonymous or equipment-only production request to a master report', () => {
   assert.equal(isMasterProductionQuestion('11 сарын бүтээл харуул'), false);
   assert.equal(isMasterProductionQuestion('PC4000 11 сарын бүтээл'), false);
+  assert.equal(isMasterProductionQuestion('Операторын 11 сарын бүтээл'), false);
+  assert.equal(isMasterProductionQuestion('Өнөөдрийн бүтээл харуул'), false);
 });
