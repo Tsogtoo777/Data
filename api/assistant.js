@@ -3,7 +3,7 @@ const { SHEETS, summarizeArchiveRows, focusArchiveSummary, matchesShiftScope, ma
 const { buildQuestionPlan, buildDeterministicQuestionPlan } = require('../production-query-plan');
 const { getAiProviderConfig, requestStructuredCompletion } = require('../ai-provider');
 const { findMentionedEquipment } = require('../equipment-lookup');
-const { buildFollowUpPlan } = require('../assistant-conversation');
+const { buildFollowUpPlan, isContextResetQuestion } = require('../assistant-conversation');
 const SUPABASE_URL = 'https://vchffwfkqcscyjwjrwge.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_sxW6qob3dT2O1vrCTBxZVw_6zs5HZTN';
 const PAGE_SIZE = 1000;
@@ -806,6 +806,15 @@ module.exports = async function handler(req, res) {
     RATE_LIMIT.set(user.id, recent);
 
     const today = localDate(new Date());
+    if (isContextResetQuestion(question)) {
+      return send(res, 200, {
+        ok: true,
+        kind: 'context_reset',
+        answer: 'Өмнөх тайлангийн шүүлтийг цэвэрлэлээ. Шинэ асуултаа бичээрэй.',
+        report: null,
+        assistant_context: null
+      });
+    }
     const equipment = await loadEquipment(token);
     const redacted = redactForFreeModel(question, equipment);
 
