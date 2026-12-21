@@ -166,6 +166,8 @@ async function productionReport(plan, token, equipment) {
   const amount = rows.reduce(function(sum, row) { return sum + (Number(row.amount) || 0); }, 0);
   const unit = plan.intent === 'drill_summary' ? 'м' : (rows[0] && rows[0].measure_type || 'нэгж');
   const byType = groupRows(rows, ['production_type']);
+  const byTypeUnit = groupRows(rows, ['production_type','measure_type']);
+  const byMeasure = groupRows(rows, ['measure_type']);
   const byEquipment = groupRows(rows, ['equipment_name']);
   const byOperator = groupRows(rows, ['operator_name']);
   const byMaterial = groupRows(rows, ['material_type']);
@@ -176,11 +178,13 @@ async function productionReport(plan, token, equipment) {
     answer = (place ? place + ' байршилд ' : '') + rangeText + ' хугацаанд ' +
       formatNumber(amount, 2) + ' м тууш метр бүртгэгдсэн байна.';
   } else {
-    answer = (place ? place + ' байршилд ' : '') + rangeText + ' хугацаанд нийт ' +
-      formatNumber(amount, 2) + ' ' + unit + ', ' + rows.length + ' мөр бүртгэл байна.';
+    const measureText = byMeasure.map(function(row) { return row.name + ': ' + formatNumber(row.amount, 2); }).join('; ');
+    answer = (place ? place + ' байршилд ' : '') + rangeText + ' хугацаанд ' + rows.length + ' мөр бүтээлийн бүртгэл байна.' +
+      (measureText ? ' Нэгжээр: ' + measureText + '.' : '');
   }
-  const tableRows = byType.map(function(row) {
-    return { 'Бүтээлийн төрөл': row.name, 'Мөрийн тоо': row.count, 'Нийт хэмжээ': Number(row.amount.toFixed(3)) };
+  const groupedForTable = plan.intent === 'drill_summary' ? byType : byTypeUnit;
+  const tableRows = groupedForTable.map(function(row) {
+    return { 'Бүтээлийн төрөл / нэгж': row.name, 'Мөрийн тоо': row.count, 'Нийт хэмжээ': Number(row.amount.toFixed(3)) };
   });
   const details = rows.slice(0, 5000).map(function(row) {
     return {
@@ -202,10 +206,14 @@ async function productionReport(plan, token, equipment) {
     answer: answer,
     range: plan.range,
     location: place || 'Бүх байршил',
-    metrics: [
-      { label: plan.intent === 'drill_summary' ? 'Тууш метр' : 'Нийт бүтээл', value: Number(amount.toFixed(3)), unit: unit },
+    metrics: plan.intent === 'drill_summary' ? [
+      { label: 'Тууш метр', value: Number(amount.toFixed(3)), unit: 'м' },
       { label: 'Бүртгэлийн мөр', value: rows.length, unit: 'мөр' },
       { label: 'Техник', value: new Set(rows.map(function(row) { return row.equipment_id; })).size, unit: 'техник' }
+    ] : [
+      { label: 'Бүртгэлийн мөр', value: rows.length, unit: 'мөр' },
+      { label: 'Техник', value: new Set(rows.map(function(row) { return row.equipment_id; })).size, unit: 'техник' },
+      { label: 'Хэмжих нэгж', value: byMeasure.length, unit: 'төрөл' }
     ],
     rows: tableRows,
     details: details,
