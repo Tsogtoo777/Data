@@ -1,5 +1,6 @@
 'use strict';
 
+const { isOperatorGroupingQuestion } = require('./operator-lookup');
 const {
   selectArchiveSheet,
   isDatedProductionRecordQuestion,
@@ -94,6 +95,10 @@ function buildQuestionPlan(question, parsedIntent, today) {
     result.intent = 'production_summary';
     result.group_by = 'production_type';
     result.clarifying_question = null;
+  }
+
+  if (!repairQuestion && !result.metric_focus && isOperatorGroupingQuestion(question)) {
+    result.intent = 'production_summary'; result.group_by = 'operator'; result.clarifying_question = null;
   }
 
   if (!repairQuestion && !result.metric_focus && isEquipmentProductionQuestion(question)) {

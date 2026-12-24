@@ -7,6 +7,7 @@ const { buildFollowUpPlan, isContextResetQuestion, normalizeAssistantContext } =
 const { answerMiningKnowledgeQuestion } = require('../mining-knowledge');
 const { buildMasterProductionPlan, matchMasterName, summarizeMasterProduction } = require('../master-production');
 const { buildUniversalIntentSchema, buildUniversalIntentMessages, normalizeUniversalIntent, toLegacyParsedIntent } = require('../assistant-intent');
+const { findMentionedOperator, normalizeName, isEmployeeLookupQuestion, isOperatorProductionQuestion, isOperatorGroupingQuestion } = require('../operator-lookup');
 const SUPABASE_URL = 'https://vchffwfkqcscyjwjrwge.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_sxW6qob3dT2O1vrCTBxZVw_6zs5HZTN';
 const PAGE_SIZE = 1000;
@@ -231,6 +232,22 @@ async function loadEquipment(token) {
   const result = await supabaseRows('equipment', { select: 'id,name,display_name,equipment_type' }, token, 5000);
   return result.rows;
 }
+async function loadOperators(token) {
+  const result = await supabaseRows('ets_operator_registry_v1', { select: 'id,employee_code,full_name,position_title,is_active', is_active: 'eq.true', order: 'full_name.asc' }, token, 1000);
+  return result.rows;
+}
+function matchesOperatorName(value, fullName) {
+  const rowName = normalizeName(value);
+  const parts = normalizeName(fullName).split(' ').filter(function(part) { return part.length >= 4; });
+  return !!rowName && parts.some(function(part) { return rowName.includes(part); });
+}
+function employeeLookupResult(operators, question) {
+  const matches = findMentionedOperator(operators, question);
+  if (!matches.length) return { kind: 'clarification', answer: 'Ажилтны нэрийг бүтнээр эсвэл овог/нэрээр нь тодруулна уу.' };
+  if (matches.length > 1) return { kind: 'clarification', answer: 'Ижил төстэй хэд хэдэн ажилтан олдлоо: ' + matches.map(function(item) { return item.full_name; }).join(', ') + '. Аль хүнийг хэлж байна вэ?' };
+  const person = matches[0];
+  return { kind: 'employee_lookup', answer: person.full_name + ' — ETS code: ' + (person.employee_code || 'бүртгэлгүй') + (person.position_title ? ', албан тушаал: ' + person.position_title : '') + '.', employee: { full_name: person.full_name, employee_code: person.employee_code || null, position_title: person.position_title || null } };
+}
 function findEquipment(equipment, query) {
   const q = safeText(query, 80).toLocaleLowerCase();
   if (!q) return [];
@@ -308,6 +325,10 @@ async function productionReport(plan, token, equipment) {
   };
   if (plan.block_code) params.block_code = 'ilike.' + plan.block_code + '*';
   if (plan.level_name) params.level_name = 'eq.' + plan.level_name;
+  if (plan.operator_query) {
+    const operatorPart = normalizeName(plan.operator_query).split(' ').sort(function(a,b) { return b.length-a.length; })[0];
+    params.operator_name = 'ilike.*' + operatorPart + '*';
+  }
   if (plan.intent === 'drill_summary') params.measure_type = 'eq.тууш метр';
   if (plan.shift_scope) {
     const hours = plan.shift_scope === 'night'
@@ -336,6 +357,10 @@ async function productionReport(plan, token, equipment) {
     order: 'production_date.asc,source_row.asc'
   };
   if (plan.block_code) archiveParams.block_code = 'ilike.' + plan.block_code + '*';
+  if (plan.operator_query) {
+    const operatorPart = normalizeName(plan.operator_query).split(' ').sort(function(a,b) { return b.length-a.length; })[0];
+    archiveParams.operator_name = 'ilike.*' + operatorPart + '*';
+  }
   if (matched.length) {
     const ids = matched.map(function(item) { return Number(item.id); }).filter(Number.isSafeInteger);
     if (matched.length === 1 && isLoadingEquipmentItem(matched[0]) &&
@@ -353,6 +378,7 @@ async function productionReport(plan, token, equipment) {
   const result = results[0];
   const archiveResult = results[1];
   const archiveRows = archiveResult.rows.filter(function(row) {
+    if (plan.operator_query && !matchesOperatorName(row.operator_name, plan.operator_query)) return false;
     if (!matchesBlockCode(row.block_code, plan.block_code)) return false;
     if (!matchesShiftScope(row.shift_name, plan.shift_scope)) return false;
     if (plan.level_name) {
@@ -366,6 +392,7 @@ async function productionReport(plan, token, equipment) {
     return [String(item.id), equipmentLabel(item)];
   }));
   const rows = result.rows.filter(function(row) {
+    if (plan.operator_query && !matchesOperatorName(row.operator_name, plan.operator_query)) return false;
     return matchesBlockCode(row.block_code, plan.block_code);
   }).map(function(row) {
     // The equipment registry is canonical: production_logs.equipment_name may
@@ -398,7 +425,7 @@ async function productionReport(plan, token, equipment) {
         : ' м өрөмдсөн тууш метр бүртгэгдсэн байна.');
   } else {
     const measureText = byMeasure.map(function(row) { return row.name + ': ' + formatNumber(row.amount, 2); }).join('; ');
-    answer = (place ? place + ' байршилд ' : '') + rangeText + periodText + rows.length + ' мөр бүтээлийн бүртгэл байна.' +
+    answer = (plan.operator_query ? plan.operator_query + ' операторын ' : '') + (place ? place + ' байршилд ' : '') + rangeText + periodText + rows.length + ' мөр бүтээлийн бүртгэл байна.' +
       (measureText ? ' Нэгжээр: ' + measureText + '.' : '');
   }
   let tableRows;
@@ -918,6 +945,13 @@ module.exports = async function handler(req, res) {
     }
 
     const equipment = await loadEquipment(token);
+    const operators = await loadOperators(token);
+    if (isEmployeeLookupQuestion(question)) {
+      const lookup = employeeLookupResult(operators, question);
+      return send(res, 200, { ok: true, kind: lookup.kind, answer: lookup.answer, employee: lookup.employee || null, report: null, assistant_context: null });
+    }
+    const mentionedOperators = findMentionedOperator(operators, question);
+    const operatorProductionQuestion = isOperatorProductionQuestion(question) && mentionedOperators.length > 0;
     const redacted = redactForFreeModel(question, equipment);
 
     // Resolve high-confidence Mongolian report questions locally first.
@@ -925,7 +959,14 @@ module.exports = async function handler(req, res) {
     // temporary model outages or free-tier throttling.
     const directMasterIntent = buildMasterProductionPlan(question, today);
     const followUpIntent = directMasterIntent ? null : buildFollowUpPlan(question, body.context, equipment, today);
-    const deterministicIntent = followUpIntent || directMasterIntent || buildDeterministicQuestionPlan(question, today);
+    const deterministicIntent = followUpIntent || directMasterIntent || buildDeterministicQuestionPlan(question, today) ||
+      (operatorProductionQuestion && mentionedOperators.length === 1 ? {
+        intent: 'production_summary', operator_query: mentionedOperators[0].full_name,
+        block_code: null, level_name: null, equipment_query: null, date_from: null, date_to: null,
+        production_type: null, group_by: 'production_type', sort_direction: 'desc',
+        status_scope: 'all', shift_scope: null, metric_focus: null, clarifying_question: null,
+        archive_sheet: SHEETS.HAULAGE
+      } : null);
     let intent = deterministicIntent;
     if (!intent) {
       if (process.env.DATA_AI_ENABLED !== 'true' && process.env.DATA_AI_FREE_MODEL_ENABLED !== 'true') {
@@ -995,6 +1036,13 @@ module.exports = async function handler(req, res) {
       if (!parsedIntent) return send(res, 200, { ok: true, kind: 'unsupported', answer: 'Энэ төрлийн тайлан одоогоор холбогдоогүй байна.', report: null, assistant_context: null });
       intent = buildQuestionPlan(question, parsedIntent, today);
     }
+    if (operatorProductionQuestion && mentionedOperators.length === 1) {
+      intent.intent = 'production_summary'; intent.operator_query = mentionedOperators[0].full_name; intent.clarifying_question = null;
+    } else if (isOperatorGroupingQuestion(question)) {
+      intent.intent = 'production_summary'; intent.group_by = 'operator'; intent.operator_query = null; intent.clarifying_question = null;
+    } else if (operatorProductionQuestion && mentionedOperators.length > 1) {
+      return send(res, 200, { ok: true, kind: 'clarification', answer: 'Хэд хэдэн операторын нэр илэрлээ. Нэг операторын нэрээр асуух эсвэл “оператор тус бүрээр” гэж тодруулна уу.', report: null, assistant_context: null });
+    }
     const mentionedEquipment = intent.intent === 'master_production' ? [] : findMentionedEquipment(equipment, question);
     if (mentionedEquipment.length > 1) {
       return send(res, 200, {
@@ -1017,6 +1065,7 @@ module.exports = async function handler(req, res) {
       block_code: intent.block_code ? restoreMaskedValue(intent.block_code, redacted.masks).toUpperCase() : null,
       level_name: intent.level_name ? restoreMaskedValue(intent.level_name, redacted.masks) : null,
       equipment_query: intent.equipment_query ? restoreMaskedValue(intent.equipment_query, redacted.masks) : null,
+      operator_query: intent.operator_query || (operatorProductionQuestion && mentionedOperators.length === 1 ? mentionedOperators[0].full_name : null),
       master_query: intent.master_query ? restoreMaskedValue(intent.master_query, redacted.masks) : null,
       production_type: intent.production_type ? safeText(intent.production_type, 60) : null,
       group_by: ['production_type','equipment','operator','material'].includes(intent.group_by) ? intent.group_by : 'production_type',
