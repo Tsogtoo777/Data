@@ -27,6 +27,14 @@ const GROUPS = Object.freeze([
   'material'
 ]);
 
+const IMPLEMENTED_REPORT_INTENTS = new Set([
+  'drill_summary',
+  'production_summary',
+  'equipment_status',
+  'equipment_time',
+  'master_production'
+]);
+
 const SCHEMA = Object.freeze({
   type: 'object',
   additionalProperties: false,
@@ -51,14 +59,8 @@ const SCHEMA = Object.freeze({
     'confidence'
   ],
   properties: {
-    mode: {
-      type: 'string',
-      enum: MODES
-    },
-    report_intent: {
-      type: ['string', 'null'],
-      enum: REPORT_INTENTS.concat([null])
-    },
+    mode: { type: 'string', enum: MODES },
+    report_intent: { type: ['string', 'null'], enum: REPORT_INTENTS.concat([null]) },
     question_summary: { type: 'string' },
     response_text: { type: ['string', 'null'] },
     equipment_query: { type: ['string', 'null'] },
@@ -98,7 +100,7 @@ const SYSTEM_PROMPT = [
   'Хугацааг YYYY-MM-DD форматаар өг. Хугацаа дурдаагүй бол date_from/date_to null.',
   'confidence нь ангиллын итгэлтэй байдлыг 0-1 хооронд илэрхийлнэ. Итгэл бага бөгөөд тайлангийн шүүлт дутуу бол clarification сонго.',
   'ЗӨВХӨН schema-д таарсан JSON буцаа.'
-].join('\\n');
+].join('\n');
 
 function buildUniversalIntentMessages(question, today, context) {
   const userPayload = {
@@ -128,19 +130,15 @@ function normalizeUniversalIntent(value) {
     : null;
   let mode = value.mode;
 
-  // Never allow an unknown or unimplemented report to enter a live query path.
-  const implemented = new Set([
-    'drill_summary',
-    'production_summary',
-    'equipment_status',
-    'equipment_time',
-    'master_production'
-  ]);
-  if (mode === 'data_report' && (!reportIntent || !implemented.has(reportIntent))) {
+  // An unimplemented report must never enter a live query path.
+  if (mode === 'data_report' &&
+      (!reportIntent || !IMPLEMENTED_REPORT_INTENTS.has(reportIntent))) {
     mode = 'unsupported_data';
   }
 
-  const confidence = Number(value.confidence);
+  const dateFrom = validDateOrNull(value.date_from);
+  const dateTo = validDateOrNull(value.date_to);
+
   return {
     mode: mode,
     report_intent: reportIntent,
@@ -150,8 +148,8 @@ function normalizeUniversalIntent(value) {
     master_query: cleanNullable(value.master_query, 160),
     block_code: cleanNullable(value.block_code, 24),
     level_name: cleanNullable(value.level_name, 4),
-    date_from: validDateOrNull(value.date_from),
-    date_to: validDateOrNull(value.date_to),
+    date_from: dateFrom && dateTo && dateFrom <= dateTo ? dateFrom : null,
+    date_to: dateFrom && dateTo && dateFrom <= dateTo ? dateTo : null,
     shift_scope: value.shift_scope === 'day' || value.shift_scope === 'night' ? value.shift_scope : null,
     production_type: cleanNullable(value.production_type, 60),
     group_by: GROUPS.includes(value.group_by) ? value.group_by : 'production_type',
@@ -159,13 +157,18 @@ function normalizeUniversalIntent(value) {
     status_scope: value.status_scope === 'repair_stoppage' ? 'repair_stoppage' : 'all',
     metric_focus: value.metric_focus === 'restoration' ? 'restoration' : null,
     clarifying_question: cleanNullable(value.clarifying_question, 400),
-    confidence: Number.isFinite(confidence) ? Math.max(0, Math.min(1, confidence)) : 0
+    confidence: normalizeConfidence(value.confidence)
   };
+}
+
+function normalizeConfidence(value) {
+  const confidence = Number(value);
+  return Number.isFinite(confidence) ? Math.max(0, Math.min(1, confidence)) : 0;
 }
 
 function clean(value, max) {
   return String(value == null ? '' : value)
-    .replace(/[\\u0000-\\u001f\\u007f]/g, '')
+    .replace(/[\u0000-\u001f\u007f]/g, '')
     .trim()
     .slice(0, max);
 }
@@ -176,7 +179,7 @@ function cleanNullable(value, max) {
 }
 
 function validDateOrNull(value) {
-  if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return null;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const parts = value.split('-').map(Number);
   const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
   return date.getUTCFullYear() === parts[0] &&
