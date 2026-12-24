@@ -946,7 +946,14 @@ module.exports = async function handler(req, res) {
     // temporary model outages or free-tier throttling.
     const directMasterIntent = buildMasterProductionPlan(question, today);
     const followUpIntent = directMasterIntent ? null : buildFollowUpPlan(question, body.context, equipment, today);
-    const deterministicIntent = followUpIntent || directMasterIntent || buildDeterministicQuestionPlan(question, today);
+    const deterministicIntent = followUpIntent || directMasterIntent || buildDeterministicQuestionPlan(question, today) ||
+      (operatorProductionQuestion && mentionedOperators.length === 1 ? {
+        intent: 'production_summary', operator_query: mentionedOperators[0].full_name,
+        block_code: null, level_name: null, equipment_query: null, date_from: null, date_to: null,
+        production_type: null, group_by: 'production_type', sort_direction: 'desc',
+        status_scope: 'all', shift_scope: null, metric_focus: null, clarifying_question: null,
+        archive_sheet: SHEETS.HAULAGE
+      } : null);
     let intent = deterministicIntent;
     if (!intent) {
       if (process.env.DATA_AI_ENABLED !== 'true' && process.env.DATA_AI_FREE_MODEL_ENABLED !== 'true') {
