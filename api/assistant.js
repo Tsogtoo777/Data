@@ -941,10 +941,33 @@ module.exports = async function handler(req, res) {
       }
       const universalIntent = await parseUniversalIntent(redacted.text, providerConfig, today, body.context);
       if (!universalIntent) return send(res, 502, { error: 'PANDA асуултын төрлийг найдвартай ангилж чадсангүй. Асуултаа арай тодорхой бичнэ үү.' });
-      if (universalIntent.mode === 'conversation' || universalIntent.mode === 'mining_knowledge') {
+      if (universalIntent.mode === 'mining_knowledge') {
+        // Never treat free-form model text as a sourced mining-method answer.
+        // Reuse the curated local knowledge base and its traceable references.
+        const knowledge = answerMiningKnowledgeQuestion(question);
+        if (!knowledge) {
+          return send(res, 200, {
+            ok: true,
+            kind: 'unsupported',
+            answer: 'Энэ уурхайн сэдвээр баталгаажсан тайлбарын эх сурвалж одоогоор олдсонгүй. Асуултаа арай тодорхой болгож өгнө үү.',
+            report: null,
+            assistant_context: null
+          });
+        }
         return send(res, 200, {
           ok: true,
-          kind: universalIntent.mode === 'mining_knowledge' ? 'knowledge' : 'conversation',
+          kind: 'knowledge',
+          answer: knowledge.answer,
+          report: null,
+          assistant_context: null,
+          sources: knowledge.sources,
+          knowledge_version: knowledge.knowledge_version
+        });
+      }
+      if (universalIntent.mode === 'conversation') {
+        return send(res, 200, {
+          ok: true,
+          kind: 'conversation',
           answer: universalIntent.response_text || 'Таны асуултыг ойлголоо. Юуг тодруулах вэ?',
           report: null,
           assistant_context: null
