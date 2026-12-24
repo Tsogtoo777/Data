@@ -1,5 +1,6 @@
 'use strict';
 
+const { isOperatorGroupingQuestion } = require('./operator-lookup');
 const {
   selectArchiveSheet,
   isDatedProductionRecordQuestion,
