@@ -6,7 +6,8 @@ const {
   MODES,
   buildUniversalIntentSchema,
   buildUniversalIntentMessages,
-  normalizeUniversalIntent
+  normalizeUniversalIntent,
+  toLegacyParsedIntent
 } = require('../assistant-intent');
 
 test('universal intent contract separates conversation, mining knowledge, reports and actions', () => {
@@ -121,4 +122,26 @@ test('normalizes absent optional fields safely', () => {
   assert.equal(result.confidence, 0);
   assert.equal(result.shift_scope, null);
   assert.equal(result.clarifying_question, null);
+});
+
+
+test('maps supported universal report intents into the legacy query-plan contract', () => {
+  const result = toLegacyParsedIntent({
+    mode: 'data_report', report_intent: 'equipment_time',
+    question_summary: 'PC4000 ажилласан цаг', equipment_query: 'PC4000',
+    date_from: '2026-12-01', date_to: '2026-12-24',
+    shift_scope: 'night', status_scope: 'repair_stoppage'
+  });
+  assert.equal(result.intent, 'equipment_time');
+  assert.equal(result.equipment_query, 'PC4000');
+  assert.equal(result.date_from, '2026-12-01');
+  assert.equal(result.date_to, '2026-12-24');
+  assert.equal(result.shift_scope, 'night');
+  assert.equal(result.status_scope, 'repair_stoppage');
+});
+
+test('does not map conversations, actions, or unsupported report sources to live queries', () => {
+  assert.equal(toLegacyParsedIntent({ mode: 'conversation', question_summary: 'Мэндчилгээ' }), null);
+  assert.equal(toLegacyParsedIntent({ mode: 'action_request', question_summary: 'Засах' }), null);
+  assert.equal(toLegacyParsedIntent({ mode: 'data_report', report_intent: 'fuel_summary', question_summary: 'Түлш' }), null);
 });
