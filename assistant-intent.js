@@ -1,0 +1,195 @@
+'use strict';
+
+const MODES = Object.freeze([
+  'conversation',
+  'mining_knowledge',
+  'data_report',
+  'action_request',
+  'clarification',
+  'unsupported_data'
+]);
+
+const REPORT_INTENTS = Object.freeze([
+  'drill_summary',
+  'production_summary',
+  'equipment_status',
+  'equipment_time',
+  'master_production',
+  'fuel_summary',
+  'salary_summary',
+  'safety_summary'
+]);
+
+const GROUPS = Object.freeze([
+  'production_type',
+  'equipment',
+  'operator',
+  'material'
+]);
+
+const SCHEMA = Object.freeze({
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'mode',
+    'report_intent',
+    'question_summary',
+    'response_text',
+    'equipment_query',
+    'master_query',
+    'block_code',
+    'level_name',
+    'date_from',
+    'date_to',
+    'shift_scope',
+    'production_type',
+    'group_by',
+    'sort_direction',
+    'status_scope',
+    'metric_focus',
+    'clarifying_question',
+    'confidence'
+  ],
+  properties: {
+    mode: {
+      type: 'string',
+      enum: MODES
+    },
+    report_intent: {
+      type: ['string', 'null'],
+      enum: REPORT_INTENTS.concat([null])
+    },
+    question_summary: { type: 'string' },
+    response_text: { type: ['string', 'null'] },
+    equipment_query: { type: ['string', 'null'] },
+    master_query: { type: ['string', 'null'] },
+    block_code: { type: ['string', 'null'] },
+    level_name: { type: ['string', 'null'] },
+    date_from: { type: ['string', 'null'] },
+    date_to: { type: ['string', 'null'] },
+    shift_scope: { type: ['string', 'null'], enum: ['day', 'night', null] },
+    production_type: { type: ['string', 'null'] },
+    group_by: { type: 'string', enum: GROUPS },
+    sort_direction: { type: 'string', enum: ['desc', 'asc'] },
+    status_scope: { type: 'string', enum: ['all', 'repair_stoppage'] },
+    metric_focus: { type: ['string', 'null'], enum: ['restoration', null] },
+    clarifying_question: { type: ['string', 'null'] },
+    confidence: { type: 'number', minimum: 0, maximum: 1 }
+  }
+});
+
+const SYSTEM_PROMPT = [
+  'Чи PANDA — DATA системийн Монгол хэлээр харилцдаг ухаалаг туслах.',
+  'Эхлээд хэрэглэгчийн асуултын зорилгыг ойлго. Бүх асуултыг тайлан гэж бүү үз.',
+  'mode сонголт:',
+  '- conversation: мэндчилгээ, ерөнхий мэдлэг, энгийн яриа, DATA-тай холбоогүй асуулт.',
+  '- mining_knowledge: уурхайн арга ажиллагаа, бүртгэл хөтлөлт, нэр томьёо, тайлбар.',
+  '- data_report: одоо холбогдсон DATA эх сурвалжаас бодит тоо, жагсаалт, тайлан хүссэн асуулт.',
+  '- action_request: өгөгдөл нэмэх, засах, устгах, батлах зэрэг системд өөрчлөлт хийхийг хүссэн асуулт.',
+  '- clarification: зорилго эсвэл зайлшгүй шүүлтүүр тодорхойгүй тул нэг тодруулах асуулт шаардлагатай.',
+  '- unsupported_data: бодит DATA тайлан хүссэн боловч холбогдох өгөгдлийн эх сурвалж/тайлангийн хэрэгжүүлэлт одоогоор байхгүй.',
+  'Одоогоор баталгаажсан тайлангийн report_intent: drill_summary, production_summary, equipment_status, equipment_time, master_production.',
+  'fuel_summary, salary_summary, safety_summary нь зөвхөн хэрэглэгчийн хүсэлтийг ангилах тэмдэглэгээ; холбогдох өгөгдлийн хүснэгт ба тооцоолол баталгаажаагүй бол mode=unsupported_data сонго.',
+  'Бодит өгөгдөл хэрэгтэй хүсэлтэд тоо, нэр, үр дүн зохиож response_text-д бүү бич. data_report сонгож зөвшөөрөгдсөн query plan-ийн талбаруудыг бөглө.',
+  'Энгийн асуултад mode=conversation сонгож Монгол хэлээр товч, хэрэгтэй response_text өг. Уурхайн мэдлэгийн асуултад mining_knowledge сонго.',
+  'Өгөгдөл өөрчлөх хүсэлтэд action_request сонго. Энэ ангилал нь үйлдэл хийх зөвшөөрөл биш; дараа нь эрх ба баталгаажуулалт шалгах ёстой.',
+  'Техник, ажилтны нэр, блок, түвшин, огноог зөвхөн асуултад тодорхой дурдсан бол бөглө. Байхгүй утгыг тааж болохгүй.',
+  'Өмнөх тайлангийн context-ийг зөвхөн хэрэглэгчийн шинэ асуулт өмнөх тайланг үргэлжлүүлж байгааг тодорхой илэрхийлсэн үед ашигла. Шинэ сэдэвт хуучин шүүлт бүү залга.',
+  'Хугацааг YYYY-MM-DD форматаар өг. Хугацаа дурдаагүй бол date_from/date_to null.',
+  'confidence нь ангиллын итгэлтэй байдлыг 0-1 хооронд илэрхийлнэ. Итгэл бага бөгөөд тайлангийн шүүлт дутуу бол clarification сонго.',
+  'ЗӨВХӨН schema-д таарсан JSON буцаа.'
+].join('\\n');
+
+function buildUniversalIntentMessages(question, today, context) {
+  const userPayload = {
+    question: String(question == null ? '' : question).trim().slice(0, 1200),
+    today: String(today == null ? '' : today),
+    previous_report_context: context && typeof context === 'object' && !Array.isArray(context)
+      ? context
+      : null
+  };
+
+  return [
+    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'user', content: JSON.stringify(userPayload) }
+  ];
+}
+
+function buildUniversalIntentSchema() {
+  return SCHEMA;
+}
+
+function normalizeUniversalIntent(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  if (!MODES.includes(value.mode)) return null;
+
+  const reportIntent = REPORT_INTENTS.includes(value.report_intent)
+    ? value.report_intent
+    : null;
+  let mode = value.mode;
+
+  // Never allow an unknown or unimplemented report to enter a live query path.
+  const implemented = new Set([
+    'drill_summary',
+    'production_summary',
+    'equipment_status',
+    'equipment_time',
+    'master_production'
+  ]);
+  if (mode === 'data_report' && (!reportIntent || !implemented.has(reportIntent))) {
+    mode = 'unsupported_data';
+  }
+
+  const confidence = Number(value.confidence);
+  return {
+    mode: mode,
+    report_intent: reportIntent,
+    question_summary: clean(value.question_summary, 240),
+    response_text: cleanNullable(value.response_text, 1600),
+    equipment_query: cleanNullable(value.equipment_query, 100),
+    master_query: cleanNullable(value.master_query, 160),
+    block_code: cleanNullable(value.block_code, 24),
+    level_name: cleanNullable(value.level_name, 4),
+    date_from: validDateOrNull(value.date_from),
+    date_to: validDateOrNull(value.date_to),
+    shift_scope: value.shift_scope === 'day' || value.shift_scope === 'night' ? value.shift_scope : null,
+    production_type: cleanNullable(value.production_type, 60),
+    group_by: GROUPS.includes(value.group_by) ? value.group_by : 'production_type',
+    sort_direction: value.sort_direction === 'asc' ? 'asc' : 'desc',
+    status_scope: value.status_scope === 'repair_stoppage' ? 'repair_stoppage' : 'all',
+    metric_focus: value.metric_focus === 'restoration' ? 'restoration' : null,
+    clarifying_question: cleanNullable(value.clarifying_question, 400),
+    confidence: Number.isFinite(confidence) ? Math.max(0, Math.min(1, confidence)) : 0
+  };
+}
+
+function clean(value, max) {
+  return String(value == null ? '' : value)
+    .replace(/[\\u0000-\\u001f\\u007f]/g, '')
+    .trim()
+    .slice(0, max);
+}
+
+function cleanNullable(value, max) {
+  const result = clean(value, max);
+  return result || null;
+}
+
+function validDateOrNull(value) {
+  if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return null;
+  const parts = value.split('-').map(Number);
+  const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  return date.getUTCFullYear() === parts[0] &&
+    date.getUTCMonth() === parts[1] - 1 &&
+    date.getUTCDate() === parts[2]
+    ? value
+    : null;
+}
+
+module.exports = {
+  MODES,
+  REPORT_INTENTS,
+  buildUniversalIntentSchema,
+  buildUniversalIntentMessages,
+  normalizeUniversalIntent
+};
