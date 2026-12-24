@@ -96,6 +96,10 @@ function buildQuestionPlan(question, parsedIntent, today) {
     result.clarifying_question = null;
   }
 
+  if (!repairQuestion && !result.metric_focus && isOperatorGroupingQuestion(question)) {
+    result.intent = 'production_summary'; result.group_by = 'operator'; result.clarifying_question = null;
+  }
+
   if (!repairQuestion && !result.metric_focus && isEquipmentProductionQuestion(question)) {
     result.intent = 'production_summary';
     result.group_by = 'equipment';
