@@ -11,7 +11,7 @@ function findMentionedOperator(operators, question) {
     if (!full) return false;
     if (q.includes(full)) return true;
     return full.split(' ').some(function(part) {
-      return part.length >= 4 && tokens.some(function(token) { return token === part || token.startsWith(part) || part.startsWith(token); });
+      return part.length >= 4 && tokens.some(function(token) { return token === part || token.startsWith(part) || part.startsWith(token) || (Math.min(part.length, token.length) >= 5 && part.slice(0, 5) === token.slice(0, 5)); });
     });
   });
 }
