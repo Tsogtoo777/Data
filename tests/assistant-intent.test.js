@@ -1,0 +1,124 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  MODES,
+  buildUniversalIntentSchema,
+  buildUniversalIntentMessages,
+  normalizeUniversalIntent
+} = require('../assistant-intent');
+
+test('universal intent contract separates conversation, mining knowledge, reports and actions', () => {
+  assert.deepEqual(MODES, [
+    'conversation',
+    'mining_knowledge',
+    'data_report',
+    'action_request',
+    'clarification',
+    'unsupported_data'
+  ]);
+  const schema = buildUniversalIntentSchema();
+  assert.equal(schema.additionalProperties, false);
+  assert.ok(schema.required.includes('mode'));
+  assert.ok(schema.required.includes('report_intent'));
+});
+
+test('builds a bounded Mongolian classification request with current date and context', () => {
+  const messages = buildUniversalIntentMessages(
+    'PC4000 өнөөдөр хэдэн цаг ажилласан бэ?',
+    '2026-12-24',
+    { intent: 'equipment_time', equipment_query: 'PC4000' }
+  );
+  assert.equal(messages.length, 2);
+  assert.equal(messages[0].role, 'system');
+  const payload = JSON.parse(messages[1].content);
+  assert.equal(payload.question, 'PC4000 өнөөдөр хэдэн цаг ажилласан бэ?');
+  assert.equal(payload.today, '2026-12-24');
+  assert.equal(payload.previous_report_context.equipment_query, 'PC4000');
+});
+
+test('classifies general conversation without forcing a report intent', () => {
+  const result = normalizeUniversalIntent({
+    mode: 'conversation',
+    report_intent: null,
+    question_summary: 'Мэндчилгээ',
+    response_text: 'Сайн байна уу!',
+    confidence: 0.98
+  });
+  assert.equal(result.mode, 'conversation');
+  assert.equal(result.report_intent, null);
+  assert.equal(result.response_text, 'Сайн байна уу!');
+});
+
+test('keeps a supported production report intent', () => {
+  const result = normalizeUniversalIntent({
+    mode: 'data_report',
+    report_intent: 'drill_summary',
+    question_summary: 'Өрмийн бүтээлийн тайлан',
+    confidence: 0.94
+  });
+  assert.equal(result.mode, 'data_report');
+  assert.equal(result.report_intent, 'drill_summary');
+});
+
+test('blocks unimplemented fuel, salary and safety reports from live query routing', () => {
+  for (const reportIntent of ['fuel_summary', 'salary_summary', 'safety_summary']) {
+    const result = normalizeUniversalIntent({
+      mode: 'data_report',
+      report_intent: reportIntent,
+      question_summary: 'Тайлан хүссэн'
+    });
+    assert.equal(result.mode, 'unsupported_data');
+    assert.equal(result.report_intent, reportIntent);
+  }
+});
+
+test('rejects malformed classifier results', () => {
+  assert.equal(normalizeUniversalIntent(null), null);
+  assert.equal(normalizeUniversalIntent([]), null);
+  assert.equal(normalizeUniversalIntent({ mode: 'unknown' }), null);
+});
+
+test('sanitizes values and validates date fields', () => {
+  const result = normalizeUniversalIntent({
+    mode: 'data_report',
+    report_intent: 'production_summary',
+    question_summary: '  Нийт бүтээл  ',
+    response_text: '  ',
+    block_code: 'BL64',
+    date_from: '2026-02-30',
+    date_to: '2026-12-24',
+    group_by: 'not_allowed',
+    sort_direction: 'asc',
+    confidence: 2
+  });
+  assert.equal(result.question_summary, 'Нийт бүтээл');
+  assert.equal(result.response_text, null);
+  assert.equal(result.date_from, null);
+  assert.equal(result.date_to, null);
+  assert.equal(result.group_by, 'production_type');
+  assert.equal(result.sort_direction, 'asc');
+  assert.equal(result.confidence, 1);
+});
+
+test('does not turn action requests into implicit authorization', () => {
+  const result = normalizeUniversalIntent({
+    mode: 'action_request',
+    report_intent: null,
+    question_summary: 'Техникийн төлөв засах хүсэлт',
+    response_text: 'Үйлдлийг баталгаажуулна уу.'
+  });
+  assert.equal(result.mode, 'action_request');
+});
+
+test('normalizes absent optional fields safely', () => {
+  const result = normalizeUniversalIntent({
+    mode: 'clarification',
+    question_summary: 'Тодруулах шаардлагатай'
+  });
+  assert.equal(result.mode, 'clarification');
+  assert.equal(result.confidence, 0);
+  assert.equal(result.shift_scope, null);
+  assert.equal(result.clarifying_question, null);
+});
