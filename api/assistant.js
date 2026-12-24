@@ -3,7 +3,7 @@ const { SHEETS, summarizeArchiveRows, focusArchiveSummary, matchesShiftScope, ma
 const { buildQuestionPlan, buildDeterministicQuestionPlan } = require('../production-query-plan');
 const { getAiProviderConfig, requestStructuredCompletion } = require('../ai-provider');
 const { findMentionedEquipment } = require('../equipment-lookup');
-const { buildFollowUpPlan, isContextResetQuestion } = require('../assistant-conversation');
+const { buildFollowUpPlan, isContextResetQuestion, normalizeAssistantContext } = require('../assistant-conversation');
 const { answerMiningKnowledgeQuestion } = require('../mining-knowledge');
 const { buildMasterProductionPlan, matchMasterName, summarizeMasterProduction } = require('../master-production');
 const { buildUniversalIntentSchema, buildUniversalIntentMessages, normalizeUniversalIntent, toLegacyParsedIntent } = require('../assistant-intent');
@@ -939,7 +939,8 @@ module.exports = async function handler(req, res) {
           error: 'AI API key тохируулаагүй байна. Vercel Environment Variables тохиргоог шалгана уу.'
         });
       }
-      const universalIntent = await parseUniversalIntent(redacted.text, providerConfig, today, body.context);
+      const validatedContext = normalizeAssistantContext(body.context, equipment, today);
+      const universalIntent = await parseUniversalIntent(redacted.text, providerConfig, today, validatedContext);
       if (!universalIntent) return send(res, 502, { error: 'PANDA асуултын төрлийг найдвартай ангилж чадсангүй. Асуултаа арай тодорхой бичнэ үү.' });
       if (universalIntent.mode === 'mining_knowledge') {
         // Never treat free-form model text as a sourced mining-method answer.
@@ -1016,7 +1017,7 @@ module.exports = async function handler(req, res) {
       block_code: intent.block_code ? restoreMaskedValue(intent.block_code, redacted.masks).toUpperCase() : null,
       level_name: intent.level_name ? restoreMaskedValue(intent.level_name, redacted.masks) : null,
       equipment_query: intent.equipment_query ? restoreMaskedValue(intent.equipment_query, redacted.masks) : null,
-      master_query: intent.master_query ? safeText(intent.master_query, 160) : null,
+      master_query: intent.master_query ? restoreMaskedValue(intent.master_query, redacted.masks) : null,
       production_type: intent.production_type ? safeText(intent.production_type, 60) : null,
       group_by: ['production_type','equipment','operator','material'].includes(intent.group_by) ? intent.group_by : 'production_type',
       sort_direction: intent.sort_direction === 'asc' ? 'asc' : 'desc',
