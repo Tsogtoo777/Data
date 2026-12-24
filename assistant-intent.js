@@ -189,10 +189,34 @@ function validDateOrNull(value) {
     : null;
 }
 
+
+function toLegacyParsedIntent(value) {
+  const normalized = normalizeUniversalIntent(value);
+  if (!normalized || normalized.mode !== 'data_report' ||
+      !normalized.report_intent || !IMPLEMENTED_REPORT_INTENTS.has(normalized.report_intent)) return null;
+  return {
+    intent: normalized.report_intent,
+    block_code: normalized.block_code,
+    level_name: normalized.level_name,
+    equipment_query: normalized.equipment_query,
+    master_query: normalized.master_query,
+    date_from: normalized.date_from,
+    date_to: normalized.date_to,
+    production_type: normalized.production_type,
+    group_by: normalized.group_by,
+    sort_direction: normalized.sort_direction,
+    status_scope: normalized.status_scope,
+    shift_scope: normalized.shift_scope,
+    metric_focus: normalized.metric_focus,
+    clarifying_question: normalized.clarifying_question
+  };
+}
+
 module.exports = {
   MODES,
   REPORT_INTENTS,
   buildUniversalIntentSchema,
   buildUniversalIntentMessages,
-  normalizeUniversalIntent
+  normalizeUniversalIntent,
+  toLegacyParsedIntent
 };

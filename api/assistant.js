@@ -3,9 +3,10 @@ const { SHEETS, summarizeArchiveRows, focusArchiveSummary, matchesShiftScope, ma
 const { buildQuestionPlan, buildDeterministicQuestionPlan } = require('../production-query-plan');
 const { getAiProviderConfig, requestStructuredCompletion } = require('../ai-provider');
 const { findMentionedEquipment } = require('../equipment-lookup');
-const { buildFollowUpPlan, isContextResetQuestion } = require('../assistant-conversation');
+const { buildFollowUpPlan, isContextResetQuestion, normalizeAssistantContext } = require('../assistant-conversation');
 const { answerMiningKnowledgeQuestion } = require('../mining-knowledge');
 const { buildMasterProductionPlan, matchMasterName, summarizeMasterProduction } = require('../master-production');
+const { buildUniversalIntentSchema, buildUniversalIntentMessages, normalizeUniversalIntent, toLegacyParsedIntent } = require('../assistant-intent');
 const SUPABASE_URL = 'https://vchffwfkqcscyjwjrwge.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_sxW6qob3dT2O1vrCTBxZVw_6zs5HZTN';
 const PAGE_SIZE = 1000;
@@ -847,59 +848,17 @@ function restoreMaskedText(value, masks) {
   return text;
 }
 
-async function parseIntent(question, providerConfig, today) {
-  const schema = {
-    type: 'object', additionalProperties: false,
-    required: ['intent','block_code','level_name','equipment_query','date_from','date_to','production_type','group_by','sort_direction','status_scope','clarifying_question'],
-    properties: {
-      intent: { type: 'string', enum: ['drill_summary','production_summary','equipment_status','equipment_time','unsupported'] },
-      block_code: { type: ['string','null'] },
-      level_name: { type: ['string','null'] },
-      equipment_query: { type: ['string','null'] },
-      date_from: { type: ['string','null'] },
-      date_to: { type: ['string','null'] },
-      production_type: { type: ['string','null'] },
-      group_by: { type: 'string', enum: ['production_type','equipment','operator','material'] },
-      sort_direction: { type: 'string', enum: ['desc','asc'] },
-      status_scope: { type: 'string', enum: ['all','repair_stoppage'] },
-      clarifying_question: { type: ['string','null'] }
-    }
-  };
-  const system = [
-    'Чи DATA уурхайн мэдээллийн асуултыг зөвхөн баталгаажсан тайлангийн төрөл болгон хувиргадаг туслах.',
-    'ЗӨВХӨН JSON буцаа. SQL, код, тайлбар бүү бич.',
-    'intent: drill_summary=тууш метрийн өрмийн бүтээл; production_summary=бусад бүтээл; equipment_status=одоо нээлттэй төлөв; equipment_time=сонгосон хугацаанд төлөвөөр ажилласан цаг.',
-    'Эхний хувилбарт дэмжихгүй түлш, цалин, ХАБЭА, ерөнхий ярианд unsupported сонго.',
-    'BL64 гэхийг block_code=BL64, 970 гэх түвшинг level_name=970 гэж ялга.',
-    'Техникийн нэр эсвэл товчилсон нэрийг equipment_query-д өг.',
-    'Ерөнхий тууш метр эсвэл өрөмдсөн хэмжээ асуувал production_type=null гэж үлдээж бүх тууш метрийг тооц. Сэргээлт/сэргээсэн метр/сэргээсэн цооногийг асуувал drill_summary болон production_type=Сэргээлт сонго.',
-    'production_type боломжит утга: Өрмийн бүтээл, Сэргээлт, Өрөмдсөн цооног, Сэргээлсэн цооног; бусад үед null.',
-    'group_by: техник тус бүр/техникүүдийн/техникээр/аль техник гэвэл equipment; оператор тус бүр гэвэл operator; материал тус бүр гэвэл material; ерөнхий бүтээлийн төрөл гэвэл production_type.',
-    'Техник тус бүрийн бүтээлийг асуухад group_by=equipment сонго. Хэмжих нэгжийг заавал тусад нь бүлэглэнэ; метр, рейс зэрэг өөр нэгжийг нийлүүлж болохгүй.',
-    'sort_direction: ихээс бага руу/ихээс багад гэвэл desc; багаас их рүү/багаас ихэд гэвэл asc; эрэмбэ заагаагүй бол desc.',
-    'status_scope: засварын зогсолт, засварын цаг, эвдрэл засвар гэж асуувал repair_stoppage; бүх төлөв/нийт ажилласан цаг гэж асуувал all.',
-    'Засварын зогсолтын тайланд зөвхөн Төлөвлөгөөт засвар + Эвдрэл гэмтэл, засвар + Сэлбэг хангамж гэсэн DATA ангиллыг оруул. Бүтээлтэй, бэлэн байдал, норматив, ашиглалтын, гадны нөлөөллийн төлөвийг хас.',
-    'Хугацааг YYYY-MM-DD форматаар өг. Хугацаа дурдаагүй бол date_from/date_to null.',
-    'Асуултад BLXX1, LEVELX2, EQUIPX3 зэрэг нууцалсан тэмдэглэгээ байвал тохирох талбарт яг хэвээр хуул; бодит утгыг таахгүй.',
-    'Зөвхөн энэ нэг асуултыг боловсруул. Өмнөх чат болон өгөгдлийн мөрүүдийг ашиглахгүй.',
-    'Өнөөдрийн огноо Asia/Ulaanbaatar: ' + today + '.'
-  ].join('\n');
-  const messages = [
-    { role: 'system', content: system },
-    { role: 'user', content: safeText(question, 600) }
-  ];
+async function parseUniversalIntent(question, providerConfig, today, context) {
   const content = await requestStructuredCompletion({
     config: providerConfig,
-    messages: messages,
-    schema: schema
+    messages: buildUniversalIntentMessages(question, today, context),
+    schema: buildUniversalIntentSchema()
   });
-  try {
-    return JSON.parse(content);
-  } catch (_) {
-    throw new Error('AI туслахын JSON хариуг уншиж чадсангүй.');
-  }
+  let parsed;
+  try { parsed = JSON.parse(content); }
+  catch (_) { throw new Error('PANDA-ийн ангиллын JSON хариуг уншиж чадсангүй.'); }
+  return normalizeUniversalIntent(parsed);
 }
-
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -980,7 +939,60 @@ module.exports = async function handler(req, res) {
           error: 'AI API key тохируулаагүй байна. Vercel Environment Variables тохиргоог шалгана уу.'
         });
       }
-      const parsedIntent = await parseIntent(redacted.text, providerConfig, today);
+      const validatedContext = normalizeAssistantContext(body.context, equipment, today);
+      const universalIntent = await parseUniversalIntent(redacted.text, providerConfig, today, validatedContext);
+      if (!universalIntent) return send(res, 502, { error: 'PANDA асуултын төрлийг найдвартай ангилж чадсангүй. Асуултаа арай тодорхой бичнэ үү.' });
+      if (universalIntent.mode === 'mining_knowledge') {
+        // Never treat free-form model text as a sourced mining-method answer.
+        // Reuse the curated local knowledge base and its traceable references.
+        const knowledge = answerMiningKnowledgeQuestion(question);
+        if (!knowledge) {
+          return send(res, 200, {
+            ok: true,
+            kind: 'unsupported',
+            answer: 'Энэ уурхайн сэдвээр баталгаажсан тайлбарын эх сурвалж одоогоор олдсонгүй. Асуултаа арай тодорхой болгож өгнө үү.',
+            report: null,
+            assistant_context: null
+          });
+        }
+        return send(res, 200, {
+          ok: true,
+          kind: 'knowledge',
+          answer: knowledge.answer,
+          report: null,
+          assistant_context: null,
+          sources: knowledge.sources,
+          knowledge_version: knowledge.knowledge_version
+        });
+      }
+      if (universalIntent.mode === 'conversation') {
+        return send(res, 200, {
+          ok: true,
+          kind: 'conversation',
+          answer: universalIntent.response_text || 'Таны асуултыг ойлголоо. Юуг тодруулах вэ?',
+          report: null,
+          assistant_context: null
+        });
+      }
+      if (universalIntent.mode === 'clarification') {
+        return send(res, 200, { ok: true, kind: 'clarification', answer: universalIntent.clarifying_question || universalIntent.response_text || 'Ямар мэдээллийг тодруулах вэ?', report: null });
+      }
+      if (universalIntent.mode === 'action_request') {
+        return send(res, 200, {
+          ok: true, kind: 'action_request',
+          answer: universalIntent.response_text || 'Энэ хүсэлт системийн мэдээлэл өөрчлөх үйлдэл байна. Одоогоор PANDA өөрөө бүртгэл өөрчлөхгүй; эрх болон баталгаажуулалт шаардлагатай.',
+          report: null
+        });
+      }
+      if (universalIntent.mode === 'unsupported_data') {
+        return send(res, 200, {
+          ok: true, kind: 'unsupported',
+          answer: universalIntent.response_text || 'Энэ төрлийн тайлангийн өгөгдлийн эх сурвалж одоогоор холбогдоогүй байна.',
+          report: null, assistant_context: null
+        });
+      }
+      const parsedIntent = toLegacyParsedIntent(universalIntent);
+      if (!parsedIntent) return send(res, 200, { ok: true, kind: 'unsupported', answer: 'Энэ төрлийн тайлан одоогоор холбогдоогүй байна.', report: null, assistant_context: null });
       intent = buildQuestionPlan(question, parsedIntent, today);
     }
     const mentionedEquipment = intent.intent === 'master_production' ? [] : findMentionedEquipment(equipment, question);
@@ -1005,7 +1017,7 @@ module.exports = async function handler(req, res) {
       block_code: intent.block_code ? restoreMaskedValue(intent.block_code, redacted.masks).toUpperCase() : null,
       level_name: intent.level_name ? restoreMaskedValue(intent.level_name, redacted.masks) : null,
       equipment_query: intent.equipment_query ? restoreMaskedValue(intent.equipment_query, redacted.masks) : null,
-      master_query: intent.master_query ? safeText(intent.master_query, 160) : null,
+      master_query: intent.master_query ? restoreMaskedValue(intent.master_query, redacted.masks) : null,
       production_type: intent.production_type ? safeText(intent.production_type, 60) : null,
       group_by: ['production_type','equipment','operator','material'].includes(intent.group_by) ? intent.group_by : 'production_type',
       sort_direction: intent.sort_direction === 'asc' ? 'asc' : 'desc',
