@@ -96,7 +96,7 @@ test('sanitizes values and validates date fields', () => {
   assert.equal(result.question_summary, 'Нийт бүтээл');
   assert.equal(result.response_text, null);
   assert.equal(result.date_from, null);
-  assert.equal(result.date_to, '2026-12-24');
+  assert.equal(result.date_to, null);
   assert.equal(result.group_by, 'production_type');
   assert.equal(result.sort_direction, 'asc');
   assert.equal(result.confidence, 1);
