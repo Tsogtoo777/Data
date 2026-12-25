@@ -129,11 +129,21 @@ function normalizeUniversalIntent(value) {
     ? value.report_intent
     : null;
   let mode = value.mode;
+  const confidence = normalizeConfidence(value.confidence);
+  let clarifyingQuestion = cleanNullable(value.clarifying_question, 400);
 
   // An unimplemented report must never enter a live query path.
   if (mode === 'data_report' &&
       (!reportIntent || !IMPLEMENTED_REPORT_INTENTS.has(reportIntent))) {
     mode = 'unsupported_data';
+  }
+
+  // Low-confidence report classification must not silently become a live query.
+  // Keep the user's request in the clarification path until its intent is clear.
+  if (mode === 'data_report' && confidence < 0.65) {
+    mode = 'clarification';
+    clarifyingQuestion = clarifyingQuestion ||
+      'Яг ямар тайлан хүсэж байгааг тодруулна уу. Жишээ нь: өрмийн бүтээл, үйлдвэрлэлийн бүтээл, техникийн төлөв эсвэл цаг ашиглалт.';
   }
 
   const dateFrom = validDateOrNull(value.date_from);
@@ -156,8 +166,8 @@ function normalizeUniversalIntent(value) {
     sort_direction: value.sort_direction === 'asc' ? 'asc' : 'desc',
     status_scope: value.status_scope === 'repair_stoppage' ? 'repair_stoppage' : 'all',
     metric_focus: value.metric_focus === 'restoration' ? 'restoration' : null,
-    clarifying_question: cleanNullable(value.clarifying_question, 400),
-    confidence: normalizeConfidence(value.confidence)
+    clarifying_question: clarifyingQuestion,
+    confidence: confidence
   };
 }
 
