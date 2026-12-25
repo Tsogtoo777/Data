@@ -1,4 +1,5 @@
 'use strict';
+const { getCatalogSelect } = require('../panda-data-catalog');
 const { SHEETS, summarizeArchiveRows, focusArchiveSummary, matchesShiftScope, matchesBlockCode } = require('../production-archive-utils');
 const { buildQuestionPlan, buildDeterministicQuestionPlan } = require('../production-query-plan');
 const { getAiProviderConfig, requestStructuredCompletion } = require('../ai-provider');
@@ -319,7 +320,7 @@ function noResult(title, answer, range) {
 
 async function productionReport(plan, token, equipment) {
   const params = {
-    select: 'id,equipment_id,equipment_name,operator_name,production_date,hour_slot,amount,measure_type,production_type,material_type,block_code,level_name',
+    select: getCatalogSelect('production', 'production_logs', ['id','equipment_id','equipment_name','operator_name','production_date','hour_slot','amount','measure_type','production_type','material_type','block_code','level_name']),
     and: '(production_date.gte.' + plan.range.from + ',production_date.lte.' + plan.range.to + ')',
     order: 'production_date.asc,hour_slot.asc,id.asc'
   };
@@ -351,7 +352,7 @@ async function productionReport(plan, token, equipment) {
   }
 
   const archiveParams = {
-    select: 'source_sheet,source_row,production_date,shift_name,equipment_name,equipment_id,operator_name,related_equipment_name,related_equipment_id,activity_type,material_type,block_code,raw_data,quality_flags',
+    select: getCatalogSelect('production', 'ets_daily_report_source_rows_v1', ['source_sheet','source_row','production_date','shift_name','equipment_name','equipment_id','operator_name','related_equipment_name','related_equipment_id','activity_type','material_type','block_code','raw_data','quality_flags']),
     source_sheet: 'eq.' + plan.archive_sheet,
     and: '(production_date.gte.' + plan.range.from + ',production_date.lte.' + plan.range.to + ')',
     order: 'production_date.asc,source_row.asc'
