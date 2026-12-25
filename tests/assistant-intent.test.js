@@ -63,6 +63,19 @@ test('keeps a supported production report intent', () => {
   assert.equal(result.report_intent, 'drill_summary');
 });
 
+test('routes low-confidence report classifications to clarification instead of live queries', () => {
+  const result = normalizeUniversalIntent({
+    mode: 'data_report',
+    report_intent: 'production_summary',
+    question_summary: 'Бүтээл асуусан боловч тайлангийн төрөл тодорхойгүй',
+    confidence: 0.42
+  });
+  assert.equal(result.mode, 'clarification');
+  assert.equal(result.report_intent, 'production_summary');
+  assert.ok(result.clarifying_question);
+  assert.equal(toLegacyParsedIntent(result), null);
+});
+
 test('blocks unimplemented fuel, salary and safety reports from live query routing', () => {
   for (const reportIntent of ['fuel_summary', 'salary_summary', 'safety_summary']) {
     const result = normalizeUniversalIntent({
@@ -128,7 +141,7 @@ test('normalizes absent optional fields safely', () => {
 test('maps supported universal report intents into the legacy query-plan contract', () => {
   const result = toLegacyParsedIntent({
     mode: 'data_report', report_intent: 'equipment_time',
-    question_summary: 'PC4000 ажилласан цаг', equipment_query: 'PC4000',
+    question_summary: 'PC4000 ажилласан цаг', confidence: 0.96, equipment_query: 'PC4000',
     date_from: '2026-12-01', date_to: '2026-12-24',
     shift_scope: 'night', status_scope: 'repair_stoppage'
   });
