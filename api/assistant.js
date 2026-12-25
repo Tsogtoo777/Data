@@ -144,7 +144,7 @@ function makeAssistantContext(plan) {
     intent: plan.intent,
     block_code: plan.block_code || null,
     level_name: plan.level_name || null,
-    equipment_query: plan.equipment_query || null,
+    equipment_query: plan.equipment_query || null,\n    operator_query: plan.operator_query || null,
     master_query: plan.master_query || null,
     production_type: plan.production_type || null,
     group_by: plan.group_by || 'production_type',
@@ -960,7 +960,7 @@ module.exports = async function handler(req, res) {
     // This reduces provider usage and keeps common reports available during
     // temporary model outages or free-tier throttling.
     const directMasterIntent = buildMasterProductionPlan(question, today);
-    const followUpIntent = directMasterIntent ? null : buildFollowUpPlan(question, body.context, equipment, today);
+    const followUpIntent = directMasterIntent ? null : buildFollowUpPlan(question, body.context, equipment, today, operators);
     const deterministicIntent = followUpIntent || directMasterIntent || buildDeterministicQuestionPlan(question, today) ||
       (operatorProductionQuestion && mentionedOperators.length === 1 ? {
         intent: 'production_summary', operator_query: mentionedOperators[0].full_name,
