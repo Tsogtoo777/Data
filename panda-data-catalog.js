@@ -94,7 +94,7 @@ function normalizeCatalogText(value) {
   return String(value == null ? '' : value)
     .normalize('NFKC')
     .toLocaleLowerCase('mn')
-    .replace(/[\\s\\p{P}]+/gu, ' ')
+    .replace(/[\s\p{P}]+/gu, ' ')
     .trim();
 }
 
