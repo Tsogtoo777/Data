@@ -15,6 +15,7 @@ const {
   isRepairQuestion
 } = require('./production-query-plan');
 const { findMentionedEquipment } = require('./equipment-lookup');
+const { normalizeName } = require('./operator-lookup');
 
 const INTENTS = new Set([
   'drill_summary',
@@ -48,7 +49,7 @@ function validDate(value) {
     date.getUTCDate() === parts[2];
 }
 
-function normalizeAssistantContext(raw, equipment, today) {
+function normalizeAssistantContext(raw, equipment, today, operators) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   if (!INTENTS.has(raw.intent)) return null;
 
@@ -69,6 +70,17 @@ function normalizeAssistantContext(raw, equipment, today) {
     const matches = findMentionedEquipment(equipment, requestedEquipment);
     if (matches.length !== 1) return null;
     equipmentQuery = cleanText(matches[0].display_name || matches[0].name, 100);
+  }
+
+  let operatorQuery = null;
+  const requestedOperator = cleanText(raw.operator_query, 120);
+  if (requestedOperator) {
+    const normalizedOperator = normalizeName(requestedOperator);
+    const matches = (Array.isArray(operators) ? operators : []).filter(function(item) {
+      return normalizeName(item && item.full_name) === normalizedOperator;
+    });
+    if (matches.length !== 1) return null;
+    operatorQuery = cleanText(matches[0].full_name, 120);
   }
 
   const productionType = PRODUCTION_TYPES.has(raw.production_type) ? raw.production_type : null;
