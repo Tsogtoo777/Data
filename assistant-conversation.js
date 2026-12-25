@@ -15,6 +15,7 @@ const {
   isRepairQuestion
 } = require('./production-query-plan');
 const { findMentionedEquipment } = require('./equipment-lookup');
+const { normalizeName } = require('./operator-lookup');
 
 const INTENTS = new Set([
   'drill_summary',
@@ -48,7 +49,7 @@ function validDate(value) {
     date.getUTCDate() === parts[2];
 }
 
-function normalizeAssistantContext(raw, equipment, today) {
+function normalizeAssistantContext(raw, equipment, today, operators) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   if (!INTENTS.has(raw.intent)) return null;
 
@@ -71,6 +72,17 @@ function normalizeAssistantContext(raw, equipment, today) {
     equipmentQuery = cleanText(matches[0].display_name || matches[0].name, 100);
   }
 
+  let operatorQuery = null;
+  const requestedOperator = cleanText(raw.operator_query, 120);
+  if (requestedOperator) {
+    const normalizedOperator = normalizeName(requestedOperator);
+    const matches = (Array.isArray(operators) ? operators : []).filter(function(item) {
+      return normalizeName(item && item.full_name) === normalizedOperator;
+    });
+    if (matches.length !== 1) return null;
+    operatorQuery = cleanText(matches[0].full_name, 120);
+  }
+
   const productionType = PRODUCTION_TYPES.has(raw.production_type) ? raw.production_type : null;
   const masterQuery = raw.intent === 'master_production' ? cleanText(raw.master_query, 160) : null;
   if (raw.intent === 'master_production' &&
@@ -85,6 +97,7 @@ function normalizeAssistantContext(raw, equipment, today) {
     block_code: blockCode || null,
     level_name: levelName || null,
     equipment_query: equipmentQuery,
+    operator_query: operatorQuery,
     master_query: masterQuery,
     production_type: productionType,
     group_by: groupBy,
@@ -103,8 +116,8 @@ function isContextResetQuestion(question) {
   return /^(?:шинээр эхэлье|шинэ асуулт|шинэ яриа|өмнөх шүүлтийг цэвэрлэ|өмнөх шүүлтээ цэвэрлэ|шүүлт цэвэрлэ|яриагаа эхнээс нь эхэлье)[!.? ]*$/u.test(q);
 }
 
-function buildFollowUpPlan(question, rawContext, equipment, today) {
-  const previous = normalizeAssistantContext(rawContext, equipment, today);
+function buildFollowUpPlan(question, rawContext, equipment, today, operators) {
+  const previous = normalizeAssistantContext(rawContext, equipment, today, operators);
   if (!previous) return null;
 
   const q = cleanText(question, 600).normalize('NFKC').toLocaleLowerCase();
@@ -148,8 +161,9 @@ function buildFollowUpPlan(question, rawContext, equipment, today) {
     next.group_by = 'equipment';
     next.equipment_query = null;
   } else if (/оператор\s*(?:тус\s*бүр|бүрээр|бүрийн|аар|оор)|операторуудын/u.test(q)) {
-    if (next.group_by !== 'operator') changed = true;
+    if (next.group_by !== 'operator' || next.operator_query) changed = true;
     next.group_by = 'operator';
+    next.operator_query = null;
   } else if (/материал\s*(?:тус\s*бүр|бүрээр|бүрийн|аар|аар нь)|материалаар/u.test(q)) {
     if (next.group_by !== 'material') changed = true;
     next.group_by = 'material';
