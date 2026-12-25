@@ -408,7 +408,8 @@ async function productionReport(plan, token, equipment) {
   const byTypeUnit = groupRows(rows, ['production_type','measure_type']);
   const byMeasure = groupRows(rows, ['measure_type']);
   const byEquipment = groupRows(rows, ['equipment_name']);
-  const byOperator = groupRows(rows, ['operator_name']);
+  // Keep operator breakdowns separated by measurement unit; tonnes, m³ and meters must never be added together.
+  const byOperator = groupRows(rows, ['operator_name','measure_type']);
   const byMaterial = groupRows(rows, ['material_type']);
   const place = locationLabel(plan);
   const rangeText = plan.range.from + ' – ' + plan.range.to;
