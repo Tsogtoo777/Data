@@ -7,6 +7,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="/offline-store.js"></script>
+<script src="/drill-production-block-segments.js"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f4f7fb;color:#172033;font-family:system-ui,sans-serif}
@@ -3072,10 +3073,11 @@ function syncDrillBlockProductionRows(rows,day){
  equipment.filter(item=>productionGroup(item)==='drill').forEach(item=>{
   hours.forEach(hour=>{
    const slotDay=productionDateForHour(day,hour);
-   const assignment=blockAssignmentAt(item.id,productionHourStartIso(slotDay,hour));
-   if(!assignment)return;
-   const key=String(assignment.id);
-   if(!byAssignment.has(key))byAssignment.set(key,{item,assignment});
+   const slotSegments=DrillProductionBlockSegments.segmentsForHour(equipmentBlockAssignments,item.id,slotDay,hour);
+   slotSegments.segments.forEach(segment=>{
+    const assignment=segment.assignment,key=String(assignment.id);
+    if(!byAssignment.has(key))byAssignment.set(key,{item,assignment});
+   });
   });
  });
  if(!byAssignment.size)return rows;
@@ -3194,11 +3196,22 @@ function productionRowHtml(state,index){
   const hasAssignmentHistory=(equipmentBlockAssignments||[]).some(x=>String(x.equipment_id)===String(item?.id));
   const hourCells=hours.map(h=>{
    const slotDay=productionDateForHour(productionDay,h);
-   const slotAssignment=blockAssignmentAt(item?.id,productionHourStartIso(slotDay,h));
-   const wrongBlock=!!rowAssignmentId&&hasAssignmentHistory&&String(slotAssignment?.id||'')!==rowAssignmentId;
-   const lock=wrongBlock?' disabled title="Энэ цагийн эхэнд өөр блок хүчинтэй байсан"':'';
+   const slotSegments=DrillProductionBlockSegments.segmentsForHour(equipmentBlockAssignments,item?.id,slotDay,h);
+   const savedRecord=state._recordMetaByHour?.[h];
+   const legacyRecord=!rowAssignmentId&&savedRecord&&!savedRecord.block_assignment_id&&!!savedRecord.block_code;
+   const legacyMatches=legacyRecord?slotSegments.segments.filter(x=>
+    String(x.assignment.block_code||'').trim().toUpperCase()===String(savedRecord.block_code||'').trim().toUpperCase()&&
+    String(x.assignment.level_name||'').trim()===String(savedRecord.level_name||'').trim()
+   ): [];
+   const segment=rowAssignmentId
+    ?DrillProductionBlockSegments.segmentForAssignment(equipmentBlockAssignments,item?.id,slotDay,h,rowAssignmentId)
+    :(legacyMatches.length===1?legacyMatches[0]:null);
+   const conflict=slotSegments.has_overlap;
+   const locked=conflict||(rowAssignmentId?!segment:hasAssignmentHistory&&!legacyRecord);
+   const lock=locked?' disabled title="'+(conflict?'Блокийн цагийн түүх давхцаж байна. Давхардлыг засах хүртэл бүтээл оруулахгүй.':'Энэ цагт сонгосон блок хүчинтэй биш байна.')+'"':'';
+   const segmentLabel=segment?segment.start_label+'–'+segment.end_label:legacyRecord?'Түүхэн мөр · '+savedRecord.block_code:'';
    return '<div class="drill-hour-pair">'+
-    '<div class="production-hour-cell"><input aria-label="'+h+' цагийн цооногийн тоо" data-field="holes-'+h+'" type="number" min="0" step="1" value="'+esc(state.holesByHour?.[h]??'')+'" placeholder="–"'+lock+'></div>'+
+    '<div class="production-hour-cell"><small style="display:block;font-size:8px;line-height:1.1;white-space:nowrap;min-height:10px" title="'+esc(segment?.assignment?.block_code||savedRecord?.block_code||'')+'">'+esc(segmentLabel)+'</small><input aria-label="'+h+' цагийн цооногийн тоо" data-field="holes-'+h+'" type="number" min="0" step="1" value="'+esc(state.holesByHour?.[h]??'')+'" placeholder="–"'+lock+'></div>'+
     '<div class="production-hour-cell"><input aria-label="'+h+' цагийн метр" data-field="hour-'+h+'" type="number" min="0" step="0.1" value="'+esc(state.hours?.[h]??'')+'" placeholder="–"'+lock+'></div>'+
    '</div>';
   }).join('');
@@ -3358,7 +3371,7 @@ function renderProduction(){
  captureProductionRows();
  const day=document.getElementById('productionDate')?.value||localDateValue();
  document.getElementById('production').innerHTML=
- '<div class="card production-entry-card"><b>Ээлжийн бүтээлийн бүртгэл</b><p><small>Нэг мөрөнд нэг техник, оператор, материал. Хадгалсан бүтээл цагийн нүдэндээ харагдана. Хоосон нүд өмнөх утгаа хэвээр хадгална; 0 гэж оруулбал тэгээр шинэчилнэ. ' + (activeProductionGroup==='truck'?'Экскаватор дээр бүртгэсэн материал бүрээр бүлэг үүсэж, тухайн экскаваторт холбогдсон дампууд автоматаар мөр болно.':'Өрмийн бүтээл тухайн цагийн эхлэлд өрмийн техникийн идэвхтэй блокт холбогдоно.') + '</small></p>'+
+ '<div class="card production-entry-card"><b>Ээлжийн бүтээлийн бүртгэл</b><p><small>Нэг мөрөнд нэг техник, оператор, материал. Хадгалсан бүтээл цагийн нүдэндээ харагдана. Хоосон нүд өмнөх утгаа хэвээр хадгална; 0 гэж оруулбал тэгээр шинэчилнэ. ' + (activeProductionGroup==='truck'?'Экскаватор дээр бүртгэсэн материал бүрээр бүлэг үүсэж, тухайн экскаваторт холбогдсон дампууд автоматаар мөр болно.':'Өрмийн бүтээлийг цагийн доторх блокийн хүчинтэй хугацаагаар хуваарилна. Нэг цагт блок солигдвол блок бүрийн мөрөөр метр, цооногийг тус тусад нь оруулна; систем хэмжээг таамгаар хуваахгүй.') + '</small></p>'+
  '<div class="production-tabs"><button type="button" data-production-group="truck" class="'+(activeProductionGroup==='truck'?'primary':'')+'">Дамп</button><button type="button" data-production-group="drill" class="'+(activeProductionGroup==='drill'?'primary':'')+'">Өрөм</button></div>'+
  '<div class="form-grid"><label>Ээлжийн огноо<input id="productionDate" type="date" value="'+esc(day)+'"></label><label>Ээлж<select id="productionShift"><option value="day"'+(activeProductionShift==='day'?' selected':'')+'>Өдрийн ээлж · 07:00–19:00</option><option value="night"'+(activeProductionShift==='night'?' selected':'')+'>Шөнийн ээлж · 19:00–07:00</option></select></label></div>'+
  '<div class="production-grid-scroll"><div class="production-excel-grid '+(activeProductionGroup==='drill'?'drill-grid':'truck-grid')+'">'+
@@ -3416,9 +3429,41 @@ async function saveProductionOnce(){
    if(!savedId)productionSlotMode(productionDate,h);
    const savedRecord=d._recordMetaByHour?.[h]||productionLogs.find(x=>String(x.id)===String(savedId));
    const blockEquipmentId=truck?dumpId:drill?item.id:null;
-   const blockAssignment=blockEquipmentId?blockAssignmentAt(blockEquipmentId,productionHourStartIso(productionDate,h)):null;
-   if(drill&&d.blockAssignmentId&&String(blockAssignment?.id||'')!==String(d.blockAssignmentId)&&String(savedRecord?.block_assignment_id||'')!==String(d.blockAssignmentId)){
-    throw Error((i+1)+'-р мөр, '+String(h).padStart(2,'0')+':00 цаг энэ мөрийн блокт хамаарахгүй. Тухайн цагт хүчинтэй блокийн мөрөнд бүтээлээ оруулна уу.');
+   const hourStartAt=productionHourStartIso(productionDate,h);
+   let blockAssignment=blockEquipmentId?blockAssignmentAt(blockEquipmentId,hourStartAt):null;
+   let drillSegment=null;
+   if(drill){
+    const slotSegments=DrillProductionBlockSegments.segmentsForHour(equipmentBlockAssignments,item.id,productionDate,h);
+    if(slotSegments.has_overlap){
+     throw Error((i+1)+'-р мөр, '+String(h).padStart(2,'0')+':00 цагт блокийн түүх давхцаж байна. Equipment хэсгийн байршлын түүхийг шалгана уу.');
+    }
+    const selectedAssignmentId=d.blockAssignmentId||savedRecord?.block_assignment_id||'';
+    if(selectedAssignmentId){
+     blockAssignment=equipmentBlockAssignments.find(x=>String(x.id)===String(selectedAssignmentId)&&String(x.equipment_id)===String(item.id))||null;
+     if(!blockAssignment)throw Error((i+1)+'-р мөр: сонгосон блокийн түүх олдсонгүй. Бүтээлийн жагсаалтыг шинэчилнэ үү.');
+     drillSegment=DrillProductionBlockSegments.segmentForAssignment(equipmentBlockAssignments,item.id,productionDate,h,selectedAssignmentId);
+     if(!drillSegment)throw Error((i+1)+'-р мөр, '+String(h).padStart(2,'0')+':00 цагт '+blockAssignment.block_code+' блокийн хүчинтэй хугацаа байхгүй байна.');
+    }else if(!savedRecord?.block_code){
+     if(slotSegments.segments.length===1){
+      drillSegment=slotSegments.segments[0];
+      blockAssignment=drillSegment.assignment;
+     }else if(slotSegments.segments.length>1){
+      throw Error((i+1)+'-р мөр, '+String(h).padStart(2,'0')+':00 цагт олон блок байна. Бүтээлийг блок тус бүрийн мөрөнд хувааж оруулна уу.');
+     }
+    }else{
+     // Link a legacy hourly row only when its saved block + level uniquely matches
+     // one historical interval intersecting this hour; otherwise preserve it unchanged.
+     const matches=slotSegments.segments.filter(segment=>
+      String(segment.assignment.block_code||'').trim().toUpperCase()===String(savedRecord.block_code||'').trim().toUpperCase()&&
+      String(segment.assignment.level_name||'').trim()===String(savedRecord.level_name||'').trim()
+     );
+     if(matches.length===1){
+      drillSegment=matches[0];
+      blockAssignment=drillSegment.assignment;
+     }else{
+      blockAssignment=null;
+     }
+    }
    }
    if(blockEquipmentId&&!blockAssignment&&!savedRecord?.block_code&&!savedRecord?.block_assignment_id){
     const blockOwner=equipment.find(x=>String(x.id)===String(blockEquipmentId));
@@ -3443,10 +3488,18 @@ async function saveProductionOnce(){
      ?(assignmentLocationLabel||d.locationLabel|| (selectedLocation?workLocationOptionLabel(selectedLocation):'')||savedRecord?.location_label||null)
      :(selectedLocation?workLocationOptionLabel(selectedLocation):(assignmentLocationLabel||savedRecord?.location_label||null)),
     block_assignment_id:drill
-     ?(blockAssignment?.id??d.blockAssignmentId??savedRecord?.block_assignment_id??null)
+     ?(blockAssignment?.id??savedRecord?.block_assignment_id??null)
      :(blockAssignment?.id??savedRecord?.block_assignment_id??null),
     block_code:blockAssignment?.block_code??(drill?d.blockCode:null)??savedRecord?.block_code??(blockEquipmentId?null:legacyLocation.block_code??null),
     level_name:blockAssignment?.level_name??(drill?d.levelName:null)??savedRecord?.level_name??(blockEquipmentId?null:legacyLocation.level_name??null),
+    segment_start_at:drillSegment&&(!savedId||
+      Number(savedRecord?.amount??0)!==amount||
+      Number(savedRecord?.hole_count??0)!==perHourHoles)
+      ?drillSegment.start_at:(savedRecord?.segment_start_at||null),
+    segment_end_at:drillSegment&&(!savedId||
+      Number(savedRecord?.amount??0)!==amount||
+      Number(savedRecord?.hole_count??0)!==perHourHoles)
+      ?drillSegment.end_at:(savedRecord?.segment_end_at||null),
     comment:String(d.comment||'').trim()||null
    };
    if(savedId)updates.push({id:savedId,payload});
