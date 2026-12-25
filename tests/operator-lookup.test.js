@@ -13,3 +13,30 @@ assert.equal(isOperatorGroupingQuestion('Оператор тус бүрийн б
 const groupPlan=buildDeterministicQuestionPlan('Операторын нэрээр бүтээл гарга','2026-12-24');
 assert.equal(groupPlan.intent,'production_summary');
 assert.equal(groupPlan.group_by,'operator');
+
+test('operator grouping recognizes common Mongolian grouping phrasings', () => {
+  for (const question of [
+    'Операторын нэрээр бүтээл гарга',
+    'Оператор тус бүрийн бүтээлийг харуул',
+    'Оператор бүрээр тайлан гарга',
+    'Оператороор ангилж харуул'
+  ]) {
+    assert.equal(isOperatorGroupingQuestion(question), true, question);
+    const plan = buildDeterministicQuestionPlan(question, '2026-12-24');
+    assert.equal(plan.intent, 'production_summary', question);
+    assert.equal(plan.group_by, 'operator', question);
+  }
+});
+
+test('a named operator production question is not mistaken for operator grouping', () => {
+  assert.equal(isOperatorGroupingQuestion('Бат-Эрдэнийн бүтээлийг гарга'), false);
+  assert.equal(isOperatorProductionQuestion('Бат-Эрдэнийн бүтээлийг гарга'), true);
+});
+
+test('ambiguous shared operator name returns all candidates for clarification', () => {
+  const shared = [
+    { full_name: 'Бат-Эрдэнэ Дорж' },
+    { full_name: 'Бат-Эрдэнэ Болд' }
+  ];
+  assert.equal(findMentionedOperator(shared, 'Бат-Эрдэнийн бүтээл').length, 2);
+});
