@@ -5,6 +5,14 @@ const { DATA_CATALOG, findCatalogDomains, getCatalogDomain } = require('../panda
 
 assert.ok(DATA_CATALOG.production.tables.includes('production_logs'));
 assert.ok(DATA_CATALOG.production.tables.includes('ets_daily_report_source_rows_v1'));
+assert.ok(DATA_CATALOG.production.sources.production_logs.includes('amount'));
+assert.ok(!DATA_CATALOG.production.sources.production_logs.includes('shift_name'));
+assert.ok(DATA_CATALOG.production.sources.ets_daily_report_source_rows_v1.includes('activity_type'));
+assert.ok(!DATA_CATALOG.production.sources.ets_daily_report_source_rows_v1.includes('amount'));
+assert.ok(DATA_CATALOG.equipment_status.sources.status_types.includes('category_key'));
+assert.ok(!DATA_CATALOG.equipment_status.sources.equipment_events.includes('category_key'));
+assert.ok(DATA_CATALOG.shifts.sources.ets_shift_handovers_v1.includes('equipment_id'));
+assert.ok(!DATA_CATALOG.shifts.sources.ets_shift_assignments_v1.includes('equipment_id'));
 assert.ok(findCatalogDomains('PC4000-ийн 12 сарын үйлдвэрлэлийн бүтээл').includes('production'));
 assert.ok(findCatalogDomains('операторын нэрээр бүтээл').includes('operators'));
 assert.ok(findCatalogDomains('операторын нэрээр бүтээл').includes('production'));
