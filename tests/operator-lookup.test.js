@@ -1,4 +1,5 @@
 'use strict';
+const test = require('node:test');
 const assert=require('node:assert/strict');
 const {findMentionedOperator,isEmployeeLookupQuestion,isOperatorProductionQuestion,isOperatorGroupingQuestion}=require('../operator-lookup');
 const {buildDeterministicQuestionPlan}=require('../production-query-plan');
@@ -19,7 +20,9 @@ test('operator grouping recognizes common Mongolian grouping phrasings', () => {
     'Операторын нэрээр бүтээл гарга',
     'Оператор тус бүрийн бүтээлийг харуул',
     'Оператор бүрээр тайлан гарга',
-    'Оператороор ангилж харуул'
+    'Оператороор ангилж харуул',
+    'Операторуудаар нь бүтээлийг харуул',
+    'Бүтээлийг оператор тус бүрээр задал'
   ]) {
     assert.equal(isOperatorGroupingQuestion(question), true, question);
     const plan = buildDeterministicQuestionPlan(question, '2026-12-24');
