@@ -108,10 +108,25 @@ function findCatalogDomains(question) {
   });
 }
 
+function getCatalogSelect(domainKey, tableName, requestedColumns) {
+  const domain = getCatalogDomain(domainKey);
+  const allowed = domain && domain.sources && domain.sources[tableName];
+  if (!Array.isArray(allowed) || !Array.isArray(requestedColumns) || !requestedColumns.length) {
+    throw new Error('PANDA catalog source is not registered: ' + String(domainKey) + '/' + String(tableName));
+  }
+  const invalid = requestedColumns.filter(function(column) {
+    return typeof column !== 'string' || !allowed.includes(column);
+  });
+  if (invalid.length) {
+    throw new Error('PANDA catalog rejected unknown columns for ' + tableName + ': ' + invalid.join(', '));
+  }
+  return requestedColumns.join(',');
+}
+
 function getCatalogDomain(key) {
   return Object.prototype.hasOwnProperty.call(DATA_CATALOG, key)
     ? DATA_CATALOG[key]
     : null;
 }
 
-module.exports = { DATA_CATALOG, findCatalogDomains, getCatalogDomain, normalizeCatalogText };
+module.exports = { DATA_CATALOG, findCatalogDomains, getCatalogDomain, getCatalogSelect, normalizeCatalogText };
