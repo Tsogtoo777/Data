@@ -103,3 +103,24 @@ PANDA нь эдгээр мэдлэгийг DATA-ийн бодит бүртгэл
 2. Нэг уурхайн кейс судалгаанаас авсан талбарыг бүх уурхайд мөрдөх стандарт мэт тайлбарлахгүй.
 3. Гаднын KPI-ийн томьёог DATA-ийн одоогийн тооцоололд автоматаар нэвтрүүлэхгүй; эхлээд манай цагийн ангилал, хуваарь, өгөгдлийн бүрэн бүтэн байдалтай тулгана.
 4. Мэдлэгийн өөрчлөлт бүрт tests/mining-knowledge.test.js-д асуулт/хариу, эх сурвалж, live report-той андуурахгүй байх regression test нэмнэ.
+
+
+## PANDA — 10 мэргэжлийн Agent профайл
+
+`panda-agent-team.js` нь Agency Agents нээлттэй төслийн мэргэжлийн үүргийн санаанд тулгуурласан 10 PANDA профайлыг агуулна. Асуултын сэдвийг локал дүрмээр таньж, тохирох нэг мэргэжлийн өнцгийг `assistant-intent.js`-ийн system prompt-д нэмнэ. Хоёр ба түүнээс олон чиглэл давхцвал Chief Orchestrator сонгоно.
+
+Суулгасан профайлууд:
+1. Chief Orchestrator — олон чиглэлийн ажлыг задлах, зохицуулах.
+2. Data Analyst — DATA тайлан, KPI, өгөгдлийн шинжилгээ.
+3. Mining Operations Expert — ил уурхайн цикл, ээлж, техник, бүтээл.
+4. Backend Architect — API болон backend архитектур.
+5. Database Engineer — Supabase/PostgreSQL, schema, query, индекс.
+6. Security Auditor — Auth, JWT, RLS, нууцлал.
+7. Code Reviewer — кодын чанар, regression эрсдэл.
+8. Reality Checker — нотолгоо, тооцоо, дүгнэлтийн баталгаажуулалт.
+9. QA Engineer — API, boundary болон regression тест.
+10. Research Synthesist — эх сурвалжийн чанар, судалгааны нэгтгэл.
+
+Эхний хувилбарын хязгаарлалт: эдгээр нь тусдаа зэрэгцээ LLM процесс биш, prompt-level мэргэжлийн профайл юм. Нэг асуултад нэг профайл сонгох тул нэмэлт API хүсэлт, Groq quota, latency үүсгэхгүй. Agent чиглэл нь үндсэн PANDA-ийн JSON schema, Supabase RLS, тайлангийн тооцоолол, эрхийн шалгалтыг өөрчлөхгүй. Одоогоор бодит DATA тайлангийн тооцоог зөвшөөрөгдсөн server-side query зам л гүйцэтгэнэ.
+
+Эх сурвалж: [msitarzewski/agency-agents](https://github.com/msitarzewski/agency-agents), MIT License. PANDA-д зориулсан Монгол хэлний профайлууд нь дээрх үүргүүдийн товч дасан зохицуулалт; upstream агентын эх файлуудыг бүхэлд нь хуулбарлаагүй.
