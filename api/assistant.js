@@ -958,8 +958,13 @@ module.exports = async function handler(req, res) {
     // This reduces provider usage and keeps common reports available during
     // temporary model outages or free-tier throttling.
     const directMasterIntent = buildMasterProductionPlan(question, today);
-    const followUpIntent = directMasterIntent ? null : buildFollowUpPlan(question, body.context, equipment, today);
-    const deterministicIntent = followUpIntent || directMasterIntent || buildDeterministicQuestionPlan(question, today) ||
+    const directQuestionIntent = directMasterIntent ? null : buildDeterministicQuestionPlan(question, today);
+    // A complete, independently understandable report question starts a fresh plan.
+    // Reuse prior filters only when the new question is not already a standalone report.
+    const followUpIntent = directMasterIntent || directQuestionIntent
+      ? null
+      : buildFollowUpPlan(question, body.context, equipment, today);
+    const deterministicIntent = directMasterIntent || directQuestionIntent || followUpIntent ||
       (operatorProductionQuestion && mentionedOperators.length === 1 ? {
         intent: 'production_summary', operator_query: mentionedOperators[0].full_name,
         block_code: null, level_name: null, equipment_query: null, date_from: null, date_to: null,
