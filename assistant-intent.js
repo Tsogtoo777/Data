@@ -1,5 +1,7 @@
 'use strict';
 
+const { buildAgentGuidance } = require('./panda-agent-team');
+
 const MODES = Object.freeze([
   'conversation',
   'mining_knowledge',
@@ -112,7 +114,7 @@ function buildUniversalIntentMessages(question, today, context) {
   };
 
   return [
-    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'system', content: SYSTEM_PROMPT + '\n\n' + buildAgentGuidance(userPayload.question) },
     { role: 'user', content: JSON.stringify(userPayload) }
   ];
 }

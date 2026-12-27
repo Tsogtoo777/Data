@@ -33,6 +33,7 @@ test('builds a bounded Mongolian classification request with current date and co
   );
   assert.equal(messages.length, 2);
   assert.equal(messages[0].role, 'system');
+  assert.match(messages[0].content, /Data Analyst/);
   const payload = JSON.parse(messages[1].content);
   assert.equal(payload.question, 'PC4000 өнөөдөр хэдэн цаг ажилласан бэ?');
   assert.equal(payload.today, '2026-12-24');
