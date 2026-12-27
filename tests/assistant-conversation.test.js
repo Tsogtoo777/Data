@@ -144,3 +144,10 @@ test('rejects malformed mining master context names', () => {
     master_query: 'Д.Од;drop table'
   }, equipment, TODAY), null);
 });
+
+
+test('recognizes natural context reset wording without requiring one exact phrase', () => {
+  for (const question of ['шүүлтийг цэвэрлэ', 'өмнөх шүүлтээ арилга', 'хуучин шүүлтийг устга', 'контекст цэвэрлэ', 'за өмнөх шүүлтийг цэвэрлэ']) {
+    assert.equal(isContextResetQuestion(question), true, question);
+  }
+});
