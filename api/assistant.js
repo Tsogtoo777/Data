@@ -958,15 +958,24 @@ module.exports = async function handler(req, res) {
     // This reduces provider usage and keeps common reports available during
     // temporary model outages or free-tier throttling.
     const directMasterIntent = buildMasterProductionPlan(question, today);
-    const followUpIntent = directMasterIntent ? null : buildFollowUpPlan(question, body.context, equipment, today);
-    const deterministicIntent = followUpIntent || directMasterIntent || buildDeterministicQuestionPlan(question, today) ||
-      (operatorProductionQuestion && mentionedOperators.length === 1 ? {
+    const directQuestionIntent = directMasterIntent ? null : buildDeterministicQuestionPlan(question, today);
+    // A named-operator production request is a complete subject selection.
+    // Resolve it before follow-up reuse so an older equipment/block filter
+    // cannot hide the operator the user explicitly asked for.
+    const directOperatorIntent = !directMasterIntent && !directQuestionIntent &&
+      operatorProductionQuestion && mentionedOperators.length === 1 ? {
         intent: 'production_summary', operator_query: mentionedOperators[0].full_name,
         block_code: null, level_name: null, equipment_query: null, date_from: null, date_to: null,
         production_type: null, group_by: 'production_type', sort_direction: 'desc',
         status_scope: 'all', shift_scope: null, metric_focus: null, clarifying_question: null,
         archive_sheet: SHEETS.HAULAGE
-      } : null);
+      } : null;
+    // A complete standalone report or named-operator request starts a fresh plan.
+    // Reuse prior filters only for a genuine partial follow-up.
+    const followUpIntent = directMasterIntent || directQuestionIntent || directOperatorIntent
+      ? null
+      : buildFollowUpPlan(question, body.context, equipment, today);
+    const deterministicIntent = directMasterIntent || directQuestionIntent || directOperatorIntent || followUpIntent;
     let intent = deterministicIntent;
     if (!intent) {
       if (process.env.DATA_AI_ENABLED !== 'true' && process.env.DATA_AI_FREE_MODEL_ENABLED !== 'true') {

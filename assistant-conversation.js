@@ -100,7 +100,9 @@ function normalizeAssistantContext(raw, equipment, today) {
 
 function isContextResetQuestion(question) {
   const q = cleanText(question, 200).normalize('NFKC').toLocaleLowerCase();
-  return /^(?:шинээр эхэлье|шинэ асуулт|шинэ яриа|өмнөх шүүлтийг цэвэрлэ|өмнөх шүүлтээ цэвэрлэ|шүүлт цэвэрлэ|яриагаа эхнээс нь эхэлье)[!.? ]*$/u.test(q);
+  return /^(?:шинээр эхэлье|шинэ асуулт|шинэ яриа|яриагаа эхнээс нь эхэлье)[!.? ]*$/u.test(q) ||
+    /^(?:(?:за|одоо)\s+)?(?:(?:өмнөх|хуучин)\s+)?шүүлт(?:ийг|ээ)?\s*(?:цэвэрлэ|арилга|устга)[!.? ]*$/u.test(q) ||
+    /^(?:контекст|context)(?:-ийг)?\s*(?:цэвэрлэ|арилга|reset)[!.? ]*$/u.test(q);
 }
 
 function buildFollowUpPlan(question, rawContext, equipment, today) {

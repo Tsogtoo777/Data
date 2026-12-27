@@ -120,3 +120,18 @@ test('repair history wording keeps repair classification and is not routed to pr
   assert.equal(plan.status_scope, 'repair_stoppage');
   assert.equal(plan.archive_sheet, SHEETS.HAULAGE);
 });
+
+
+test('recognizes a standalone monthly production report grouped by operator', () => {
+  const { buildDeterministicQuestionPlan } = require('../production-query-plan');
+  const plan = buildDeterministicQuestionPlan(
+    '11 сарын нийт бүтээлийг оператор тус бүрээр харуул',
+    '2026-12-21'
+  );
+  assert.ok(plan);
+  assert.equal(plan.intent, 'production_summary');
+  assert.equal(plan.group_by, 'operator');
+  assert.equal(plan.block_code, null);
+  assert.equal(plan.level_name, null);
+  assert.equal(plan.equipment_query, null);
+});
