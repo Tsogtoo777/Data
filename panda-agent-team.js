@@ -18,7 +18,7 @@ const AGENTS = Object.freeze([
 const ROUTES = Object.freeze([
   { id: 'security-auditor', pattern: /аюулгүй байдал|security|rls|jwt|auth|нууц түлхүүр|service.?role|эрхийн шалгалт/i },
   { id: 'database-engineer', pattern: /supabase|postgres|postgresql|sql|database|өгөгдлийн сан|индекс|query plan|migration|schema/i },
-  { id: 'backend-architect', pattern: /backend|api|serverless|vercel function|архитектур|endpoint|timeout|retry/i },
+  { id: 'backend-architect', pattern: /backend|serverless|vercel function|архитектур|endpoint|timeout|retry|api gateway|api design/i },
   { id: 'qa-engineer', pattern: /тест|test|regression|алдаа шалга|api шалга|edge case|build шалга/i },
   { id: 'code-reviewer', pattern: /код review|code review|код шалга|refactor|typescript|javascript|засварла|кодын алдаа/i },
   { id: 'reality-checker', pattern: /үнэн эсэх|баталгаажуул|тооцоог шалга|зөрүү|нотолгоо|яагаад буруу|алдааны шалтгаан/i },
