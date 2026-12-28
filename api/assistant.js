@@ -1127,7 +1127,27 @@ module.exports = async function handler(req, res) {
     else if (plan.intent === 'equipment_status') report = await equipmentStatusReport(plan, token, equipment);
     else if (plan.intent === 'equipment_time') report = await equipmentTimeReport(plan, token, equipment);
     else return send(res, 200, { ok: true, kind: 'unsupported', answer: 'Энэ төрлийн тайлан эхний хувилбарт холбогдоогүй байна.', report: null });
-    return send(res, 200, { ok: true, kind: report.kind, answer: report.answer, report: report, assistant_context: Object.prototype.hasOwnProperty.call(report, 'assistant_context') ? report.assistant_context : makeAssistantContext(plan) });
+    const parsedFilter = {
+      mode: 'data_report',
+      report_intent: plan.intent,
+      question_summary: question,
+      response_text: null,
+      equipment_query: plan.equipment_query,
+      master_query: plan.master_query,
+      block_code: plan.block_code,
+      level_name: plan.level_name,
+      date_from: plan.range && plan.range.from ? plan.range.from : null,
+      date_to: plan.range && plan.range.to ? plan.range.to : null,
+      shift_scope: plan.shift_scope,
+      production_type: plan.production_type,
+      group_by: plan.group_by,
+      sort_direction: plan.sort_direction,
+      status_scope: plan.status_scope,
+      metric_focus: plan.metric_focus,
+      clarifying_question: null,
+      confidence: 1
+    };
+    return send(res, 200, { ok: true, kind: report.kind, answer: report.answer, report: report, parsed_filter: parsedFilter, assistant_context: Object.prototype.hasOwnProperty.call(report, 'assistant_context') ? report.assistant_context : makeAssistantContext(plan) });
   } catch (error) {
     const timedOut = error && (error.name === 'TimeoutError' || error.name === 'AbortError');
     const status = timedOut ? 504 :
