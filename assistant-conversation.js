@@ -192,7 +192,8 @@ function buildFollowUpPlan(question, rawContext, equipment, today) {
   // falling through to the LLM and asking for a new equipment/date.
   const statusFollowUp = /(?:ээлжнээс\s*хойш\s*үргэлжилсэн\s*төлөв|үргэлжилж\s*байгаа\s*төлөв|нээлттэй\s*төлөв|сүүлд\s+ямар\s+техник\s+дээр\s+төлөв|хамгийн\s+сүүлд\s+төлөв)/u.test(q);
   if (statusFollowUp) {
-    if (next.intent !== 'equipment_status' || next.status_scope !== 'all') changed = true;
+    // A status follow-up is itself an instruction to rerun the current status view.
+    changed = true;
     next.intent = 'equipment_status';
     next.status_scope = 'all';
     next.production_type = null;
