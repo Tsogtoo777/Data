@@ -30,6 +30,21 @@ test('registry rejects malformed and duplicate tool definitions', () => {
   ]), /Duplicate/);
 });
 
+test('requires strict schemas and snapshots them against later mutation', () => {
+  const mutable = JSON.parse(JSON.stringify(schema));
+  const registry = createToolRegistry([
+    { name: 'read_report', description: 'Read report', parameters: mutable, execute: async () => ({}) }
+  ]);
+  mutable.properties.limit.maximum = 1000000;
+  assert.equal(registry.get('read_report').parameters.properties.limit.maximum, 100);
+  assert.equal(Object.isFrozen(registry.get('read_report').parameters.properties.limit), true);
+  assert.throws(() => createToolRegistry([
+    { name: 'read_report', description: 'Read report', parameters: {
+      type: 'object', properties: { from: { type: 'string' } }, required: [], additionalProperties: true
+    }, execute() {} }
+  ]), /Invalid assistant tool definition/);
+});
+
 test('exports only explicitly registered tools with strict function schemas', () => {
   const registry = createToolRegistry([
     { name: 'read_report', description: 'Read a bounded report.', parameters: schema, execute: async () => ({ rows: 2 }) }
