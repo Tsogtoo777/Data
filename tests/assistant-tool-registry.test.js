@@ -101,7 +101,7 @@ test('handler failures are returned as bounded tool errors without stack traces'
   const result = await executeToolCall(registry, {
     id: 'call-2', function: { name: 'read_report', arguments: '{"from":"2026-12-01","limit":20}' }
   });
-  assert.deepEqual(JSON.parse(result.content), { ok: false, error: 'Access denied' });
+  assert.deepEqual(JSON.parse(result.content), { ok: false, error: 'Tool execution failed.' });
   assert.equal(result.content.includes('stack'), false);
 });
 
