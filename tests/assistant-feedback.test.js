@@ -56,6 +56,7 @@ test('stores valid correction as unverified and ignores client verification atte
       question_summary: 'Операторын бүтээл',
       response_text: null,
       equipment_query: null,
+      operator_query: 'Д.Од',
       master_query: null,
       block_code: null,
       level_name: null,
@@ -84,6 +85,7 @@ test('stores valid correction as unverified and ignores client verification atte
     assert.equal(insert.is_verified, false);
     assert.equal(insert.user_query, 'Операторын бүтээлийг харуул');
     assert.equal(insert.final_corrected_filter.report_intent, 'production_summary');
+    assert.equal(insert.final_corrected_filter.operator_query, 'Д.Од');
     assert.equal(calls[1].options.headers.Authorization, 'Bearer test-token');
   } finally {
     global.fetch = originalFetch;
