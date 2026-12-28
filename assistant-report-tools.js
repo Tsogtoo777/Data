@@ -8,14 +8,22 @@ const SUPPORTED_INTENTS = Object.freeze([
 const PARAMETERS = Object.freeze({
   type: 'object',
   additionalProperties: false,
-  required: ['report_intent', 'date_from', 'date_to', 'equipment_query', 'operator_query', 'master_query'],
+  required: ['report_intent', 'date_from', 'date_to', 'equipment_query', 'operator_query', 'master_query', 'block_code', 'level_name', 'production_type', 'shift_scope', 'group_by', 'sort_direction', 'status_scope', 'metric_focus'],
   properties: {
     report_intent: { type: 'string', enum: SUPPORTED_INTENTS },
     date_from: { type: 'string', maxLength: 10 },
     date_to: { type: 'string', maxLength: 10 },
     equipment_query: { type: 'string', maxLength: 100 },
     operator_query: { type: 'string', maxLength: 120 },
-    master_query: { type: 'string', maxLength: 160 }
+    master_query: { type: 'string', maxLength: 160 },
+    block_code: { type: 'string', maxLength: 24 },
+    level_name: { type: 'string', maxLength: 40 },
+    production_type: { type: 'string', maxLength: 60 },
+    shift_scope: { type: 'string', enum: ['', 'day', 'night'] },
+    group_by: { type: 'string', enum: ['production_type', 'equipment', 'operator', 'material'] },
+    sort_direction: { type: 'string', enum: ['asc', 'desc'] },
+    status_scope: { type: 'string', enum: ['all', 'repair_stoppage'] },
+    metric_focus: { type: 'string', enum: ['', 'restoration'] }
   }
 });
 
@@ -39,7 +47,7 @@ function validateReportArguments(args) {
     const days = (Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000;
     if (days > 366) throw new TypeError('Report date range exceeds 12 months.');
   }
-  for (const key of ['equipment_query', 'operator_query', 'master_query']) {
+  for (const key of ['equipment_query', 'operator_query', 'master_query', 'block_code', 'level_name', 'production_type']) {
     if (typeof args[key] !== 'string' || args[key].length > (key === 'equipment_query' ? 100 : key === 'operator_query' ? 120 : 160)) {
       throw new TypeError('Invalid report filter: ' + key + '.');
     }
