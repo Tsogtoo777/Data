@@ -23,6 +23,7 @@ test('universal intent contract separates conversation, mining knowledge, report
   assert.equal(schema.additionalProperties, false);
   assert.ok(schema.required.includes('mode'));
   assert.ok(schema.required.includes('report_intent'));
+  assert.ok(schema.required.includes('operator_query'));
 });
 
 test('builds a bounded Mongolian classification request with current date and context', () => {
@@ -58,9 +59,11 @@ test('keeps a supported production report intent', () => {
     mode: 'data_report',
     report_intent: 'drill_summary',
     question_summary: 'Өрмийн бүтээлийн тайлан',
+    operator_query: 'Д.Од',
     confidence: 0.94
   });
   assert.equal(result.mode, 'data_report');
+  assert.equal(result.operator_query, 'Д.Од');
   assert.equal(result.report_intent, 'drill_summary');
 });
 
@@ -144,10 +147,11 @@ test('maps supported universal report intents into the legacy query-plan contrac
     mode: 'data_report', report_intent: 'equipment_time',
     question_summary: 'PC4000 ажилласан цаг', confidence: 0.96, equipment_query: 'PC4000',
     date_from: '2026-12-01', date_to: '2026-12-24',
-    shift_scope: 'night', status_scope: 'repair_stoppage'
+    shift_scope: 'night', status_scope: 'repair_stoppage', operator_query: 'Д.Од'
   });
   assert.equal(result.intent, 'equipment_time');
   assert.equal(result.equipment_query, 'PC4000');
+  assert.equal(result.operator_query, 'Д.Од');
   assert.equal(result.date_from, '2026-12-01');
   assert.equal(result.date_to, '2026-12-24');
   assert.equal(result.shift_scope, 'night');
