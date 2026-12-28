@@ -6456,7 +6456,8 @@ window.renderOperatorRegistry=render;
  root.dataset.bound='1';
  const messages=root.querySelector('#aiMessages'),form=root.querySelector('#aiForm');
  const input=root.querySelector('#aiQuestion'),sendButton=root.querySelector('#aiSend');
- const reportByCard=new WeakMap();\n const feedbackByCard=new WeakMap();
+ const reportByCard=new WeakMap();
+ const feedbackByCard=new WeakMap();
  let assistantContext=null;
  function safe(value){return esc(value==null?'':String(value));}
  function addUser(text){
