@@ -9,7 +9,19 @@ function isPlainObject(value) {
   return proto === Object.prototype || proto === null;
 }
 
-function deepFreeze(value) {\n  if (value && typeof value === 'object' && !Object.isFrozen(value)) {\n    Object.freeze(value);\n    Object.keys(value).forEach(key => deepFreeze(value[key]));\n  }\n  return value;\n}\n\nfunction cloneJson(value) {\n  return JSON.parse(JSON.stringify(value));\n}\n\nfunction createToolRegistry(definitions) {
+function deepFreeze(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    Object.keys(value).forEach(key => deepFreeze(value[key]));
+  }
+  return value;
+}
+
+function cloneJson(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function createToolRegistry(definitions) {
   if (!Array.isArray(definitions)) throw new TypeError('Tool definitions must be an array.');
   const tools = new Map();
   for (const definition of definitions) {
@@ -20,7 +32,11 @@ function deepFreeze(value) {\n  if (value && typeof value === 'object' && !Objec
         !definition.description.trim() ||
         !isPlainObject(definition.parameters) ||
         definition.parameters.type !== 'object' ||
+        definition.parameters.additionalProperties !== false ||
         !isPlainObject(definition.parameters.properties) ||
+        !Array.isArray(definition.parameters.required) ||
+        Object.keys(definition.parameters.properties).some(key => !definition.parameters.required.includes(key)) ||
+        definition.parameters.required.some(key => !Object.prototype.hasOwnProperty.call(definition.parameters.properties, key)) ||
         typeof definition.execute !== 'function') {
       throw new TypeError('Invalid assistant tool definition.');
     }
@@ -143,9 +159,9 @@ async function executeToolCall(registry, toolCall, context, options) {
     const result = await tool.execute(args, context);
     return { tool_call_id: id, role: 'tool', name: tool.name,
       content: formatToolResult(tool.name, { ok: true, data: result }, maxResultBytes) };
-  } catch (error) {
+  } catch (_) {
     return { tool_call_id: id, role: 'tool', name: tool.name,
-      content: JSON.stringify({ ok: false, error: error && error.message ? String(error.message).slice(0, 240) : 'Tool execution failed.' }) };
+      content: JSON.stringify({ ok: false, error: 'Tool execution failed.' }) };
   }
 }
 
