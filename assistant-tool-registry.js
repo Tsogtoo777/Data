@@ -9,7 +9,7 @@ function isPlainObject(value) {
   return proto === Object.prototype || proto === null;
 }
 
-function createToolRegistry(definitions) {
+function deepFreeze(value) {\n  if (value && typeof value === 'object' && !Object.isFrozen(value)) {\n    Object.freeze(value);\n    Object.keys(value).forEach(key => deepFreeze(value[key]));\n  }\n  return value;\n}\n\nfunction cloneJson(value) {\n  return JSON.parse(JSON.stringify(value));\n}\n\nfunction createToolRegistry(definitions) {
   if (!Array.isArray(definitions)) throw new TypeError('Tool definitions must be an array.');
   const tools = new Map();
   for (const definition of definitions) {
@@ -28,7 +28,7 @@ function createToolRegistry(definitions) {
     tools.set(definition.name, Object.freeze({
       name: definition.name,
       description: definition.description.trim().slice(0, 500),
-      parameters: definition.parameters,
+      parameters: deepFreeze(cloneJson(definition.parameters)),
       execute: definition.execute
     }));
   }
@@ -120,7 +120,7 @@ function formatToolResult(name, payload, maxBytes) {
   try { content = JSON.stringify(payload === undefined ? null : payload); }
   catch (_) { throw new Error('Tool result is not JSON serializable.'); }
   const limit = Number.isInteger(maxBytes) && maxBytes > 0 ? maxBytes : DEFAULT_MAX_RESULT_BYTES;
-  if (Buffer.byteLength(content, 'utf8') > limit) {
+  if (typeof content !== 'string' || Buffer.byteLength(content, 'utf8') > limit) {
     return JSON.stringify({ ok: false, error: 'Tool result exceeded the response size limit.', tool: name });
   }
   return content;
