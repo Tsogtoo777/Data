@@ -11,7 +11,10 @@ const args = {
   date_to: '2026-12-28',
   equipment_query: '830-276',
   operator_query: 'Б.Бат',
-  master_query: ''
+  master_query: '',
+  block_code: 'BL64', level_name: 'L2', production_type: 'Өрмийн бүтээл',
+  shift_scope: 'night', group_by: 'operator', sort_direction: 'asc',
+  status_scope: 'all', metric_focus: 'restoration'
 };
 
 function context(overrides) {
@@ -57,9 +60,20 @@ test('read_report exposes a strict schema and uses the trusted user-scoped repor
   assert.equal(seen.plan.archive_sheet, 'Бүтээл бүртгэл');
   assert.equal(seen.plan.equipment_query, '830-276');
   assert.equal(seen.plan.operator_query, 'Б.Бат');
+  assert.equal(seen.plan.block_code, 'BL64');
+  assert.equal(seen.plan.level_name, 'L2');
+  assert.equal(seen.plan.shift_scope, 'night');
+  assert.equal(seen.plan.group_by, 'operator');
   assert.equal(seen.auth.userId, 'user-123');
   assert.equal(seen.auth.accessToken, 'user-scoped-token');
   assert.equal(seen.auth.equipment[0].id, 276);
+  assert.deepEqual(JSON.parse(result.content).data.applied_filter, {
+    report_intent: 'production_summary', date_from: '2026-12-01', date_to: '2026-12-28',
+    equipment_query: '830-276', operator_query: 'Б.Бат', master_query: '',
+    block_code: 'BL64', level_name: 'L2', production_type: 'Өрмийн бүтээл',
+    shift_scope: 'night', group_by: 'operator', sort_direction: 'asc',
+    status_scope: 'all', metric_focus: 'restoration'
+  });
 });
 
 test('read_report defaults to the current month when both dates are blank', async () => {
