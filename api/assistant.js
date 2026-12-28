@@ -650,6 +650,7 @@ async function equipmentStatusReport(plan, token, equipment) {
     const event = latest.get(String(item.id));
     if (!event) return null;
     return {
+      _sortTime: event.start_time || '',
       'Техник': equipmentLabel(item), 'Төлөв': event.status || '',
       'Эхэлсэн цаг (УБ)': event.start_time && Number.isFinite(Date.parse(event.start_time))
         ? formatLocalDateTime(Date.parse(event.start_time))
@@ -658,7 +659,13 @@ async function equipmentStatusReport(plan, token, equipment) {
       'SMU': event.smu == null ? '' : event.smu, 'KM': event.km == null ? '' : event.km,
       'Тайлбар': event.comment || ''
     };
-  }).filter(Boolean);
+  }).filter(Boolean).sort(function(a, b) {
+    return (Date.parse(b._sortTime) || 0) - (Date.parse(a._sortTime) || 0);
+  }).map(function(row) {
+    const result = Object.assign({}, row);
+    delete result._sortTime;
+    return result;
+  });
   return {
     kind: 'equipment_status', title: 'Техникийн одоогийн төлөв',
     answer: plan.equipment_query

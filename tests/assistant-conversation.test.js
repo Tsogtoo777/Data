@@ -87,6 +87,28 @@ test('bare confirmation reuses the last validated filters', () => {
   assert.deepEqual(plan, normalizeAssistantContext(baseContext, equipment, TODAY));
 });
 
+test('routes shift-carryover status questions to equipment status and keeps prior scope', () => {
+  const statusContext = {
+    ...baseContext,
+    intent: 'equipment_status',
+    block_code: null,
+    level_name: null,
+    equipment_query: null,
+    archive_sheet: SHEETS.HAULAGE
+  };
+  const continuation = buildFollowUpPlan('ээлжнээс хойш үргэлжилсэн төлөвүүд байна', statusContext, equipment, TODAY);
+  assert.ok(continuation);
+  assert.equal(continuation.intent, 'equipment_status');
+  assert.equal(continuation.date_from, statusContext.date_from);
+  assert.equal(continuation.date_to, statusContext.date_to);
+
+  const latest = buildFollowUpPlan('Сүүлд ямар техник дээр төлөв хийсэн байна', continuation, equipment, TODAY);
+  assert.ok(latest);
+  assert.equal(latest.intent, 'equipment_status');
+  assert.equal(latest.equipment_query, null);
+  assert.equal(latest.date_from, statusContext.date_from);
+});
+
 test('does not reuse missing, malformed or oversized contexts', () => {
   assert.equal(buildFollowUpPlan('шөнийн ээлжийг харуул', null, equipment, TODAY), null);
   assert.equal(normalizeAssistantContext({ ...baseContext, block_code: 'BL49;drop' }, equipment, TODAY), null);
