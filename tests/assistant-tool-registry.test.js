@@ -61,7 +61,7 @@ test('exports only explicitly registered tools with strict function schemas', ()
 test('validates required fields, types, enums, bounds and unknown properties', () => {
   assert.doesNotThrow(() => validateValue({ from: '2026-12-01', limit: 10, include_archive: false }, schema));
   assert.throws(() => validateValue({ from: '2026-12-01' }, schema), /Missing required/);
-  assert.throws(() => validateValue({ from: '2026-12-01', limit: 0 }, schema), /below minimum/);
+  assert.throws(() => validateValue({ from: '2026-12-01', limit: 0, include_archive: false }, schema), /below minimum/);
   assert.throws(() => validateValue({ from: '2026-12-01', limit: 2, include_archive: false, admin: true }, schema), /Unknown argument/);
   assert.throws(() => validateValue({ from: 'x', limit: 2, include_archive: false }, schema), /too short/);
 });
@@ -102,7 +102,7 @@ test('executes an allowed tool with validated args and bounded JSON output', asy
     type: 'function',
     function: { name: 'read_report', arguments: JSON.stringify({ from: '2026-12-01', limit: 20, include_archive: false }) }
   }, context);
-  assert.deepEqual(seen.args, { from: '2026-12-01', limit: 20 });
+  assert.deepEqual(seen.args, { from: '2026-12-01', limit: 20, include_archive: false });
   assert.equal(seen.context, context);
   assert.deepEqual(JSON.parse(result.content), { ok: true, data: { count: 4 } });
   assert.equal(result.role, 'tool');
