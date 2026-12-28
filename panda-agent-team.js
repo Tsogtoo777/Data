@@ -75,6 +75,9 @@ function buildAgentGuidance(question) {
     'Нэгтгэсэн хариу гаргахын өмнө мэргэжлийн өнцгүүдийн зөрчил, өгөгдлийн эх сурвалж, хэрэглэгчийн бодит зорилгыг дотроо тулга.',
     'Мэргэжилтний чиглэлүүд:',
   ];
+  if (plan.primary.id === 'chief-orchestrator') {
+    lines.push('- Chief Orchestrator: ' + plan.primary.instruction);
+  }
   plan.specialists.forEach(agent => lines.push('- ' + agent.name + ': ' + agent.instruction));
   lines.push('Хяналтын чиглэлүүд:');
   plan.reviewers.forEach(agent => lines.push('- ' + agent.name + ': ' + agent.instruction));
