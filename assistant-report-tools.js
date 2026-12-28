@@ -82,16 +82,19 @@ function createReadReportTool(executeReport) {
       const range = args.date_from
         ? { from: args.date_from, to: args.date_to }
         : { from: today.slice(0, 7) + '-01', to: today };
-      const plan = {
+      const plan = Object.assign({}, context.basePlan || {}, {
         intent: args.report_intent, range,
         equipment_query: args.equipment_query.trim() || null,
         operator_query: args.operator_query.trim() || null,
         master_query: args.master_query.trim() || null,
-        block_code: null, level_name: null, production_type: null,
-        group_by: 'production_type', sort_direction: 'desc',
-        status_scope: 'all', shift_scope: null, metric_focus: null,
+        block_code: args.block_code.trim() || null,
+        level_name: args.level_name.trim() || null,
+        production_type: args.production_type.trim() || null,
+        group_by: args.group_by, sort_direction: args.sort_direction,
+        status_scope: args.status_scope, shift_scope: args.shift_scope || null,
+        metric_focus: args.metric_focus || null,
         archive_sheet: context.archiveSheet
-      };
+      });
       const report = await executeReport(plan, {
         userId: context.userId,
         accessToken: context.accessToken,
