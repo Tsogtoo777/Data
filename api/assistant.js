@@ -875,10 +875,36 @@ function restoreMaskedText(value, masks) {
   return text;
 }
 
-async function parseUniversalIntent(question, providerConfig, today, context) {
+async function loadVerifiedLearningExamples(token) {
+  try {
+    const params = new URLSearchParams({
+      select: 'user_query,final_corrected_filter',
+      is_verified: 'eq.true',
+      order: 'usage_count.desc,created_at.desc',
+      limit: '10'
+    });
+    const response = await fetch(SUPABASE_URL + '/rest/v1/ai_learning_logs?' + params.toString(), {
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: 'Bearer ' + token,
+        Accept: 'application/json'
+      },
+      signal: AbortSignal.timeout(2500)
+    });
+    // Learning is optional: a missing table or temporary DB issue must not
+    // interrupt the existing classifier or report workflow.
+    if (!response.ok) return [];
+    const rows = await response.json();
+    return Array.isArray(rows) ? rows.slice(0, 10) : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+async function parseUniversalIntent(question, providerConfig, today, context, learningExamples) {
   const content = await requestStructuredCompletion({
     config: providerConfig,
-    messages: buildUniversalIntentMessages(question, today, context),
+    messages: buildUniversalIntentMessages(question, today, context, learningExamples),
     schema: buildUniversalIntentSchema()
   });
   let parsed;
@@ -990,7 +1016,8 @@ module.exports = async function handler(req, res) {
         });
       }
       const validatedContext = normalizeAssistantContext(body.context, equipment, today);
-      const universalIntent = await parseUniversalIntent(redacted.text, providerConfig, today, validatedContext);
+      const learningExamples = await loadVerifiedLearningExamples(token);
+      const universalIntent = await parseUniversalIntent(redacted.text, providerConfig, today, validatedContext, learningExamples);
       if (!universalIntent) return send(res, 502, { error: 'PANDA асуултын төрлийг найдвартай ангилж чадсангүй. Асуултаа арай тодорхой бичнэ үү.' });
       if (universalIntent.mode === 'mining_knowledge') {
         // Never treat free-form model text as a sourced mining-method answer.
