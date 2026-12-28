@@ -6456,7 +6456,7 @@ window.renderOperatorRegistry=render;
  root.dataset.bound='1';
  const messages=root.querySelector('#aiMessages'),form=root.querySelector('#aiForm');
  const input=root.querySelector('#aiQuestion'),sendButton=root.querySelector('#aiSend');
- const reportByCard=new WeakMap();
+ const reportByCard=new WeakMap();\n const feedbackByCard=new WeakMap();
  let assistantContext=null;
  function safe(value){return esc(value==null?'':String(value));}
  function addUser(text){
@@ -6489,6 +6489,7 @@ window.renderOperatorRegistry=render;
   return '<section class="ai-report" data-ai-report><div class="ai-report-head"><div><h3>'+safe(report.title||'Тайлан')+'</h3><div class="ai-report-meta">'+safe(report.range?report.range.from+' – '+report.range.to:'Одоогийн мэдээлэл')+' · '+safe(report.location||'')+'</div></div><span class="ai-readonly">Бодит өгөгдөл</span></div>'+
    (metricHtml?'<div class="ai-metrics">'+metricHtml+'</div>':'')+table+archiveTable+detailTable+
    '<div class="ai-report-actions"><button type="button" data-ai-excel>Excel татах</button><button type="button" data-ai-pdf>PDF хэвлэх</button></div>'+
+   '<details class="ai-feedback" data-ai-feedback><summary>Шүүлт буруу бол засаж PANDA-д туслах</summary><p>Доорх JSON шүүлтийг засварлаад илгээнэ. Илгээсэн жишээ баталгаажаагүй хадгалагдана.</p><textarea data-ai-feedback-json rows="9" spellcheck="false" aria-label="Зассан тайлангийн шүүлт"></textarea><div class="ai-report-actions"><button type="button" data-ai-feedback-submit>Засварыг хадгалах</button><span data-ai-feedback-status aria-live="polite"></span></div></details>'+
    '<div class="ai-source">Эх сурвалж: '+safe(report.source||'DATA')+(report.truncated?' · Дэлгэрэнгүй мөрийн тоо хязгаартай.':'')+'</div></section>';
  }
  function sourceHtml(sources){
@@ -6511,13 +6512,23 @@ window.renderOperatorRegistry=render;
   if(context.status_scope==='repair_stoppage')parts.push('засварын зогсолт');
   return parts.join(' · ');
  }
- function addAssistant(answer,report,isError,context,sources){
+ function addAssistant(answer,report,isError,context,sources,question,parsedFilter){
   const node=document.createElement('div');
   node.className='ai-message assistant';
   const filters=contextLabel(context);
   node.innerHTML='<div class="ai-message-label">PANDA</div><div class="ai-bubble '+(isError?'ai-error':'')+'">'+safe(answer)+'</div>'+(filters?'<div class="ai-context">Хадгалсан шүүлт: '+safe(filters)+'</div>':'')+(report?reportHtml(report):'')+sourceHtml(sources);
   const reportCard=node.querySelector('[data-ai-report]');
-  if(reportCard&&report)reportByCard.set(reportCard,report);
+  if(reportCard&&report){
+   reportByCard.set(reportCard,report);
+   if(parsedFilter&&parsedFilter.mode==='data_report'){
+    feedbackByCard.set(reportCard,{question:String(question||'').slice(0,600),parsedFilter:parsedFilter});
+    const editor=reportCard.querySelector('[data-ai-feedback-json]');
+    if(editor)editor.value=JSON.stringify(parsedFilter,null,2);
+   }else{
+    const feedback=reportCard.querySelector('[data-ai-feedback]');
+    if(feedback)feedback.remove();
+   }
+  }
   messages.append(node);messages.scrollTop=messages.scrollHeight;
  }
  function showTyping(){
@@ -6537,7 +6548,7 @@ window.renderOperatorRegistry=render;
    if(!response.ok)throw new Error(result.error||'Туслахтай холбогдож чадсангүй.');
    if(Object.prototype.hasOwnProperty.call(result,'assistant_context'))assistantContext=result.assistant_context;
    const answer=String(result.answer||'Хариу ирсэнгүй.');
-   addAssistant(answer,result.report||null,false,result.assistant_context||null,result.sources||null);
+   addAssistant(answer,result.report||null,false,result.assistant_context||null,result.sources||null,q,result.parsed_filter||null);
   }catch(error){addAssistant(error&&error.message?error.message:'Асуултыг боловсруулах үед алдаа гарлаа.',null,true);}
   finally{const typing=root.querySelector('#aiTyping');if(typing)typing.remove();sendButton.disabled=false;sendButton.textContent='Асуух ↗';input.focus();}
  }
@@ -6566,7 +6577,29 @@ window.renderOperatorRegistry=render;
   const doc='<!doctype html><html lang="mn"><head><meta charset="utf-8"><title>'+safe(report.title||'DATA AI тайлан')+'</title><style>body{font:12px Arial,sans-serif;color:#18212b;padding:24px}h1{font-size:20px;margin:0 0 6px}.muted{color:#596579;font-size:11px}.answer{padding:10px;background:#f2f5f8;border-radius:8px;margin:14px 0;line-height:1.6}.metrics{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.metric{border:1px solid #d7dde5;border-radius:7px;padding:9px;min-width:110px}.metric small{display:block;color:#647084}.metric b{display:block;margin-top:4px;font-size:15px}table{border-collapse:collapse;width:100%;font-size:10px}th,td{border:1px solid #d7dde5;padding:6px;text-align:left}th{background:#edf1f5}@media print{body{padding:0}}</style></head><body><h1>'+safe(report.title||'DATA AI тайлан')+'</h1><div class="muted">'+safe(report.range?report.range.from+' – '+report.range.to:'Одоогийн мэдээлэл')+'</div><div class="answer">'+safe(report.answer||'')+'</div><div class="metrics">'+metrics+'</div>'+table+'<p class="muted">Эх сурвалж: '+safe(report.source||'DATA')+' · DATA AI</p><script>window.onload=function(){window.print();};<\/script></body></html>';
   popup.document.open();popup.document.write(doc);popup.document.close();
  }
- root.addEventListener('click',function(event){
+ root.addEventListener('click',async function(event){
+  const feedbackButton=event.target.closest('[data-ai-feedback-submit]');
+  if(feedbackButton){
+   const card=feedbackButton.closest('[data-ai-report]');
+   const feedback=card?feedbackByCard.get(card):null;
+   const editor=card&&card.querySelector('[data-ai-feedback-json]');
+   const status=card&&card.querySelector('[data-ai-feedback-status]');
+   if(!feedback||!editor||!status)return;
+   let corrected;
+   try{corrected=JSON.parse(editor.value);}catch(_){status.textContent='JSON бүтэц алдаатай байна.';return;}
+   if(!corrected||corrected.mode!=='data_report'){status.textContent='mode нь data_report байх ёстой.';return;}
+   feedbackButton.disabled=true;status.textContent='Хадгалж байна…';
+   try{
+    if(typeof authContext!=='function'||typeof refreshDataSession!=='function')throw new Error('Нэвтрэлтийн мэдээлэл олдсонгүй.');
+    const session=await refreshDataSession(authContext());
+    const response=await fetch('/api/assistant-feedback',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},body:JSON.stringify({user_query:feedback.question,ai_parsed_filter:feedback.parsedFilter,final_corrected_filter:corrected})});
+    const result=await response.json().catch(function(){return {};});
+    if(!response.ok)throw new Error(result.error||'Засвар хадгалж чадсангүй.');
+    status.textContent='Засвар хадгалагдлаа. Баталгаажуулалт хүлээж байна.';
+    feedbackButton.textContent='Хадгалсан';
+   }catch(error){status.textContent=error&&error.message?error.message:'Алдаа гарлаа.';feedbackButton.disabled=false;}
+   return;
+  }
   const card=event.target.closest('[data-ai-report]');
   const report=card?reportByCard.get(card):null;
   if(event.target.closest('[data-ai-excel]')&&report){try{downloadExcel(report);}catch(error){addAssistant(error.message,null,true);}}
