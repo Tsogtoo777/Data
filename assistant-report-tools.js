@@ -8,14 +8,22 @@ const SUPPORTED_INTENTS = Object.freeze([
 const PARAMETERS = Object.freeze({
   type: 'object',
   additionalProperties: false,
-  required: ['report_intent', 'date_from', 'date_to', 'equipment_query', 'operator_query', 'master_query'],
+  required: ['report_intent', 'date_from', 'date_to', 'equipment_query', 'operator_query', 'master_query', 'block_code', 'level_name', 'production_type', 'shift_scope', 'group_by', 'sort_direction', 'status_scope', 'metric_focus'],
   properties: {
     report_intent: { type: 'string', enum: SUPPORTED_INTENTS },
     date_from: { type: 'string', maxLength: 10 },
     date_to: { type: 'string', maxLength: 10 },
     equipment_query: { type: 'string', maxLength: 100 },
     operator_query: { type: 'string', maxLength: 120 },
-    master_query: { type: 'string', maxLength: 160 }
+    master_query: { type: 'string', maxLength: 160 },
+    block_code: { type: 'string', maxLength: 24 },
+    level_name: { type: 'string', maxLength: 40 },
+    production_type: { type: 'string', maxLength: 60 },
+    shift_scope: { type: 'string', enum: ['', 'day', 'night'] },
+    group_by: { type: 'string', enum: ['production_type', 'equipment', 'operator', 'material'] },
+    sort_direction: { type: 'string', enum: ['asc', 'desc'] },
+    status_scope: { type: 'string', enum: ['all', 'repair_stoppage'] },
+    metric_focus: { type: 'string', enum: ['', 'restoration'] }
   }
 });
 
@@ -39,7 +47,7 @@ function validateReportArguments(args) {
     const days = (Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000;
     if (days > 366) throw new TypeError('Report date range exceeds 12 months.');
   }
-  for (const key of ['equipment_query', 'operator_query', 'master_query']) {
+  for (const key of ['equipment_query', 'operator_query', 'master_query', 'block_code', 'level_name', 'production_type']) {
     if (typeof args[key] !== 'string' || args[key].length > (key === 'equipment_query' ? 100 : key === 'operator_query' ? 120 : 160)) {
       throw new TypeError('Invalid report filter: ' + key + '.');
     }
@@ -74,22 +82,32 @@ function createReadReportTool(executeReport) {
       const range = args.date_from
         ? { from: args.date_from, to: args.date_to }
         : { from: today.slice(0, 7) + '-01', to: today };
-      const plan = {
+      const plan = Object.assign({}, context.basePlan || {}, {
         intent: args.report_intent, range,
         equipment_query: args.equipment_query.trim() || null,
         operator_query: args.operator_query.trim() || null,
         master_query: args.master_query.trim() || null,
-        block_code: null, level_name: null, production_type: null,
-        group_by: 'production_type', sort_direction: 'desc',
-        status_scope: 'all', shift_scope: null, metric_focus: null,
+        block_code: args.block_code.trim() || null,
+        level_name: args.level_name.trim() || null,
+        production_type: args.production_type.trim() || null,
+        group_by: args.group_by, sort_direction: args.sort_direction,
+        status_scope: args.status_scope, shift_scope: args.shift_scope || null,
+        metric_focus: args.metric_focus || null,
         archive_sheet: context.archiveSheet
-      };
+      });
       const report = await executeReport(plan, {
         userId: context.userId,
         accessToken: context.accessToken,
         equipment: context.equipment
       });
-      return compactReport(report);
+      return Object.assign({}, compactReport(report), { applied_filter: {
+        report_intent: plan.intent, date_from: plan.range.from, date_to: plan.range.to,
+        equipment_query: plan.equipment_query || '', operator_query: plan.operator_query || '',
+        master_query: plan.master_query || '', block_code: plan.block_code || '',
+        level_name: plan.level_name || '', production_type: plan.production_type || '',
+        shift_scope: plan.shift_scope || '', group_by: plan.group_by,
+        sort_direction: plan.sort_direction, status_scope: plan.status_scope, metric_focus: plan.metric_focus || ''
+      } });
     }
   });
 }
