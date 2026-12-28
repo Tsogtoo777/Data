@@ -188,6 +188,18 @@ function buildFollowUpPlan(question, rawContext, equipment, today) {
     next.archive_sheet = selectArchiveSheet('drill_summary', question);
   }
 
+  // Status follow-ups stay on the existing equipment-status report instead of
+  // falling through to the LLM and asking for a new equipment/date.
+  const statusFollowUp = /(?:ээлжнээс\s*хойш\s*үргэлжилсэн\s*төлөв|үргэлжилж\s*байгаа\s*төлөв|нээлттэй\s*төлөв|сүүлд\s+ямар\s+техник\s+дээр\s+төлөв|хамгийн\s+сүүлд\s+төлөв)/u.test(q);
+  if (statusFollowUp) {
+    if (next.intent !== 'equipment_status' || next.status_scope !== 'all') changed = true;
+    next.intent = 'equipment_status';
+    next.status_scope = 'all';
+    next.production_type = null;
+    next.metric_focus = null;
+    next.archive_sheet = SHEETS.HAULAGE;
+  }
+
   const mentioned = findMentionedEquipment(equipment, question);
   if (mentioned.length === 1) {
     const label = cleanText(mentioned[0].display_name || mentioned[0].name, 100);
