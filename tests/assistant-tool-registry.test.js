@@ -13,7 +13,7 @@ const {
 const schema = {
   type: 'object',
   additionalProperties: false,
-  required: ['from', 'limit'],
+  required: ['from', 'limit', 'include_archive'],
   properties: {
     from: { type: 'string', minLength: 10, maxLength: 10 },
     limit: { type: 'integer', minimum: 1, maximum: 100 },
@@ -59,11 +59,11 @@ test('exports only explicitly registered tools with strict function schemas', ()
 });
 
 test('validates required fields, types, enums, bounds and unknown properties', () => {
-  assert.doesNotThrow(() => validateValue({ from: '2026-12-01', limit: 10 }, schema));
+  assert.doesNotThrow(() => validateValue({ from: '2026-12-01', limit: 10, include_archive: false }, schema));
   assert.throws(() => validateValue({ from: '2026-12-01' }, schema), /Missing required/);
   assert.throws(() => validateValue({ from: '2026-12-01', limit: 0 }, schema), /below minimum/);
-  assert.throws(() => validateValue({ from: '2026-12-01', limit: 2, admin: true }, schema), /Unknown argument/);
-  assert.throws(() => validateValue({ from: 'x', limit: 2 }, schema), /too short/);
+  assert.throws(() => validateValue({ from: '2026-12-01', limit: 2, include_archive: false, admin: true }, schema), /Unknown argument/);
+  assert.throws(() => validateValue({ from: 'x', limit: 2, include_archive: false }, schema), /too short/);
 });
 
 test('rejects malformed JSON, primitive arguments and oversized input before execution', async () => {
@@ -100,7 +100,7 @@ test('executes an allowed tool with validated args and bounded JSON output', asy
   const result = await executeToolCall(registry, {
     id: 'call-1',
     type: 'function',
-    function: { name: 'read_report', arguments: JSON.stringify({ from: '2026-12-01', limit: 20 }) }
+    function: { name: 'read_report', arguments: JSON.stringify({ from: '2026-12-01', limit: 20, include_archive: false }) }
   }, context);
   assert.deepEqual(seen.args, { from: '2026-12-01', limit: 20 });
   assert.equal(seen.context, context);
@@ -114,7 +114,7 @@ test('handler failures are returned as bounded tool errors without stack traces'
     { name: 'read_report', description: 'Read report', parameters: schema, execute: async () => { throw new Error('Access denied'); } }
   ]);
   const result = await executeToolCall(registry, {
-    id: 'call-2', function: { name: 'read_report', arguments: '{"from":"2026-12-01","limit":20}' }
+    id: 'call-2', function: { name: 'read_report', arguments: '{"from":"2026-12-01","limit":20,"include_archive":false}' }
   });
   assert.deepEqual(JSON.parse(result.content), { ok: false, error: 'Tool execution failed.' });
   assert.equal(result.content.includes('stack'), false);
