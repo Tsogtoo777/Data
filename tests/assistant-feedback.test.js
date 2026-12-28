@@ -54,9 +54,21 @@ test('stores valid correction as unverified and ignores client verification atte
       mode: 'data_report',
       report_intent: 'production_summary',
       question_summary: 'Операторын бүтээл',
+      response_text: null,
       equipment_query: null,
+      master_query: null,
+      block_code: null,
+      level_name: null,
       date_from: null,
-      date_to: null
+      date_to: null,
+      shift_scope: null,
+      production_type: null,
+      group_by: 'production_type',
+      sort_direction: 'desc',
+      status_scope: 'all',
+      metric_focus: null,
+      clarifying_question: null,
+      confidence: 0.95
     };
     const res = makeResponse();
     await handler(makeRequest('POST', {
