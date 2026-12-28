@@ -41,7 +41,7 @@ function buildPandaExecutionPlan(question) {
 
   // A cross-domain request is coordinated explicitly. Keep the prompt compact
   // and bounded so a long question cannot activate every specialist profile.
-  const primaryId = specialistIds.length > 1
+  const primaryId = matchedIds.length > 1
     ? 'chief-orchestrator'
     : (specialistIds[0] || matchedIds[0] || 'data-analyst');
   const selectedSpecialists = specialistIds.slice(0, 3);
