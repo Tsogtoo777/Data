@@ -104,7 +104,24 @@ const SYSTEM_PROMPT = [
   'ЗӨВХӨН schema-д таарсан JSON буцаа.'
 ].join('\n');
 
-function buildUniversalIntentMessages(question, today, context) {
+function normalizeLearningExamples(examples) {
+  if (!Array.isArray(examples)) return [];
+  const normalized = [];
+  for (const example of examples) {
+    if (!example || typeof example !== 'object' || Array.isArray(example)) continue;
+    const question = clean(example.user_query, 600);
+    const intent = normalizeUniversalIntent(example.final_corrected_filter);
+    if (!question || !intent) continue;
+    // Historical absolute dates must not leak into a new question's filters.
+    intent.date_from = null;
+    intent.date_to = null;
+    normalized.push({ question: question, intent: intent });
+    if (normalized.length >= 10) break;
+  }
+  return normalized;
+}
+
+function buildUniversalIntentMessages(question, today, context, learningExamples) {
   const userPayload = {
     question: String(question == null ? '' : question).trim().slice(0, 1200),
     today: String(today == null ? '' : today),
@@ -113,10 +130,21 @@ function buildUniversalIntentMessages(question, today, context) {
       : null
   };
 
-  return [
-    { role: 'system', content: SYSTEM_PROMPT + '\n\n' + buildAgentGuidance(userPayload.question) },
-    { role: 'user', content: JSON.stringify(userPayload) }
+  const messages = [
+    {
+      role: 'system',
+      content: SYSTEM_PROMPT + '\n\n' + buildAgentGuidance(userPayload.question) +
+        '\n\nБаталгаажсан жишээ байвал зөвхөн асуулт ойлгох арга барилыг ав; хуучин огноо, шүүлтийг шууд хуулж болохгүй. Одоогийн асуулт болон өнөөдрийн огноо үргэлж давуу.'
+    }
   ];
+  normalizeLearningExamples(learningExamples).forEach(function(example) {
+    messages.push(
+      { role: 'user', content: JSON.stringify({ question: example.question, today: userPayload.today, previous_report_context: null }) },
+      { role: 'assistant', content: JSON.stringify(example.intent) }
+    );
+  });
+  messages.push({ role: 'user', content: JSON.stringify(userPayload) });
+  return messages;
 }
 
 function buildUniversalIntentSchema() {

@@ -146,3 +146,40 @@ test('does not map conversations, actions, or unsupported report sources to live
   assert.equal(toLegacyParsedIntent({ mode: 'action_request', question_summary: 'Засах' }), null);
   assert.equal(toLegacyParsedIntent({ mode: 'data_report', report_intent: 'fuel_summary', question_summary: 'Түлш' }), null);
 });
+
+
+test('adds only verified, valid and bounded few-shot examples', () => {
+  const validIntent = {
+    mode: 'data_report',
+    report_intent: 'production_summary',
+    question_summary: 'Операторын бүтээл',
+    equipment_query: '830-276',
+    date_from: '2026-01-01',
+    date_to: '2026-01-31',
+    confidence: 0.95
+  };
+  const examples = [
+    { user_query: 'Операторын бүтээлийг харуул', final_corrected_filter: validIntent },
+    { user_query: 'Буруу жишээ', final_corrected_filter: { mode: 'unknown' } },
+    ...Array.from({ length: 12 }, (_, index) => ({
+      user_query: 'Жишээ ' + index,
+      final_corrected_filter: validIntent
+    }))
+  ];
+  const messages = buildUniversalIntentMessages('Өнөөдрийн бүтээл', '2026-12-28', null, examples);
+  assert.equal(messages.length, 22);
+  assert.equal(messages[1].role, 'user');
+  assert.equal(messages[2].role, 'assistant');
+  const learned = JSON.parse(messages[2].content);
+  assert.equal(learned.report_intent, 'production_summary');
+  assert.equal(learned.date_from, null);
+  assert.equal(learned.date_to, null);
+  assert.equal(messages[messages.length - 1].role, 'user');
+  assert.match(messages[0].content, /Баталгаажсан жишээ/);
+});
+
+test('keeps existing classifier prompt unchanged when no learning examples are available', () => {
+  const withoutExamples = buildUniversalIntentMessages('Ерөнхий асуулт', '2026-12-28', null);
+  const withEmptyExamples = buildUniversalIntentMessages('Ерөнхий асуулт', '2026-12-28', null, []);
+  assert.deepEqual(withEmptyExamples, withoutExamples);
+});

@@ -875,10 +875,36 @@ function restoreMaskedText(value, masks) {
   return text;
 }
 
-async function parseUniversalIntent(question, providerConfig, today, context) {
+async function loadVerifiedLearningExamples(token) {
+  try {
+    const params = new URLSearchParams({
+      select: 'user_query,final_corrected_filter',
+      is_verified: 'eq.true',
+      order: 'usage_count.desc,created_at.desc',
+      limit: '10'
+    });
+    const response = await fetch(SUPABASE_URL + '/rest/v1/ai_learning_logs?' + params.toString(), {
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: 'Bearer ' + token,
+        Accept: 'application/json'
+      },
+      signal: AbortSignal.timeout(2500)
+    });
+    // Learning is optional: a missing table or temporary DB issue must not
+    // interrupt the existing classifier or report workflow.
+    if (!response.ok) return [];
+    const rows = await response.json();
+    return Array.isArray(rows) ? rows.slice(0, 10) : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+async function parseUniversalIntent(question, providerConfig, today, context, learningExamples) {
   const content = await requestStructuredCompletion({
     config: providerConfig,
-    messages: buildUniversalIntentMessages(question, today, context),
+    messages: buildUniversalIntentMessages(question, today, context, learningExamples),
     schema: buildUniversalIntentSchema()
   });
   let parsed;
@@ -990,7 +1016,8 @@ module.exports = async function handler(req, res) {
         });
       }
       const validatedContext = normalizeAssistantContext(body.context, equipment, today);
-      const universalIntent = await parseUniversalIntent(redacted.text, providerConfig, today, validatedContext);
+      const learningExamples = await loadVerifiedLearningExamples(token);
+      const universalIntent = await parseUniversalIntent(redacted.text, providerConfig, today, validatedContext, learningExamples);
       if (!universalIntent) return send(res, 502, { error: 'PANDA асуултын төрлийг найдвартай ангилж чадсангүй. Асуултаа арай тодорхой бичнэ үү.' });
       if (universalIntent.mode === 'mining_knowledge') {
         // Never treat free-form model text as a sourced mining-method answer.
@@ -1100,7 +1127,27 @@ module.exports = async function handler(req, res) {
     else if (plan.intent === 'equipment_status') report = await equipmentStatusReport(plan, token, equipment);
     else if (plan.intent === 'equipment_time') report = await equipmentTimeReport(plan, token, equipment);
     else return send(res, 200, { ok: true, kind: 'unsupported', answer: 'Энэ төрлийн тайлан эхний хувилбарт холбогдоогүй байна.', report: null });
-    return send(res, 200, { ok: true, kind: report.kind, answer: report.answer, report: report, assistant_context: Object.prototype.hasOwnProperty.call(report, 'assistant_context') ? report.assistant_context : makeAssistantContext(plan) });
+    const parsedFilter = {
+      mode: 'data_report',
+      report_intent: plan.intent,
+      question_summary: question,
+      response_text: null,
+      equipment_query: plan.equipment_query,
+      master_query: plan.master_query,
+      block_code: plan.block_code,
+      level_name: plan.level_name,
+      date_from: plan.range && plan.range.from ? plan.range.from : null,
+      date_to: plan.range && plan.range.to ? plan.range.to : null,
+      shift_scope: plan.shift_scope,
+      production_type: plan.production_type,
+      group_by: plan.group_by,
+      sort_direction: plan.sort_direction,
+      status_scope: plan.status_scope,
+      metric_focus: plan.metric_focus,
+      clarifying_question: null,
+      confidence: 1
+    };
+    return send(res, 200, { ok: true, kind: report.kind, answer: report.answer, report: report, parsed_filter: parsedFilter, assistant_context: Object.prototype.hasOwnProperty.call(report, 'assistant_context') ? report.assistant_context : makeAssistantContext(plan) });
   } catch (error) {
     const timedOut = error && (error.name === 'TimeoutError' || error.name === 'AbortError');
     const status = timedOut ? 504 :

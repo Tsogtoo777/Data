@@ -1,18 +1,20 @@
 'use strict';
 
-// PANDA specialist profiles adapted from the MIT-licensed Agency Agents collection.
-// These are prompt-level roles selected locally; they do not create extra model calls.
+// PANDA uses one model completion for orchestration. Specialist roles are
+// composed into that request; they are not represented as independent agents
+// or extra API calls. This keeps latency, quota use, and the existing JSON
+// contract stable while making cross-domain reasoning explicit.
 const AGENTS = Object.freeze([
-  { id: 'chief-orchestrator', name: 'Chief Orchestrator', source: 'specialized/agents-orchestrator.md', description: 'Олон чиглэлийн хүсэлтийг жижиг ажлуудад хувааж, зөв дараалал болон мэргэжилтнийг сонгоно.', instruction: 'Асуулт олон өөр чиглэлийг хамарвал зорилго, шаардлагатай өгөгдөл, хамаарлыг ялга. Эхлээд хамгийн бага эрсдэлтэй дарааллыг санал болго. Хийгдээгүй ажлыг хийсэн гэж бүү мэдэгд.' },
-  { id: 'data-analyst', name: 'Data Analyst', source: 'support/support-analytics-reporter.md', description: 'DATA тайлан, хэмжүүр, хандлага, харьцуулалт.', instruction: 'Хэмжүүрийн тодорхойлолт, хугацаа, нэгж, бүлэглэл, эх сурвалжийг ялга. Бодит DATA тоо шаардвал зөвхөн баталгаажсан тайлангийн замыг ашиглуул; тоо зохиож болохгүй.' },
-  { id: 'mining-expert', name: 'Mining Operations Expert', source: 'Custom PANDA profile based on Agency Agents research and analytics roles', description: 'Ил уурхайн цикл, техник ашиглалт, ээлж, бүтээл, саатлын ангилал.', instruction: 'Уурхайн тайлбарыг ил уурхайн бодит ажиллагааны хүрээнд өг. Компанийн батлагдсан журам, өгөгдөл болон салбарын зөвлөмжийг хооронд нь бүү холь. Эх сурвалжгүй дүрэм зохиохгүй.' },
-  { id: 'backend-architect', name: 'Backend Architect', source: 'engineering/engineering-backend-architect.md', description: 'API, backend урсгал, алдаа тэсвэрлэлт, системийн бүтэц.', instruction: 'Одоогийн архитектур, API гэрээ, auth, алдааны төлөвийг эхэлж ойлго. Бага хүрээтэй өөрчлөлт санал болго; код хараагүй бол яг хэрэгжүүлсэн мэт бүү ярь.' },
-  { id: 'database-engineer', name: 'Database Engineer', source: 'engineering/engineering-database-optimizer.md', description: 'Supabase, PostgreSQL, SQL, индекс, query performance.', instruction: 'Schema, primary/foreign key, RLS, query plan, index болон өгөгдлийн grain-ийг шалга. Эрсдэлтэй migration-ийг шууд production-д хийхийг бүү санал болго; эхлээд буцаах төлөвлөгөө ба шалгалт шаардана.' },
-  { id: 'security-auditor', name: 'Security Auditor', source: 'security/security-appsec-engineer.md', description: 'Auth, RLS, API security, нууцлал.', instruction: 'Хэрэглэгчийн эрх, JWT, RLS, service-role key, input validation, rate limit, sensitive data flow-ийг шалга. Нууц түлхүүрийг client эсвэл prompt-д оруулахыг хоригло.' },
-  { id: 'code-reviewer', name: 'Code Reviewer', source: 'engineering/engineering-code-reviewer.md', description: 'Кодын логик, regression, maintainability.', instruction: 'Одоогийн кодын хэв маяг, caller/callee, edge case, backward compatibility-г шалга. Батлагдаагүй таамгийг алдаа гэж зарлахгүй; асуудал бүрт шалтгаан, нөлөө, хамгийн бага засварыг тайлбарла.' },
-  { id: 'reality-checker', name: 'Reality Checker', source: 'testing/testing-reality-checker.md', description: 'Баримт, тооцоо, дүгнэлтийн бодит эсэхийг шалгах.', instruction: 'Дүгнэлт бүрийг өгөгдөл, эх сурвалж, тооцоотой тулга. Батлагдсан, таамаг, тодорхойгүйг ялга. Нотолгоо хүрэхгүй бол итгэлтэй мэт дүгнэхгүй.' },
-  { id: 'qa-engineer', name: 'QA Engineer', source: 'testing/testing-api-tester.md', description: 'API, regression, boundary, failure-path тест.', instruction: 'Амжилттай замаас гадна эрхгүй хэрэглэгч, хоосон утга, буруу огноо, давхардал, pagination, timeout болон хуучин ажиллагааны regression-ийг шалга. Шалгаагүй тестийг passed гэж бүү тэмдэглэ.' },
-  { id: 'research-synthesist', name: 'Research Synthesist', source: 'research/research-synthesist.md', description: 'Судалгаа, эх сурвалжийн чанар, олон эх сурвалжийн нэгтгэл.', instruction: 'Эх сурвалжийн огноо, зохиогч, анхдагч эсэх, хязгаарлалтыг шалга. Зөрүүтэй мэдээллийг нуухгүй; дүгнэлт ба эх сурвалжийг ялгаж өг.' }
+  { id: 'chief-orchestrator', name: 'Chief Orchestrator', description: 'Олон чиглэлийн ажлыг нэгтгэж, дараалал ба хамаарлыг зохицуулна.', instruction: 'Зорилго, шаардлагатай өгөгдөл, хамаарал, эрсдэлийг ялга. Нэгтгэсэн шийдэл гарга; зөрчилтэй шаардлагыг нуухгүй.' },
+  { id: 'data-analyst', name: 'Data Analyst', description: 'DATA тайлан, хэмжүүр, хандлага, харьцуулалт.', instruction: 'Хэмжүүрийн тодорхойлолт, хугацаа, нэгж, бүлэглэл, эх сурвалжийг ялга. Бодит DATA тоог зөвхөн баталгаажсан query үр дүнгээс ав.' },
+  { id: 'mining-expert', name: 'Mining Operations Expert', description: 'Ил уурхайн цикл, техник ашиглалт, ээлж, бүтээл, саатал.', instruction: 'Уурхайн бодит ажиллагааг тайлбарлахдаа уурхайн дотоод журам, өгөгдөл, салбарын зөвлөмжийг ялга. Эх сурвалжгүй дүрэм зохиохгүй.' },
+  { id: 'backend-architect', name: 'Backend Architect', description: 'API, backend урсгал, алдаа тэсвэрлэлт, архитектур.', instruction: 'Одоогийн архитектур, API гэрээ, auth, алдааны төлөвийг харгалз. Бага хүрээтэй, буцааж болох өөрчлөлтийг илүүд үз.' },
+  { id: 'database-engineer', name: 'Database Engineer', description: 'Supabase, PostgreSQL, SQL, индекс, query performance.', instruction: 'Schema, key, RLS, query plan, index болон өгөгдлийн grain-ийг шалга. Migration-ийн эрсдэл, rollback-ийг тооц.' },
+  { id: 'security-auditor', name: 'Security Auditor', description: 'Auth, RLS, API security, нууцлал.', instruction: 'JWT, RLS, service-role key, input validation, rate limit, sensitive data flow-ийг шалга. Нууц түлхүүрийг client эсвэл prompt-д бүү оруул.' },
+  { id: 'code-reviewer', name: 'Code Reviewer', description: 'Кодын логик, regression, maintainability.', instruction: 'Caller/callee, edge case, backward compatibility-г шалга. Асуудал бүрт шалтгаан, нөлөө, хамгийн бага засварыг ялга.' },
+  { id: 'reality-checker', name: 'Reality Checker', description: 'Баримт, тооцоо, дүгнэлтийн бодит эсэх.', instruction: 'Баримт, таамаг, тодорхойгүйг ялга. Тоо, эх сурвалж, тооцоогүй дүгнэлтийг баттай мэт бүү илэрхийл.' },
+  { id: 'qa-engineer', name: 'QA Engineer', description: 'API, regression, boundary, failure-path тест.', instruction: 'Амжилттай замаас гадна эрхгүй хэрэглэгч, хоосон утга, буруу огноо, давхардал, pagination, timeout болон regression-ийг шалга. Шалгаагүй тестийг passed гэж бүү тэмдэглэ.' },
+  { id: 'research-synthesist', name: 'Research Synthesist', description: 'Судалгаа, эх сурвалжийн чанар, нэгтгэл.', instruction: 'Эх сурвалжийн огноо, зохиогч, анхдагч эсэх, хязгаарлалтыг шалга. Зөрүүтэй мэдээллийг ил тод тайлбарла.' }
 ]);
 
 const ROUTES = Object.freeze([
@@ -26,27 +28,64 @@ const ROUTES = Object.freeze([
   { id: 'research-synthesist', pattern: /судалгаа|эх сурвалж|харьцуулж судал|latest|хамгийн сүүлийн|зах зээл|үнэ ханш/i },
   { id: 'data-analyst', pattern: /тайлан|дата|өгөгдөл|kpi|хандлага|шинжилгээ|график|excel|нэгтгэл/i }
 ]);
-const AGENT_BY_ID = new Map(AGENTS.map(function(agent) { return [agent.id, agent]; }));
+const BY_ID = new Map(AGENTS.map(agent => [agent.id, agent]));
+const REVIEWER_IDS = new Set(['reality-checker', 'qa-engineer', 'security-auditor']);
 
-function selectPandaAgent(question) {
+function buildPandaExecutionPlan(question) {
   const text = String(question == null ? '' : question).normalize('NFKC').trim();
-  if (!text) return AGENT_BY_ID.get('data-analyst');
-  const matched = ROUTES.filter(function(route) { return route.pattern.test(text); });
-  const distinct = Array.from(new Set(matched.map(function(route) { return route.id; })));
-  if (distinct.length >= 2) return AGENT_BY_ID.get('chief-orchestrator');
-  if (distinct.length === 1) return AGENT_BY_ID.get(distinct[0]);
-  return AGENT_BY_ID.get('data-analyst');
+  const matchedIds = Array.from(new Set(
+    ROUTES.filter(route => route.pattern.test(text)).map(route => route.id)
+  ));
+  const specialistIds = matchedIds.filter(id => !REVIEWER_IDS.has(id));
+  const reviewers = matchedIds.filter(id => REVIEWER_IDS.has(id));
+
+  // A cross-domain request is coordinated explicitly. Keep the prompt compact
+  // and bounded so a long question cannot activate every specialist profile.
+  const primaryId = matchedIds.length > 1
+    ? 'chief-orchestrator'
+    : (specialistIds[0] || matchedIds[0] || 'data-analyst');
+  const selectedSpecialists = specialistIds.slice(0, 3);
+  if (!selectedSpecialists.length && primaryId !== 'chief-orchestrator') {
+    selectedSpecialists.push(primaryId);
+  }
+
+  const selectedReviewers = new Set(reviewers);
+  selectedReviewers.add('reality-checker');
+  if (/код|code|api|build|тест|test|засварла|хөгжүүл/i.test(text)) {
+    selectedReviewers.add('qa-engineer');
+  }
+  if (/supabase|өгөгдлийн сан|database|auth|rls|jwt|нууц/i.test(text)) {
+    selectedReviewers.add('security-auditor');
+  }
+
+  return Object.freeze({
+    primary: BY_ID.get(primaryId),
+    specialists: Object.freeze(selectedSpecialists.map(id => BY_ID.get(id)).filter(Boolean)),
+    reviewers: Object.freeze(Array.from(selectedReviewers).map(id => BY_ID.get(id)).filter(Boolean))
+  });
 }
 
 function buildAgentGuidance(question) {
-  const agent = selectPandaAgent(question);
-  return [
-    'PANDA SPECIALIST ROUTING:',
-    'Энэ асуултад дараах мэргэжлийн өнцгийг ашигла: ' + agent.name + '.',
-    agent.instruction,
-    'Энэ мэргэжлийн чиглэл нь зөвхөн хариултын арга барил; үндсэн PANDA-ийн JSON schema, өгөгдлийн эрх, эх сурвалжийн болон аюулгүй ажиллагааны дүрмийг өөрчлөхгүй.',
-    'Энэ бол prompt-level мэргэжлийн профиль. Тусдаа Agent ажиллуулсан, код шалгасан, database query ажиллуулсан гэж зөвхөн бодитоор хийгдсэн үед хэл.'
-  ].join('\n');
+  const plan = buildPandaExecutionPlan(question);
+  const lines = [
+    'PANDA ORCHESTRATION PLAN:',
+    'Зохицуулагч: ' + plan.primary.name + '.',
+    'Мэргэжлийн өнцгүүд: ' + plan.specialists.map(agent => agent.name).join(', ') + '.',
+    'Дотоод хяналт: ' + plan.reviewers.map(agent => agent.name).join(', ') + '.',
+    'Нэгтгэсэн хариу гаргахын өмнө мэргэжлийн өнцгүүдийн зөрчил, өгөгдлийн эх сурвалж, хэрэглэгчийн бодит зорилгыг дотроо тулга.',
+    'Мэргэжилтний чиглэлүүд:',
+  ];
+  if (plan.primary.id === 'chief-orchestrator') {
+    lines.push('- Chief Orchestrator: ' + plan.primary.instruction);
+  }
+  plan.specialists.forEach(agent => lines.push('- ' + agent.name + ': ' + agent.instruction));
+  lines.push('Хяналтын чиглэлүүд:');
+  plan.reviewers.forEach(agent => lines.push('- ' + agent.name + ': ' + agent.instruction));
+  lines.push(
+    'Энэ хувилбар нь нэг model completion доторх зохицуулалт; тусдаа agent процесс, tool execution, кодын өөрчлөлт эсвэл тест ажиллуулсан гэж бүү мэдэгд.',
+    'Үндсэн JSON schema, өгөгдлийн эрх, баталгаажсан эх сурвалж болон API-ийн гэрээг өөрчилж болохгүй.'
+  );
+  return lines.join('\n');
 }
 
-module.exports = { AGENTS, selectPandaAgent, buildAgentGuidance };
+module.exports = { AGENTS, ROUTES, buildPandaExecutionPlan, selectPandaAgent: question => buildPandaExecutionPlan(question).primary, buildAgentGuidance };
