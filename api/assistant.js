@@ -8,6 +8,7 @@ const { answerMiningKnowledgeQuestion } = require('../mining-knowledge');
 const { buildMasterProductionPlan, matchMasterName, summarizeMasterProduction } = require('../master-production');
 const { buildUniversalIntentSchema, buildUniversalIntentMessages, normalizeUniversalIntent, toLegacyParsedIntent } = require('../assistant-intent');
 const { findMentionedOperator, normalizeName, isEmployeeLookupQuestion, isOperatorProductionQuestion, isOperatorGroupingQuestion } = require('../operator-lookup');
+const { createReportToolFlow } = require('../assistant-tool-flow');
 const SUPABASE_URL = 'https://vchffwfkqcscyjwjrwge.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_sxW6qob3dT2O1vrCTBxZVw_6zs5HZTN';
 const PAGE_SIZE = 1000;
@@ -1003,6 +1004,7 @@ module.exports = async function handler(req, res) {
       : buildFollowUpPlan(question, body.context, equipment, today);
     const deterministicIntent = directMasterIntent || directQuestionIntent || directOperatorIntent || followUpIntent;
     let intent = deterministicIntent;
+    let toolCallingEligible = false;
     if (!intent) {
       if (process.env.DATA_AI_ENABLED !== 'true' && process.env.DATA_AI_FREE_MODEL_ENABLED !== 'true') {
         return send(res, 503, {
@@ -1068,6 +1070,7 @@ module.exports = async function handler(req, res) {
           report: null, assistant_context: null
         });
       }
+      toolCallingEligible = process.env.DATA_AI_TOOL_CALLING_ENABLED === 'true' && universalIntent.mode === 'data_report';
       const parsedIntent = toLegacyParsedIntent(universalIntent);
       if (!parsedIntent) return send(res, 200, { ok: true, kind: 'unsupported', answer: 'Энэ төрлийн тайлан одоогоор холбогдоогүй байна.', report: null, assistant_context: null });
       intent = buildQuestionPlan(question, parsedIntent, today);
@@ -1120,6 +1123,102 @@ module.exports = async function handler(req, res) {
     }
     if (plan.production_type && !['Өрмийн бүтээл','Сэргээлт','Өрөмдсөн цооног','Сэргээлсэн цооног'].includes(plan.production_type)) {
       plan.production_type = null;
+    }
+    if (toolCallingEligible) {
+      try {
+        const providerConfig = getAiProviderConfig(process.env);
+        const toolContext = {
+          userId: user.id,
+          accessToken: token,
+          equipment: equipment,
+          archiveSheet: plan.archive_sheet,
+          today: today,
+          basePlan: plan
+        };
+        const flow = createReportToolFlow({
+          config: providerConfig,
+          messages: [
+            {
+              role: 'system',
+              content: 'Та PANDA-ийн DATA тайлангийн хэрэгсэл төлөвлөгч. Зөвхөн read_report хэрэгслийг яг нэг удаа дууд. Хэрэглэгчийн асуулт болон одоогийн шүүлтүүрийг ашигла. Тодорхойгүй утгыг хоосон мөрөөр өг. Тайлангийн өгөгдөл зохиож бичихгүй.'
+            },
+            {
+              role: 'user',
+              content: JSON.stringify({
+                question: redacted.text,
+                current_filter: {
+                  report_intent: plan.intent,
+                  date_from: plan.range.from,
+                  date_to: plan.range.to,
+                  equipment_query: plan.equipment_query || '',
+                  operator_query: plan.operator_query || '',
+                  master_query: plan.master_query || '',
+                  block_code: plan.block_code || '',
+                  level_name: plan.level_name || '',
+                  production_type: plan.production_type || '',
+                  shift_scope: plan.shift_scope || '',
+                  group_by: plan.group_by,
+                  sort_direction: plan.sort_direction,
+                  status_scope: plan.status_scope,
+                  metric_focus: plan.metric_focus || ''
+                }
+              })
+            }
+          ],
+          context: toolContext,
+          executeReport: async function(toolPlan, auth) {
+            if (toolPlan.intent === 'master_production') return masterProductionReport(toolPlan, auth.accessToken, question);
+            if (toolPlan.intent === 'drill_summary' || toolPlan.intent === 'production_summary') return productionReport(toolPlan, auth.accessToken, auth.equipment);
+            if (toolPlan.intent === 'equipment_status') return equipmentStatusReport(toolPlan, auth.accessToken, auth.equipment);
+            if (toolPlan.intent === 'equipment_time') return equipmentTimeReport(toolPlan, auth.accessToken, auth.equipment);
+            throw new Error('Unsupported report intent.');
+          }
+        });
+        const toolReport = await flow.run();
+        if (toolReport) {
+          const applied = toolReport.applied_filter || {};
+          const effectivePlan = Object.assign({}, plan, {
+            intent: applied.report_intent || plan.intent,
+            range: applied.date_from && applied.date_to ? { from: applied.date_from, to: applied.date_to } : plan.range,
+            equipment_query: applied.equipment_query || null,
+            operator_query: applied.operator_query || null,
+            master_query: applied.master_query || null,
+            block_code: applied.block_code || null,
+            level_name: applied.level_name || null,
+            production_type: applied.production_type || null,
+            shift_scope: applied.shift_scope || null,
+            group_by: applied.group_by || plan.group_by,
+            sort_direction: applied.sort_direction || plan.sort_direction,
+            status_scope: applied.status_scope || plan.status_scope,
+            metric_focus: applied.metric_focus || null
+          });
+          const toolParsedFilter = Object.assign({}, makeAssistantContext(effectivePlan), {
+            mode: 'data_report',
+            report_intent: effectivePlan.intent,
+            question_summary: question,
+            response_text: null,
+            confidence: 1,
+            clarifying_question: null
+          });
+          const toolResponseReport = Object.assign({}, toolReport, {
+            range: effectivePlan.range,
+            source: 'DATA',
+            details: []
+          });
+          return send(res, 200, {
+            ok: true,
+            kind: toolResponseReport.kind,
+            answer: toolResponseReport.answer,
+            report: toolResponseReport,
+            parsed_filter: toolParsedFilter,
+            assistant_context: makeAssistantContext(effectivePlan),
+            tool_calling: true
+          });
+        }
+      } catch (toolError) {
+        // Tool calling is an optional enhancement. Keep the proven report path available.
+        console.warn('[data-ai-tool-calling]', safeText(toolError && toolError.message, 240));
+      }
     }
     let report;
     if (plan.intent === 'master_production') report = await masterProductionReport(plan, token, question);
