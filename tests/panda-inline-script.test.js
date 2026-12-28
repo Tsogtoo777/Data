@@ -8,7 +8,7 @@ const vm = require('node:vm');
 
 test('PANDA report inline script parses as valid JavaScript', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  const scripts = Array.from(html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi));
+  const scripts = Array.from(html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi));
   const pandaScript = scripts
     .map(match => match[1])
     .find(source => source.includes('const reportByCard=new WeakMap()'));
