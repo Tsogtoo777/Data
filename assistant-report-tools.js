@@ -8,13 +8,14 @@ const SUPPORTED_INTENTS = Object.freeze([
 const PARAMETERS = Object.freeze({
   type: 'object',
   additionalProperties: false,
-  required: ['report_intent', 'date_from', 'date_to', 'equipment_query', 'operator_query'],
+  required: ['report_intent', 'date_from', 'date_to', 'equipment_query', 'operator_query', 'master_query'],
   properties: {
     report_intent: { type: 'string', enum: SUPPORTED_INTENTS },
     date_from: { type: 'string', maxLength: 10 },
     date_to: { type: 'string', maxLength: 10 },
     equipment_query: { type: 'string', maxLength: 100 },
-    operator_query: { type: 'string', maxLength: 120 }
+    operator_query: { type: 'string', maxLength: 120 },
+    master_query: { type: 'string', maxLength: 160 }
   }
 });
 
@@ -38,8 +39,8 @@ function validateReportArguments(args) {
     const days = (Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000;
     if (days > 366) throw new TypeError('Report date range exceeds 12 months.');
   }
-  for (const key of ['equipment_query', 'operator_query']) {
-    if (typeof args[key] !== 'string' || args[key].length > (key === 'equipment_query' ? 100 : 120)) {
+  for (const key of ['equipment_query', 'operator_query', 'master_query']) {
+    if (typeof args[key] !== 'string' || args[key].length > (key === 'equipment_query' ? 100 : key === 'operator_query' ? 120 : 160)) {
       throw new TypeError('Invalid report filter: ' + key + '.');
     }
   }
@@ -67,7 +68,7 @@ function createReadReportTool(executeReport) {
       validateReportArguments(args);
       if (!context || typeof context.userId !== 'string' || !context.userId ||
           typeof context.accessToken !== 'string' || !context.accessToken ||
-          !Array.isArray(context.equipment)) throw new Error('Authenticated DATA user context is required.');
+          !Array.isArray(context.equipment) || typeof context.archiveSheet !== 'string' || !context.archiveSheet) throw new Error('Authenticated DATA user context is required.');
       const today = typeof context.today === 'string' && validDate(context.today)
         ? context.today : new Date().toISOString().slice(0, 10);
       const range = args.date_from
@@ -77,10 +78,11 @@ function createReadReportTool(executeReport) {
         intent: args.report_intent, range,
         equipment_query: args.equipment_query.trim() || null,
         operator_query: args.operator_query.trim() || null,
+        master_query: args.master_query.trim() || null,
         block_code: null, level_name: null, production_type: null,
         group_by: 'production_type', sort_direction: 'desc',
         status_scope: 'all', shift_scope: null, metric_focus: null,
-        archive_sheet: 'ERP_Daily'
+        archive_sheet: context.archiveSheet
       };
       const report = await executeReport(plan, {
         userId: context.userId,
