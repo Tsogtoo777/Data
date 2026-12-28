@@ -1133,6 +1133,7 @@ module.exports = async function handler(req, res) {
       question_summary: question,
       response_text: null,
       equipment_query: plan.equipment_query,
+      operator_query: plan.operator_query,
       master_query: plan.master_query,
       block_code: plan.block_code,
       level_name: plan.level_name,
