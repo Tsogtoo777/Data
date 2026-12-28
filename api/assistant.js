@@ -526,7 +526,10 @@ async function masterProductionReport(plan, token, question) {
         : (names.length
           ? 'Энэ хугацаанд дараах мастерын нэрс бүртгэлтэй байна: ' + names.join(', ') + '. Аль мастерын бүтээлийг харах вэ?'
           : 'Сонгосон хугацаанд мастерын нэртэй бүтээлийн архив олдсонгүй.');
-      return { kind: 'clarification', answer: answer, report: null, assistant_context: null };
+      return {
+        kind: 'clarification', answer: answer, report: null,
+        assistant_context: Object.assign({}, makeAssistantContext(plan), { master_query: null })
+      };
     }
     masterName = match.name;
   }
@@ -984,14 +987,17 @@ module.exports = async function handler(req, res) {
       const lookup = employeeLookupResult(operators, question);
       return send(res, 200, { ok: true, kind: lookup.kind, answer: lookup.answer, employee: lookup.employee || null, report: null, assistant_context: null });
     }
+    // Mining-master requests have priority over operator-name matching: short initials
+    // such as “Д.Од” can otherwise collide with operator directory entries.
+    const directMasterIntent = buildMasterProductionPlan(question, today);
     const mentionedOperators = findMentionedOperator(operators, question);
-    const operatorProductionQuestion = isOperatorProductionQuestion(question) && mentionedOperators.length > 0;
+    const operatorProductionQuestion = !directMasterIntent &&
+      isOperatorProductionQuestion(question) && mentionedOperators.length > 0;
     const redacted = redactForFreeModel(question, equipment);
 
     // Resolve high-confidence Mongolian report questions locally first.
     // This reduces provider usage and keeps common reports available during
     // temporary model outages or free-tier throttling.
-    const directMasterIntent = buildMasterProductionPlan(question, today);
     const directQuestionIntent = directMasterIntent ? null : buildDeterministicQuestionPlan(question, today);
     // A named-operator production request is a complete subject selection.
     // Resolve it before follow-up reuse so an older equipment/block filter
@@ -1123,7 +1129,11 @@ module.exports = async function handler(req, res) {
       range: resolveRange(intent, today)
     };
     if (plan.intent === 'master_production' && (!intent.date_from || !intent.date_to)) {
-      return send(res, 200, { ok: true, kind: 'clarification', answer: 'Уулын мастерын бүтээлийг харах хугацаагаа заана уу. Жишээ нь: “Д.Од уулын мастерын 10 сарын бүтээл”.', report: null, assistant_context: null });
+      return send(res, 200, {
+        ok: true, kind: 'clarification',
+        answer: 'Уулын мастерын бүтээлийг харах хугацаагаа заана уу. Жишээ нь: “Д.Од уулын мастерын 10 сарын бүтээл”.',
+        report: null, assistant_context: makeAssistantContext(plan)
+      });
     }
     if (plan.block_code && !/^BL[0-9A-Z-]{1,20}$/.test(plan.block_code)) {
       return send(res, 200, { ok: true, kind: 'clarification', answer: 'BL дугаарыг жишээ нь BL64 хэлбэрээр оруулна уу.', report: null });

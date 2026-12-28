@@ -72,9 +72,10 @@ function normalizeAssistantContext(raw, equipment, today) {
   }
 
   const productionType = PRODUCTION_TYPES.has(raw.production_type) ? raw.production_type : null;
-  const masterQuery = raw.intent === 'master_production' ? cleanText(raw.master_query, 160) : null;
-  if (raw.intent === 'master_production' &&
-      (!masterQuery || !/^[\p{L}\p{M} .'-]{2,160}$/u.test(masterQuery))) return null;
+  const masterQuery = raw.intent === 'master_production' && raw.master_query
+    ? cleanText(raw.master_query, 160) : null;
+  if (raw.intent === 'master_production' && masterQuery &&
+      !/^[\p{L}\p{M} .'-]{2,160}$/u.test(masterQuery)) return null;
   const groupBy = GROUPS.has(raw.group_by) ? raw.group_by : 'production_type';
   const archiveSheet = ARCHIVE_SHEETS.has(raw.archive_sheet)
     ? raw.archive_sheet

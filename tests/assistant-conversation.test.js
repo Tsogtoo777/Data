@@ -173,3 +173,51 @@ test('recognizes natural context reset wording without requiring one exact phras
     assert.equal(isContextResetQuestion(question), true, question);
   }
 });
+
+
+test('preserves a pending master report through clarification and subsequent follow-ups', () => {
+  const pendingMasterContext = {
+    ...baseContext,
+    intent: 'master_production',
+    equipment_query: null,
+    master_query: null,
+    block_code: null,
+    level_name: null,
+    archive_sheet: SHEETS.HAULAGE,
+    date_from: '2026-09-01',
+    date_to: '2026-09-30'
+  };
+  const validated = normalizeAssistantContext(pendingMasterContext, equipment, TODAY);
+  assert.ok(validated);
+  assert.equal(validated.intent, 'master_production');
+  assert.equal(validated.master_query, null);
+
+  const statusFollowUp = buildFollowUpPlan(
+    'Ээлжнээс хойш үргэлжилсэн төлөвүүдийг харуул',
+    validated,
+    equipment,
+    TODAY
+  );
+  assert.ok(statusFollowUp);
+  assert.equal(statusFollowUp.intent, 'equipment_status');
+  assert.equal(statusFollowUp.date_from, '2026-09-01');
+  assert.equal(statusFollowUp.date_to, '2026-09-30');
+});
+
+test('keeps a resolved master name when the user only changes the month', () => {
+  const resolvedMasterContext = {
+    ...baseContext,
+    intent: 'master_production',
+    equipment_query: null,
+    master_query: 'Д.Од',
+    archive_sheet: SHEETS.HAULAGE,
+    date_from: '2026-09-01',
+    date_to: '2026-09-30'
+  };
+  const plan = buildFollowUpPlan('10 сарын бүтээлийг харуул', resolvedMasterContext, equipment, TODAY);
+  assert.ok(plan);
+  assert.equal(plan.intent, 'master_production');
+  assert.equal(plan.master_query, 'Д.Од');
+  assert.equal(plan.date_from, '2026-10-01');
+  assert.equal(plan.date_to, '2026-10-31');
+});
