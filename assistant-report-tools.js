@@ -97,7 +97,7 @@ function createReadReportTool(executeReport) {
         accessToken: context.accessToken,
         equipment: context.equipment
       });
-      return compactReport(report);
+      return Object.assign({}, compactReport(report), {\n        applied_filter: {\n          report_intent: plan.intent, date_from: plan.range.from, date_to: plan.range.to,\n          equipment_query: plan.equipment_query || '', operator_query: plan.operator_query || '',\n          master_query: plan.master_query || '', block_code: plan.block_code || '',\n          level_name: plan.level_name || '', production_type: plan.production_type || '',\n          shift_scope: plan.shift_scope || '', group_by: plan.group_by,\n          sort_direction: plan.sort_direction, status_scope: plan.status_scope, metric_focus: plan.metric_focus || ''\n        }\n      });
     }
   });
 }
