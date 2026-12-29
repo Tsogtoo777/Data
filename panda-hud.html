@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070b18">
+<title>PANDA — Living AI HUD</title>
+<style>
+:root{color-scheme:dark;--bg:#070b18;--panel:rgba(15,24,46,.72);--line:rgba(105,174,255,.2);--cyan:#69e5ff;--violet:#a78bfa;--muted:#8293b3;--text:#edf6ff;--green:#57e6b1}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+body{overflow-x:hidden;background:radial-gradient(ellipse at 50% 42%,#12254a 0,#0a1228 35%,#070b18 75%)}
+button{font:inherit;color:inherit;cursor:pointer}.shell{max-width:1600px;min-height:100vh;margin:auto;padding:22px 26px 28px;position:relative;isolation:isolate}
+.ambient{position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(105,174,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(105,174,255,.035) 1px,transparent 1px);background-size:42px 42px;mask-image:radial-gradient(ellipse at center,#000 15%,transparent 85%)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);padding:0 0 16px}
+.brand{display:flex;align-items:center;gap:12px}.mark{width:44px;height:44px;border:1px solid #4ebfe9;border-radius:14px;display:grid;place-items:center;color:var(--cyan);font-size:24px;background:linear-gradient(145deg,#17375b,#10182d);box-shadow:0 0 24px #3bbce733}
+.brand strong{font-size:20px;letter-spacing:3px}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:2px;text-transform:uppercase}
+.top-right{display:flex;align-items:center;gap:18px;color:var(--muted);font-size:12px}.online{color:var(--green);display:flex;align-items:center;gap:7px}.online i{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 12px var(--green)}
+.layout{display:grid;grid-template-columns:minmax(220px,280px) minmax(360px,1fr) minmax(230px,290px);gap:18px;align-items:stretch;padding-top:18px;min-height:calc(100vh - 105px)}
+.col{display:flex;flex-direction:column;gap:14px}.panel{border:1px solid var(--line);background:linear-gradient(145deg,rgba(19,32,59,.78),rgba(10,17,35,.72));border-radius:17px;padding:16px;box-shadow:inset 0 1px rgba(255,255,255,.035),0 16px 45px #0002;backdrop-filter:blur(14px)}
+.panel h3{margin:0 0 13px;font-size:12px;text-transform:uppercase;letter-spacing:1.4px;color:#b8d9ff}.muted{color:var(--muted)}.metric{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid rgba(105,174,255,.09);font-size:12px}.metric:last-child{border:0}.metric b{color:#e5f4ff;font-variant-numeric:tabular-nums}.meter{height:4px;background:#1d2b49;border-radius:8px;margin-top:7px;overflow:hidden}.meter i{display:block;height:100%;width:var(--w);background:linear-gradient(90deg,var(--cyan),var(--violet));border-radius:8px}
+.center{min-height:680px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;border:1px solid rgba(105,174,255,.1);border-radius:22px;background:radial-gradient(ellipse at 50% 44%,rgba(45,113,184,.15),transparent 52%)}
+.center:before,.center:after{content:"";position:absolute;width:min(76%,560px);aspect-ratio:1;border:1px solid rgba(89,194,255,.14);border-radius:50%;box-shadow:0 0 50px #3abaff0c,inset 0 0 45px #3abaff0a;animation:rotate 42s linear infinite}
+.center:after{width:min(62%,440px);border-style:dashed;border-color:rgba(167,139,250,.2);animation:rotate 55s linear infinite reverse}
+.core-wrap{width:min(66%,390px);aspect-ratio:1;position:relative;display:grid;place-items:center;z-index:2;filter:drop-shadow(0 0 28px #4acfff2b)}
+.core{width:66%;aspect-ratio:1;border-radius:50%;position:relative;display:grid;place-items:center;background:radial-gradient(circle at 35% 28%,#9ef5ff 0,#3eabd7 8%,#1b4779 28%,#111d3c 57%,#080e20 72%);box-shadow:0 0 25px #56d8ff99,0 0 75px #398aff4d,inset 0 0 28px #b4f5ff55;animation:breathe 4.8s ease-in-out infinite}
+.core:before{content:"";position:absolute;inset:-12%;border-radius:50%;border:2px solid transparent;border-top-color:#78eaff;border-bottom-color:#a78bfa;filter:drop-shadow(0 0 8px #60dfff);animation:rotate 8s linear infinite}
+.core:after{content:"";position:absolute;inset:9%;border-radius:50%;border:1px solid #9deaff88;box-shadow:inset 0 0 24px #69dfff44}
+.face{width:55%;height:47%;position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18%;transform:translateY(3%)}
+.eyes{display:flex;justify-content:space-between;width:82%;gap:25%}.eye{width:22%;height:14px;border-radius:50% 50% 45% 45%;background:#c8fbff;box-shadow:0 0 12px #8af2ff,0 0 26px #42d9ff;animation:blink 5.6s infinite;transform-origin:center}
+.mouth{width:25%;height:5px;border-radius:0 0 12px 12px;background:#baf8ff;box-shadow:0 0 10px #66e6ff;transition:height .15s}
+.core-wrap.speaking .mouth{height:17px;animation:talk .22s ease-in-out infinite alternate}.core-wrap.listening .core{box-shadow:0 0 34px #57e6b1,0 0 100px #57e6b166,inset 0 0 30px #b4f5ff66}.core-wrap.thinking .core:before{animation-duration:2s;border-top-color:#a78bfa}
+.orbit{position:absolute;inset:0;border:1px solid #67dfff55;border-radius:50%;transform:rotateX(70deg) rotateZ(-18deg);animation:rotate 13s linear infinite}.orbit.two{inset:12%;transform:rotateX(70deg) rotateZ(55deg);animation-duration:18s;animation-direction:reverse;border-color:#a78bfa55}
+.core-label{z-index:3;text-align:center;margin-top:22px}.core-label strong{font-size:26px;letter-spacing:7px;text-shadow:0 0 20px #5ddfff77}.core-label small{display:block;color:var(--muted);letter-spacing:2px;font-size:10px;margin-top:5px}
+.status-line{z-index:3;display:flex;align-items:center;gap:8px;margin-top:18px;color:#b7d7f7;font-size:12px}.status-line i{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+.voicebar{z-index:3;width:min(78%,500px);display:flex;align-items:center;gap:12px;margin-top:22px;padding:11px 14px;border:1px solid #5bcfff44;background:#09152bc9;border-radius:15px}
+.mic{width:42px;height:42px;flex:0 0 42px;border-radius:13px;border:1px solid #65dfff66;background:#12375a;color:var(--cyan);font-size:18px}.mic.active{background:#174c45;color:var(--green);border-color:var(--green);box-shadow:0 0 20px #57e6b155}
+.wave{height:34px;flex:1;display:flex;align-items:center;justify-content:center;gap:3px;overflow:hidden}.wave span{width:3px;height:5px;border-radius:4px;background:linear-gradient(var(--cyan),var(--violet));opacity:.65;transition:height .12s}.listening .wave span{animation:wave .7s ease-in-out infinite alternate}.wave span:nth-child(3n){animation-delay:.15s}.wave span:nth-child(4n){animation-delay:.3s}
+.voice-caption{z-index:3;margin-top:9px;color:var(--muted);font-size:11px;text-align:center;max-width:85%;min-height:18px}
+.action{width:100%;text-align:left;padding:11px 12px;margin:4px 0;border:1px solid rgba(105,174,255,.13);border-radius:11px;background:rgba(22,39,69,.55);font-size:12px;transition:.2s}.action:hover{border-color:#65dfff88;transform:translateY(-1px);background:#17345a}.action span{color:var(--cyan);margin-right:8px}
+.memory-item{display:flex;gap:9px;align-items:flex-start;padding:8px 0;border-bottom:1px solid rgba(105,174,255,.09);font-size:11px}.memory-item:last-child{border:0}.dot{width:7px;height:7px;flex:0 0 7px;border-radius:50%;margin-top:5px;background:var(--violet);box-shadow:0 0 9px currentColor}
+.footer{margin-top:auto;padding-top:12px;text-align:center;color:#61728f;font-size:10px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;pointer-events:none;padding:11px 16px;background:#142746;border:1px solid #65dfff66;border-radius:12px;color:#eaf8ff;z-index:10;transition:.25s}.toast.show{opacity:1;transform:translate(-50%,0)}
+@keyframes rotate{to{transform:rotate(360deg)}}@keyframes breathe{0%,100%{transform:scale(.97);filter:brightness(.95)}50%{transform:scale(1.035);filter:brightness(1.18)}}@keyframes blink{0%,44%,48%,100%{transform:scaleY(1)}46%{transform:scaleY(.08)}}@keyframes talk{from{transform:scaleY(.55)}to{transform:scaleY(1.9)}}@keyframes wave{to{height:27px;opacity:1}}
+@media(max-width:1050px){.layout{grid-template-columns:220px minmax(320px,1fr)}.right{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}.center{min-height:600px}}
+@media(max-width:700px){.shell{padding:14px 12px 22px}.top{align-items:flex-start}.top-right{gap:8px;flex-direction:column;align-items:flex-end;font-size:10px}.brand strong{font-size:17px}.layout{display:flex;flex-direction:column;min-height:0}.center{order:-1;min-height:570px}.left,.right{display:grid;grid-template-columns:1fr 1fr}.panel{padding:13px}.core-wrap{width:min(72%,330px)}.core-label strong{font-size:22px}.voicebar{width:88%}.right{grid-column:auto}}
+@media(max-width:430px){.left,.right{grid-template-columns:1fr}.center{min-height:520px}.center:before{width:88%}.center:after{width:70%}.core-wrap{width:78%}.top-right .clock{display:none}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="ambient"></div>
+<div class="shell">
+<header class="top">
+ <div class="brand"><div class="mark">🐼</div><div><strong>PANDA</strong><small>Personal AI · Neural Interface</small></div></div>
+ <div class="top-right"><span class="online"><i></i> SYSTEM ONLINE</span><span class="clock" id="clock"></span><span>HUD PREVIEW · v0.1</span></div>
+</header>
+<main class="layout">
+ <aside class="col left">
+  <section class="panel"><h3>◈ Төлөвийн самбар</h3>
+   <div class="metric"><span>AI хөдөлгүүр</span><b>READY</b></div><div class="metric"><span>Харилцаа</span><b id="connection">LOCAL DEMO</b></div>
+   <div class="metric"><span>Дуу хоолой</span><b id="voiceStatus">IDLE</b></div><div class="metric"><span>Санах ой</span><b>READY</b></div>
+  </section>
+  <section class="panel"><h3>◈ Ажлын орчин</h3>
+   <div class="metric"><span>Техник бүртгэл</span><b>DATA</b></div><div class="metric"><span>Тайлангийн систем</span><b>READY</b></div><div class="metric"><span>Уул уурхайн өгөгдөл</span><b>CONNECTED*</b></div>
+   <p class="muted" style="font-size:10px;margin:10px 0 0">*Холболтын бодит төлөвийг backend интеграцийн дараа харуулна.</p>
+  </section>
+  <section class="panel"><h3>◈ Системийн ачаалал</h3>
+   <div class="metric"><span>Interface</span><b>ACTIVE</b></div><div class="meter"><i style="--w:82%"></i></div>
+   <div class="metric"><span>Animation</span><b>60 FPS target</b></div><div class="meter"><i style="--w:68%"></i></div>
+   <div class="metric"><span>Network</span><b>NOT LINKED</b></div><div class="meter"><i style="--w:12%"></i></div>
+  </section>
+ </aside>
+ <section class="center" id="center">
+  <div class="core-wrap" id="coreWrap"><div class="orbit"></div><div class="orbit two"></div><div class="core"><div class="face"><div class="eyes"><i class="eye"></i><i class="eye"></i></div><i class="mouth" id="mouth"></i></div></div></div>
+  <div class="core-label"><strong>PANDA</strong><small>NEURAL CORE · DIGITAL COMPANION</small></div>
+  <div class="status-line"><i></i><span id="stateText">Тайван горим · Таныг хүлээж байна</span></div>
+  <div class="voicebar" id="voicebar"><button class="mic" id="mic" aria-label="Дуугаар ярих">🎙</button><div class="wave" id="wave"></div><button class="mic" id="sound" aria-label="Дуу">♫</button></div>
+  <div class="voice-caption" id="caption">Микрофон товчийг дарж ярьж эхлээрэй</div>
+ </section>
+ <aside class="col right">
+  <section class="panel"><h3>◈ Шуурхай үйлдэл</h3>
+   <button class="action" data-action="Тайлангийн хэсэг"><span>▥</span> Тайлан харах</button>
+   <button class="action" data-action="Техник бүртгэл"><span>⬡</span> Техник бүртгэл</button>
+   <button class="action" data-action="Түлшний тайлан"><span>◉</span> Түлшний тайлан</button>
+   <button class="action" data-action="ХАБЭА зөвлөмж"><span>✧</span> ХАБЭА зөвлөмж</button>
+   <button class="action" data-action="PANDA санах ой"><span>⌘</span> PANDA Memory</button>
+  </section>
+  <section class="panel"><h3>◈ PANDA Memory</h3>
+   <div class="memory-item"><i class="dot"></i><span>Монгол хэлний харилцаа</span></div>
+   <div class="memory-item"><i class="dot"></i><span>Уул уурхайн өгөгдлийн домэйн</span></div>
+   <div class="memory-item"><i class="dot"></i><span>Supabase сургалтын сангийн интеграц хүлээгдэж байна</span></div>
+  </section>
+  <section class="panel"><h3>◈ Системийн мэдэгдэл</h3><div class="muted" id="notice" style="font-size:11px">HUD preview амжилттай ачааллаа. AI backend холболт хийгдээгүй байна.</div></section>
+ </aside>
+</main>
+<div class="footer">PANDA · LIVING HUD CONCEPT · EXISTING DATA WORKFLOWS ARE NOT MODIFIED</div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+(function(){
+ const $=id=>document.getElementById(id);
+ const wave=$('wave');
+ for(let i=0;i<48;i++){const bar=document.createElement('span');bar.style.height=(4+Math.random()*12)+'px';wave.appendChild(bar)}
+ function clock(){const d=new Date();$('clock').textContent=d.toLocaleDateString('mn-MN',{year:'numeric',month:'short',day:'numeric'})+' · '+d.toLocaleTimeString('mn-MN',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+ clock();setInterval(clock,1000);
+ let state='idle',recognition=null,toastTimer;
+ function setState(next,message){state=next;$('coreWrap').className='core-wrap '+(next==='idle'?'':next);$('voicebar').classList.toggle('listening',next==='listening');$('voiceStatus').textContent=next.toUpperCase();$('stateText').textContent=message||({idle:'Тайван горим · Таныг хүлээж байна',listening:'Сонсож байна · Яриарай',thinking:'Боловсруулж байна · Түр хүлээнэ үү',speaking:'Дуу хоолой идэвхтэй'}[next]);}
+ function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2600)}
+ function speak(text){if(!('speechSynthesis'in window)){toast('Энэ browser дуу гаргах боломжгүй байна');return}setState('speaking','PANDA ярьж байна');const u=new SpeechSynthesisUtterance(text);u.lang='mn-MN';u.rate=.96;u.onend=()=>setState('idle');u.onerror=()=>setState('idle');speechSynthesis.cancel();speechSynthesis.speak(u)}
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ $('mic').addEventListener('click',()=>{
+  if(state==='listening'){if(recognition)recognition.stop();return}
+  if(!SpeechRecognition){toast('Дуу танихад Chrome эсвэл Edge ашиглана уу');$('caption').textContent='Speech Recognition энэ browser-д дэмжигдэхгүй байна';return}
+  try{recognition=new SpeechRecognition();recognition.lang='mn-MN';recognition.interimResults=true;recognition.continuous=false;
+   recognition.onstart=()=>{setState('listening');$('mic').classList.add('active');$('caption').textContent='Таны яриаг сонсож байна…'};
+   recognition.onresult=e=>{let text='';for(let i=e.resultIndex;i<e.results.length;i++)text+=e.results[i][0].transcript;$('caption').textContent=text};
+   recognition.onerror=e=>{toast('Микрофоны алдаа: '+e.error);setState('idle');$('mic').classList.remove('active')};
+   recognition.onend=()=>{const transcript=$('caption').textContent;setState('thinking','Дууны оролт бүртгэгдлээ');$('mic').classList.remove('active');$('notice').textContent='Танигдсан текст: '+transcript+' · Энэ preview-д AI backend холбогдоогүй.';setTimeout(()=>setState('idle'),900)};
+   recognition.start();
+  }catch(e){toast('Микрофоныг эхлүүлж чадсангүй');setState('idle')}
+ });
+ $('sound').addEventListener('click',()=>speak('Сайн байна уу. Би PANDA байна. Би одоогоор туршилтын интерфэйс дээр ажиллаж байна.'));
+ document.querySelectorAll('[data-action]').forEach(btn=>btn.addEventListener('click',()=>{const name=btn.dataset.action;toast(name+' — үндсэн системтэй холболт дараагийн шатанд хийгдэнэ');$('notice').textContent=name+' үйлдэл сонгогдлоо. Энэ preview-д бодит өгөгдөл өөрчлөхгүй.';setState('thinking',name+' сонгогдлоо');setTimeout(()=>setState('idle'),1100)}));
+ setInterval(()=>{if(state==='idle'){$('coreWrap').style.setProperty('--pulse',String(Math.random()))}},2400);
+})();
+</script>
+</body>
+</html>
