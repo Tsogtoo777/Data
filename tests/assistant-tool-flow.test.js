@@ -167,11 +167,22 @@ test('agent loop clamps the configured maximum to two tool calls', async () => {
   const flow = createReportToolFlow(options(
     async () => {
       requestCount += 1;
-      return response({ role: 'assistant', content: null, tool_calls: [toolCall('call-' + requestCount, Object.assign({}, args, { date_from: '2026-10-01', date_to: '2026-10-31' }))] });
+      const ranges = [
+        ['2026-12-01', '2026-12-28'],
+        ['2026-11-01', '2026-11-30'],
+        ['2026-10-01', '2026-10-31']
+      ];
+      const range = ranges[Math.min(requestCount - 1, ranges.length - 1)];
+      return response({
+        role: 'assistant',
+        content: null,
+        tool_calls: [toolCall('call-' + requestCount, Object.assign({}, args, { date_from: range[0], date_to: range[1] }))]
+      });
     },
     async () => ({ kind: 'production_summary', answer: '12 м', metrics: [], rows: [] }),
     { maxToolCalls: 99 }
   ));
-  await assert.rejects(() => flow.run(), /repeated the same report request/i);
+  const result = await flow.run();
+  assert.equal(result.answer, '12 м');
   assert.equal(requestCount, 2);
 });
