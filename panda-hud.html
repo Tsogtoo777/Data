@@ -47,6 +47,15 @@ button{font:inherit;color:inherit;cursor:pointer}.shell{max-width:1600px;min-hei
 @media(max-width:700px){.shell{padding:14px 12px 22px}.top{align-items:flex-start}.top-right{gap:8px;flex-direction:column;align-items:flex-end;font-size:10px}.brand strong{font-size:17px}.layout{display:flex;flex-direction:column;min-height:0}.center{order:-1;min-height:640px}.left,.right{display:grid;grid-template-columns:1fr 1fr}.panel{padding:13px}.core-wrap{width:min(82%,360px);height:390px;min-height:0}.core-label strong{font-size:22px}.voicebar{width:88%}.right{grid-column:auto}}
 @media(max-width:430px){.left,.right{grid-template-columns:1fr}.center{min-height:640px}.center:before{width:88%}.center:after{width:70%}.core-wrap{width:88%;height:350px}.top-right .clock{display:none}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
+
+/* Real-time 3D humanoid avatar */
+#avatar3d{position:relative;z-index:2;width:100%;height:100%;display:block;touch-action:pan-y;outline:0}
+.avatar-fallback{display:none;position:absolute;z-index:2;font-size:clamp(120px,24vw,210px);filter:drop-shadow(0 0 35px #54cfff)}
+.core-wrap.no-webgl #avatar3d{display:none}.core-wrap.no-webgl .avatar-fallback{display:block}
+.core-wrap.listening .avatar-halo{filter:blur(28px);opacity:1}
+.core-wrap.speaking .avatar-ring{box-shadow:0 0 20px #69e5ff88}
+@media(prefers-reduced-motion:reduce){#avatar3d{animation:none!important}}
+
 </style>
 </head>
 <body>
@@ -75,44 +84,7 @@ button{font:inherit;color:inherit;cursor:pointer}.shell{max-width:1600px;min-hei
  <section class="center" id="center">
   <div class="core-wrap" id="coreWrap" aria-label="PANDA хүн дүрст AI туслах">
    <div class="avatar-halo"></div><div class="avatar-ring"></div><div class="avatar-ring two"></div>
-   <svg class="avatar-art" viewBox="0 0 420 500" role="img" aria-label="PANDA digital humanoid avatar">
-    <defs>
-     <linearGradient id="suit" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e5faff"/><stop offset=".42" stop-color="#789bc5"/><stop offset=".72" stop-color="#182d55"/><stop offset="1" stop-color="#071329"/></linearGradient>
-     <linearGradient id="skin" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe5df"/><stop offset=".55" stop-color="#e8b6ad"/><stop offset="1" stop-color="#9b7183"/></linearGradient>
-     <linearGradient id="hair" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#263a69"/><stop offset=".48" stop-color="#10172f"/><stop offset="1" stop-color="#536da9"/></linearGradient>
-     <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9df7ff"/><stop offset=".5" stop-color="#45baff"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
-     <filter id="glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-    </defs>
-    <ellipse cx="210" cy="462" rx="145" ry="18" fill="#35bfff" opacity=".16"/>
-    <path d="M58 474 Q65 380 128 354 L165 334 255 334 292 354 Q355 382 362 474Z" fill="url(#suit)" stroke="#65dfff" stroke-width="3"/>
-    <path d="M150 348 L210 420 270 348 251 474 169 474Z" fill="#0a1934" stroke="#8cecff" stroke-width="2"/>
-    <path d="M177 347 L210 390 243 347" fill="none" stroke="#b8f8ff" stroke-width="5"/>
-    <path d="M188 407 Q210 390 232 407 L226 438 194 438Z" fill="#112a50" stroke="#6fe8ff" stroke-width="2"/>
-    <circle cx="210" cy="418" r="12" fill="#e8faff" stroke="#56dfff" stroke-width="3" filter="url(#glow)"/>
-    <path d="M94 385 L65 446 M326 385 L355 446" stroke="#8cecff" stroke-width="5" stroke-linecap="round"/>
-    <path d="M130 130 Q105 34 210 28 Q323 28 302 155 L322 310 Q300 370 270 373 L270 258 145 258 145 373 Q104 355 93 300Z" fill="url(#hair)" stroke="#526da5" stroke-width="3"/>
-    <path d="M132 164 Q126 89 210 83 Q293 82 289 167 L277 262 Q263 321 210 329 Q156 321 143 262Z" fill="url(#skin)" stroke="#ffc8d0" stroke-width="2"/>
-    <path d="M128 170 Q112 66 208 53 Q303 51 294 172 Q265 129 245 112 Q203 145 136 140Z" fill="url(#hair)"/>
-    <path d="M131 154 Q106 216 125 321 Q94 304 87 235 Q81 155 128 112Z" fill="url(#hair)"/>
-    <path d="M291 151 Q324 211 298 323 Q334 292 337 224 Q338 154 294 111Z" fill="url(#hair)"/>
-    <path d="M153 192 Q174 177 191 191" fill="none" stroke="#6b526c" stroke-width="5" stroke-linecap="round"/>
-    <path d="M229 191 Q249 177 268 192" fill="none" stroke="#6b526c" stroke-width="5" stroke-linecap="round"/>
-    <ellipse class="eye-glow" cx="176" cy="211" rx="12" ry="8" fill="#172b4c"/><ellipse class="eye-glow" cx="247" cy="211" rx="12" ry="8" fill="#172b4c"/>
-    <circle cx="179" cy="209" r="3" fill="#d8fbff"/><circle cx="250" cy="209" r="3" fill="#d8fbff"/>
-    <path d="M207 219 Q199 238 210 240" fill="none" stroke="#bd8b91" stroke-width="3" stroke-linecap="round"/>
-    <path class="mouth-glow" d="M190 258 Q210 270 230 258" fill="none" stroke="#9e526f" stroke-width="4" stroke-linecap="round"/>
-    <path d="M154 277 Q210 303 266 277" fill="none" stroke="#f6b5bf" stroke-width="2" opacity=".7"/>
-    <path d="M119 159 Q95 159 99 202 Q101 234 126 230" fill="none" stroke="url(#neon)" stroke-width="10" stroke-linecap="round" filter="url(#glow)"/>
-    <path d="M301 159 Q325 159 321 202 Q319 234 294 230" fill="none" stroke="url(#neon)" stroke-width="10" stroke-linecap="round" filter="url(#glow)"/>
-    <rect x="94" y="180" width="25" height="48" rx="12" fill="#122c54" stroke="#7deaff" stroke-width="3"/>
-    <rect x="301" y="180" width="25" height="48" rx="12" fill="#122c54" stroke="#7deaff" stroke-width="3"/>
-    <path d="M176 92 Q210 72 247 93" fill="none" stroke="#a6f5ff" stroke-width="3" filter="url(#glow)"/>
-    <circle cx="210" cy="66" r="18" fill="#122b50" stroke="#75eaff" stroke-width="3"/><path d="M199 68 Q210 55 221 68 Q210 82 199 68Z" fill="#e9fbff"/>
-    <path d="M150 355 L129 389 149 445 178 462 168 377Z M270 355 L291 389 271 445 242 462 252 377Z" fill="#9ec8e4" opacity=".55" stroke="#8eeeff" stroke-width="2"/>
-    <path d="M183 463 L210 481 237 463" fill="none" stroke="#7deaff" stroke-width="4"/>
-    <text x="210" y="452" text-anchor="middle" fill="#bdf8ff" font-size="12" font-weight="700" letter-spacing="3">PANDA</text>
-    <path d="M140 135 Q115 235 140 331 M280 135 Q305 235 280 331" fill="none" stroke="#81eaff" stroke-width="2" opacity=".65"/>
-   </svg>
+   <canvas id="avatar3d" aria-label="PANDA 3D хүн дүрст AI туслах"></canvas><div class="avatar-fallback" aria-hidden="true">🤖</div>
   </div>
   <div class="core-label"><strong>PANDA</strong><small>NEURAL CORE · DIGITAL COMPANION</small></div>
   <div class="status-line"><i></i><span id="stateText">Тайван горим · Таныг хүлээж байна</span></div>
@@ -146,9 +118,9 @@ button{font:inherit;color:inherit;cursor:pointer}.shell{max-width:1600px;min-hei
  function clock(){const d=new Date();$('clock').textContent=d.toLocaleDateString('mn-MN',{year:'numeric',month:'short',day:'numeric'})+' · '+d.toLocaleTimeString('mn-MN',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
  clock();setInterval(clock,1000);
  let state='idle',recognition=null,toastTimer;
- function setState(next,message){state=next;$('coreWrap').className='core-wrap '+(next==='idle'?'':next);$('voicebar').classList.toggle('listening',next==='listening');$('voiceStatus').textContent=next.toUpperCase();$('stateText').textContent=message||({idle:'Тайван горим · Таныг хүлээж байна',listening:'Сонсож байна · Яриарай',thinking:'Боловсруулж байна · Түр хүлээнэ үү',speaking:'Дуу хоолой идэвхтэй'}[next]);}
+ function setState(next,message){state=next;$('coreWrap').className='core-wrap '+(next==='idle'?'':next);window.PANDA3D?.setState(next);$('voicebar').classList.toggle('listening',next==='listening');$('voiceStatus').textContent=next.toUpperCase();$('stateText').textContent=message||({idle:'Тайван горим · Таныг хүлээж байна',listening:'Сонсож байна · Яриарай',thinking:'Боловсруулж байна · Түр хүлээнэ үү',speaking:'Дуу хоолой идэвхтэй'}[next]);}
  function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2600)}
- function speak(text){if(!('speechSynthesis'in window)){toast('Энэ browser дуу гаргах боломжгүй байна');return}setState('speaking','PANDA ярьж байна');const u=new SpeechSynthesisUtterance(text);u.lang='mn-MN';u.rate=.96;u.onend=()=>setState('idle');u.onerror=()=>setState('idle');speechSynthesis.cancel();speechSynthesis.speak(u)}
+ function speak(text){if(!('speechSynthesis'in window)){toast('Энэ browser дуу гаргах боломжгүй байна');return}const u=new SpeechSynthesisUtterance(text);u.lang='mn-MN';u.rate=.96;u.onstart=()=>setState('speaking','PANDA ярьж байна');u.onboundary=()=>window.PANDA3D?.pulseMouth();u.onend=()=>setState('idle');u.onerror=()=>setState('idle');speechSynthesis.cancel();speechSynthesis.speak(u)}
  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
  $('mic').addEventListener('click',()=>{
   if(state==='listening'){if(recognition)recognition.stop();return}
@@ -165,6 +137,98 @@ button{font:inherit;color:inherit;cursor:pointer}.shell{max-width:1600px;min-hei
  document.querySelectorAll('[data-action]').forEach(btn=>btn.addEventListener('click',()=>{const name=btn.dataset.action;toast(name+' — үндсэн системтэй холболт дараагийн шатанд хийгдэнэ');$('notice').textContent=name+' үйлдэл сонгогдлоо. Энэ preview-д бодит өгөгдөл өөрчлөхгүй.';setState('thinking',name+' сонгогдлоо');setTimeout(()=>setState('idle'),1100)}));
  setInterval(()=>{if(state==='idle'){$('coreWrap').style.setProperty('--pulse',String(Math.random()))}},2400);
 })();
+</script>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from "three";
+const canvas=document.getElementById("avatar3d");
+if(canvas){
+ try{
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(31,1,.1,100);camera.position.set(0,.15,8.1);
+  const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:"low-power"});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+  scene.add(new THREE.HemisphereLight(0xc7edff,0x18203c,2.15));
+  const key=new THREE.PointLight(0x55caff,48,12);key.position.set(-3,3,4);scene.add(key);
+  const fill=new THREE.PointLight(0x9d7cff,32,10);fill.position.set(3,1,2);scene.add(fill);
+  const rim=new THREE.PointLight(0x39eaff,38,10);rim.position.set(0,2,-3);scene.add(rim);
+  const skin=new THREE.MeshPhysicalMaterial({color:0xe8b9ad,roughness:.48,clearcoat:.12});
+  const blush=new THREE.MeshStandardMaterial({color:0xc98f89,roughness:.6});
+  const hair=new THREE.MeshStandardMaterial({color:0x11182c,roughness:.26,metalness:.22});
+  const hairHi=new THREE.MeshStandardMaterial({color:0x344b79,roughness:.25,metalness:.28});
+  const suit=new THREE.MeshPhysicalMaterial({color:0x172c49,metalness:.68,roughness:.28,clearcoat:.75});
+  const cyan=new THREE.MeshStandardMaterial({color:0x42d9ff,emissive:0x087cff,emissiveIntensity:1.35,metalness:.4});
+  const eyeWhite=new THREE.MeshStandardMaterial({color:0xf7fbff,roughness:.2});
+  const iris=new THREE.MeshStandardMaterial({color:0x38cfff,emissive:0x087cff,emissiveIntensity:.7});
+  const pupilMat=new THREE.MeshStandardMaterial({color:0x10172c});
+  const avatar=new THREE.Group();scene.add(avatar);
+  const head=new THREE.Group();head.position.y=1.13;avatar.add(head);
+  function ball(parent,material,p,s,detail=32){const m=new THREE.Mesh(new THREE.SphereGeometry(1,detail,Math.max(16,detail>>1)),material);m.position.set(...p);m.scale.set(...s);parent.add(m);return m}
+  function tube(parent,material,a,b,r){const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),delta=end.clone().sub(start);const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,delta.length(),12),material);m.position.copy(start.add(end).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());parent.add(m);return m}
+  // Neck and shoulders, shaped as a compact futuristic uniform.
+  ball(avatar,skin,[0,.18,0],[.23,.36,.23]);
+  ball(avatar,suit,[0,-.43,0],[1.02,.72,.48]);
+  ball(avatar,suit,[-.69,-.3,0],[.38,.46,.4]);ball(avatar,suit,[.69,-.3,0],[.38,.46,.4]);
+  ball(avatar,cyan,[0,-.42,.46],[.105,.105,.035]);
+  // Face, ears and layered hair.
+  ball(head,skin,[0,0,0],[.75,.91,.6],48);
+  ball(head,blush,[0,-.49,.13],[.42,.31,.45],32);
+  ball(head,hair,[0,.48,-.04],[.8,.61,.65],40);
+  ball(head,hair,[0,.23,.45],[.75,.43,.23],40);
+  for(const side of [-1,1]){
+   const lock=ball(head,hair,[side*.66,-.1,-.02],[.2,.84,.22],24);lock.rotation.z=-side*.13;
+   const streak=ball(head,hairHi,[side*.7,-.23,.13],[.065,.58,.105],20);streak.rotation.z=-side*.12;
+   ball(head,skin,[side*.75,-.02,.02],[.12,.18,.1],20);
+   ball(head,suit,[side*.82,.05,.02],[.19,.28,.21],24);
+   ball(head,cyan,[side*.84,.05,.205],[.12,.18,.035],24);
+   ball(head,pupilMat,[side*.84,.05,.232],[.07,.11,.02],16);
+   const brow=ball(head,hair,[side*.3,.27,.53],[.19,.05,.04],20);brow.rotation.z=side*.1;
+  }
+  for(let n=-2;n<=2;n++){const fringe=ball(head,hairHi,[n*.19,.56+Math.abs(n)*-.035,.46],[.105,.36,.115],20);fringe.rotation.z=-n*.16}
+  const eyes=[];
+  for(const x of [-.29,.29]){
+   const eye=new THREE.Group();eye.position.set(x,.015,.55);head.add(eye);
+   const sclera=ball(eye,eyeWhite,[0,0,0],[.18,.112,.07],24);
+   const irisBall=ball(eye,iris,[0,-.004,.06],[.075,.08,.025],20);
+   ball(eye,pupilMat,[0,-.004,.081],[.033,.048,.014],16);
+   ball(eye,eyeWhite,[-.025,.026,.095],[.02,.02,.009],12);
+   const lid=ball(eye,skin,[0,.102,.02],[.195,.018,.075],20);
+   eyes.push({sclera,irisBall,lid});
+  }
+  ball(head,blush,[0,-.18,.6],[.075,.105,.075],20);
+  const mouth=ball(head,pupilMat,[0,-.38,.59],[.12,.018,.022],20);
+  const lip=ball(head,blush,[0,-.414,.595],[.09,.014,.018],16);
+  const band=new THREE.Mesh(new THREE.TorusGeometry(.69,.055,10,48,Math.PI),suit);band.position.set(0,.42,-.03);band.rotation.z=Math.PI;head.add(band);
+  // Chest emblem.
+  ball(avatar,cyan,[0,-.5,.47],[.14,.14,.04],24);ball(avatar,eyeWhite,[0,-.5,.51],[.065,.065,.018],16);
+  let state="idle",blink=0,nextBlink=2,mouthPulse=0;
+  const timer=new THREE.Clock(),reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function resize(){const w=canvas.clientWidth||360,h=canvas.clientHeight||420;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+  new ResizeObserver(resize).observe(canvas);resize();
+  window.PANDA3D={setState(next){state=next},pulseMouth(){mouthPulse=Math.max(mouthPulse,.9)}};
+  function animate(){
+   requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.04),t=timer.elapsedTime;
+   const movement=reduced?0:1;
+   avatar.position.y=Math.sin(t*1.25)*.035*movement;
+   avatar.rotation.y=Math.sin(t*.38)*.065*movement;
+   head.rotation.y=Math.sin(t*.65)*.04*movement+(state==="listening"?.08:0);
+   head.rotation.z=Math.sin(t*.5)*.022*movement+(state==="thinking"?.07:0);
+   head.position.y=1.13+Math.sin(t*1.25)*.015*movement;
+   if(!reduced&&t>nextBlink){blink=1;nextBlink=t+3.2+Math.random()*2.1}
+   blink=Math.max(0,blink-dt*7);const open=1-Math.min(1,blink);
+   for(const e of eyes){e.sclera.scale.y=.112*Math.max(.08,open);e.irisBall.visible=open>.2;e.lid.position.y=.102-(1-open)*.05;e.lid.scale.y=.018+(1-open)*.105}
+   if(state==="speaking")mouthPulse=Math.max(mouthPulse,.25+Math.abs(Math.sin(t*12))*.7);
+   else mouthPulse=Math.max(0,mouthPulse-dt*4.5);
+   mouth.scale.y=.018+mouthPulse*.09;mouth.scale.x=.12+mouthPulse*.02;lip.position.y=-.414-mouthPulse*.035;
+   cyan.emissiveIntensity=state==="listening"?2.5:state==="speaking"?2.1:state==="thinking"?1.55:1.15;
+   renderer.render(scene,camera);
+  }
+  animate();
+ }catch(error){canvas.closest(".core-wrap")?.classList.add("no-webgl");console.warn("PANDA 3D fallback:",error)}
+}
 </script>
 </body>
 </html>
