@@ -141,10 +141,10 @@ button{font:inherit;color:inherit;cursor:pointer}.shell{max-width:1600px;min-hei
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
 <script type="module">
-import * as THREE from "three";
 const canvas=document.getElementById("avatar3d");
 if(canvas){
  try{
+  const THREE=await import("three");
   const scene=new THREE.Scene();
   const camera=new THREE.PerspectiveCamera(31,1,.1,100);camera.position.set(0,.15,8.1);
   const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:"low-power"});
