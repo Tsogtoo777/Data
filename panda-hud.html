@@ -21,15 +21,17 @@ button{font:inherit;color:inherit;cursor:pointer}.shell{max-width:1600px;min-hei
 .center{min-height:680px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;border:1px solid rgba(105,174,255,.1);border-radius:22px;background:radial-gradient(ellipse at 50% 44%,rgba(45,113,184,.15),transparent 52%)}
 .center:before,.center:after{content:"";position:absolute;width:min(76%,560px);aspect-ratio:1;border:1px solid rgba(89,194,255,.14);border-radius:50%;box-shadow:0 0 50px #3abaff0c,inset 0 0 45px #3abaff0a;animation:rotate 42s linear infinite}
 .center:after{width:min(62%,440px);border-style:dashed;border-color:rgba(167,139,250,.2);animation:rotate 55s linear infinite reverse}
-.core-wrap{width:min(66%,390px);aspect-ratio:1;position:relative;display:grid;place-items:center;z-index:2;filter:drop-shadow(0 0 28px #4acfff2b)}
-.core{width:66%;aspect-ratio:1;border-radius:50%;position:relative;display:grid;place-items:center;background:radial-gradient(circle at 35% 28%,#9ef5ff 0,#3eabd7 8%,#1b4779 28%,#111d3c 57%,#080e20 72%);box-shadow:0 0 25px #56d8ff99,0 0 75px #398aff4d,inset 0 0 28px #b4f5ff55;animation:breathe 4.8s ease-in-out infinite}
-.core:before{content:"";position:absolute;inset:-12%;border-radius:50%;border:2px solid transparent;border-top-color:#78eaff;border-bottom-color:#a78bfa;filter:drop-shadow(0 0 8px #60dfff);animation:rotate 8s linear infinite}
-.core:after{content:"";position:absolute;inset:9%;border-radius:50%;border:1px solid #9deaff88;box-shadow:inset 0 0 24px #69dfff44}
-.face{width:55%;height:47%;position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18%;transform:translateY(3%)}
-.eyes{display:flex;justify-content:space-between;width:82%;gap:25%}.eye{width:22%;height:14px;border-radius:50% 50% 45% 45%;background:#c8fbff;box-shadow:0 0 12px #8af2ff,0 0 26px #42d9ff;animation:blink 5.6s infinite;transform-origin:center}
-.mouth{width:25%;height:5px;border-radius:0 0 12px 12px;background:#baf8ff;box-shadow:0 0 10px #66e6ff;transition:height .15s}
-.core-wrap.speaking .mouth{height:17px;animation:talk .22s ease-in-out infinite alternate}.core-wrap.listening .core{box-shadow:0 0 34px #57e6b1,0 0 100px #57e6b166,inset 0 0 30px #b4f5ff66}.core-wrap.thinking .core:before{animation-duration:2s;border-top-color:#a78bfa}
-.orbit{position:absolute;inset:0;border:1px solid #67dfff55;border-radius:50%;transform:rotateX(70deg) rotateZ(-18deg);animation:rotate 13s linear infinite}.orbit.two{inset:12%;transform:rotateX(70deg) rotateZ(55deg);animation-duration:18s;animation-direction:reverse;border-color:#a78bfa55}
+.core-wrap{width:min(76%,430px);height:min(64vh,490px);min-height:330px;position:relative;display:grid;place-items:center;z-index:2;filter:drop-shadow(0 0 30px #4acfff40)}
+.avatar-art{width:100%;height:100%;overflow:visible;animation:avatarFloat 5s ease-in-out infinite;filter:drop-shadow(0 12px 28px #39aaff38)}
+.avatar-halo{position:absolute;width:76%;height:76%;top:10%;border-radius:50%;background:radial-gradient(ellipse,#3b9eff36 0%,#8d69ff18 42%,transparent 72%);filter:blur(22px);animation:breathe 4.8s ease-in-out infinite}
+.avatar-ring{position:absolute;width:84%;height:84%;top:6%;border:1px solid #67dfff55;border-radius:50%;transform:rotateX(68deg);animation:rotate 18s linear infinite}
+.avatar-ring.two{width:70%;height:70%;top:12%;border-style:dashed;border-color:#a78bfa66;animation-duration:25s;animation-direction:reverse}
+.avatar-art .eye-glow{animation:blink 5.6s infinite;transform-origin:center}
+.avatar-art .mouth-glow{transform-origin:center;transition:transform .2s}
+.core-wrap.speaking .avatar-art .mouth-glow{animation:talk 0.22s ease-in-out infinite alternate}
+.core-wrap.listening .avatar-halo{background:radial-gradient(ellipse,#57e6b166 0%,#3b9eff24 48%,transparent 72%)}
+.core-wrap.thinking .avatar-ring{border-color:#b49aff;animation-duration:4s}
+.orbit{display:none}
 .core-label{z-index:3;text-align:center;margin-top:22px}.core-label strong{font-size:26px;letter-spacing:7px;text-shadow:0 0 20px #5ddfff77}.core-label small{display:block;color:var(--muted);letter-spacing:2px;font-size:10px;margin-top:5px}
 .status-line{z-index:3;display:flex;align-items:center;gap:8px;margin-top:18px;color:#b7d7f7;font-size:12px}.status-line i{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
 .voicebar{z-index:3;width:min(78%,500px);display:flex;align-items:center;gap:12px;margin-top:22px;padding:11px 14px;border:1px solid #5bcfff44;background:#09152bc9;border-radius:15px}
@@ -40,10 +42,10 @@ button{font:inherit;color:inherit;cursor:pointer}.shell{max-width:1600px;min-hei
 .memory-item{display:flex;gap:9px;align-items:flex-start;padding:8px 0;border-bottom:1px solid rgba(105,174,255,.09);font-size:11px}.memory-item:last-child{border:0}.dot{width:7px;height:7px;flex:0 0 7px;border-radius:50%;margin-top:5px;background:var(--violet);box-shadow:0 0 9px currentColor}
 .footer{margin-top:auto;padding-top:12px;text-align:center;color:#61728f;font-size:10px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;pointer-events:none;padding:11px 16px;background:#142746;border:1px solid #65dfff66;border-radius:12px;color:#eaf8ff;z-index:10;transition:.25s}.toast.show{opacity:1;transform:translate(-50%,0)}
-@keyframes rotate{to{transform:rotate(360deg)}}@keyframes breathe{0%,100%{transform:scale(.97);filter:brightness(.95)}50%{transform:scale(1.035);filter:brightness(1.18)}}@keyframes blink{0%,44%,48%,100%{transform:scaleY(1)}46%{transform:scaleY(.08)}}@keyframes talk{from{transform:scaleY(.55)}to{transform:scaleY(1.9)}}@keyframes wave{to{height:27px;opacity:1}}
+@keyframes rotate{to{transform:rotate(360deg)}}@keyframes avatarFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}@keyframes breathe{0%,100%{transform:scale(.97);filter:brightness(.95)}50%{transform:scale(1.035);filter:brightness(1.18)}}@keyframes blink{0%,44%,48%,100%{transform:scaleY(1)}46%{transform:scaleY(.08)}}@keyframes talk{from{transform:scaleY(.55)}to{transform:scaleY(1.9)}}@keyframes wave{to{height:27px;opacity:1}}
 @media(max-width:1050px){.layout{grid-template-columns:220px minmax(320px,1fr)}.right{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}.center{min-height:600px}}
-@media(max-width:700px){.shell{padding:14px 12px 22px}.top{align-items:flex-start}.top-right{gap:8px;flex-direction:column;align-items:flex-end;font-size:10px}.brand strong{font-size:17px}.layout{display:flex;flex-direction:column;min-height:0}.center{order:-1;min-height:570px}.left,.right{display:grid;grid-template-columns:1fr 1fr}.panel{padding:13px}.core-wrap{width:min(72%,330px)}.core-label strong{font-size:22px}.voicebar{width:88%}.right{grid-column:auto}}
-@media(max-width:430px){.left,.right{grid-template-columns:1fr}.center{min-height:520px}.center:before{width:88%}.center:after{width:70%}.core-wrap{width:78%}.top-right .clock{display:none}}
+@media(max-width:700px){.shell{padding:14px 12px 22px}.top{align-items:flex-start}.top-right{gap:8px;flex-direction:column;align-items:flex-end;font-size:10px}.brand strong{font-size:17px}.layout{display:flex;flex-direction:column;min-height:0}.center{order:-1;min-height:570px}.left,.right{display:grid;grid-template-columns:1fr 1fr}.panel{padding:13px}.core-wrap{width:min(82%,360px);height:390px;min-height:0}.core-label strong{font-size:22px}.voicebar{width:88%}.right{grid-column:auto}}
+@media(max-width:430px){.left,.right{grid-template-columns:1fr}.center{min-height:520px}.center:before{width:88%}.center:after{width:70%}.core-wrap{width:88%;height:350px}.top-right .clock{display:none}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
 </style>
 </head>
@@ -52,7 +54,7 @@ button{font:inherit;color:inherit;cursor:pointer}.shell{max-width:1600px;min-hei
 <div class="shell">
 <header class="top">
  <div class="brand"><div class="mark">🐼</div><div><strong>PANDA</strong><small>Personal AI · Neural Interface</small></div></div>
- <div class="top-right"><span class="online"><i></i> SYSTEM ONLINE</span><span class="clock" id="clock"></span><span>HUD PREVIEW · v0.1</span></div>
+ <div class="top-right"><span class="online"><i></i> INTERFACE ONLINE</span><span class="clock" id="clock"></span><span>PRODUCTION · v1.0</span></div>
 </header>
 <main class="layout">
  <aside class="col left">
@@ -61,8 +63,8 @@ button{font:inherit;color:inherit;cursor:pointer}.shell{max-width:1600px;min-hei
    <div class="metric"><span>Дуу хоолой</span><b id="voiceStatus">IDLE</b></div><div class="metric"><span>Санах ой</span><b>READY</b></div>
   </section>
   <section class="panel"><h3>◈ Ажлын орчин</h3>
-   <div class="metric"><span>Техник бүртгэл</span><b>DATA</b></div><div class="metric"><span>Тайлангийн систем</span><b>READY</b></div><div class="metric"><span>Уул уурхайн өгөгдөл</span><b>CONNECTED*</b></div>
-   <p class="muted" style="font-size:10px;margin:10px 0 0">*Холболтын бодит төлөвийг backend интеграцийн дараа харуулна.</p>
+   <div class="metric"><span>Техник бүртгэл</span><b>DATA</b></div><div class="metric"><span>Тайлангийн систем</span><b>READY</b></div><div class="metric"><span>Уул уурхайн өгөгдөл</span><b>NOT LINKED</b></div>
+   <p class="muted" style="font-size:10px;margin:10px 0 0">DATA backend холболт дараагийн шатанд хийгдэнэ.</p>
   </section>
   <section class="panel"><h3>◈ Системийн ачаалал</h3>
    <div class="metric"><span>Interface</span><b>ACTIVE</b></div><div class="meter"><i style="--w:82%"></i></div>
@@ -71,7 +73,47 @@ button{font:inherit;color:inherit;cursor:pointer}.shell{max-width:1600px;min-hei
   </section>
  </aside>
  <section class="center" id="center">
-  <div class="core-wrap" id="coreWrap"><div class="orbit"></div><div class="orbit two"></div><div class="core"><div class="face"><div class="eyes"><i class="eye"></i><i class="eye"></i></div><i class="mouth" id="mouth"></i></div></div></div>
+  <div class="core-wrap" id="coreWrap" aria-label="PANDA хүн дүрст AI туслах">
+   <div class="avatar-halo"></div><div class="avatar-ring"></div><div class="avatar-ring two"></div>
+   <svg class="avatar-art" viewBox="0 0 420 500" role="img" aria-label="PANDA digital humanoid avatar">
+    <defs>
+     <linearGradient id="suit" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e5faff"/><stop offset=".42" stop-color="#789bc5"/><stop offset=".72" stop-color="#182d55"/><stop offset="1" stop-color="#071329"/></linearGradient>
+     <linearGradient id="skin" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe5df"/><stop offset=".55" stop-color="#e8b6ad"/><stop offset="1" stop-color="#9b7183"/></linearGradient>
+     <linearGradient id="hair" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#263a69"/><stop offset=".48" stop-color="#10172f"/><stop offset="1" stop-color="#536da9"/></linearGradient>
+     <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9df7ff"/><stop offset=".5" stop-color="#45baff"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
+     <filter id="glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+    <ellipse cx="210" cy="462" rx="145" ry="18" fill="#35bfff" opacity=".16"/>
+    <path d="M58 474 Q65 380 128 354 L165 334 255 334 292 354 Q355 382 362 474Z" fill="url(#suit)" stroke="#65dfff" stroke-width="3"/>
+    <path d="M150 348 L210 420 270 348 251 474 169 474Z" fill="#0a1934" stroke="#8cecff" stroke-width="2"/>
+    <path d="M177 347 L210 390 243 347" fill="none" stroke="#b8f8ff" stroke-width="5"/>
+    <path d="M188 407 Q210 390 232 407 L226 438 194 438Z" fill="#112a50" stroke="#6fe8ff" stroke-width="2"/>
+    <circle cx="210" cy="418" r="12" fill="#e8faff" stroke="#56dfff" stroke-width="3" filter="url(#glow)"/>
+    <path d="M94 385 L65 446 M326 385 L355 446" stroke="#8cecff" stroke-width="5" stroke-linecap="round"/>
+    <path d="M130 130 Q105 34 210 28 Q323 28 302 155 L322 310 Q300 370 270 373 L270 258 145 258 145 373 Q104 355 93 300Z" fill="url(#hair)" stroke="#526da5" stroke-width="3"/>
+    <path d="M132 164 Q126 89 210 83 Q293 82 289 167 L277 262 Q263 321 210 329 Q156 321 143 262Z" fill="url(#skin)" stroke="#ffc8d0" stroke-width="2"/>
+    <path d="M128 170 Q112 66 208 53 Q303 51 294 172 Q265 129 245 112 Q203 145 136 140Z" fill="url(#hair)"/>
+    <path d="M131 154 Q106 216 125 321 Q94 304 87 235 Q81 155 128 112Z" fill="url(#hair)"/>
+    <path d="M291 151 Q324 211 298 323 Q334 292 337 224 Q338 154 294 111Z" fill="url(#hair)"/>
+    <path d="M153 192 Q174 177 191 191" fill="none" stroke="#6b526c" stroke-width="5" stroke-linecap="round"/>
+    <path d="M229 191 Q249 177 268 192" fill="none" stroke="#6b526c" stroke-width="5" stroke-linecap="round"/>
+    <ellipse class="eye-glow" cx="176" cy="211" rx="12" ry="8" fill="#172b4c"/><ellipse class="eye-glow" cx="247" cy="211" rx="12" ry="8" fill="#172b4c"/>
+    <circle cx="179" cy="209" r="3" fill="#d8fbff"/><circle cx="250" cy="209" r="3" fill="#d8fbff"/>
+    <path d="M207 219 Q199 238 210 240" fill="none" stroke="#bd8b91" stroke-width="3" stroke-linecap="round"/>
+    <path class="mouth-glow" d="M190 258 Q210 270 230 258" fill="none" stroke="#9e526f" stroke-width="4" stroke-linecap="round"/>
+    <path d="M154 277 Q210 303 266 277" fill="none" stroke="#f6b5bf" stroke-width="2" opacity=".7"/>
+    <path d="M119 159 Q95 159 99 202 Q101 234 126 230" fill="none" stroke="url(#neon)" stroke-width="10" stroke-linecap="round" filter="url(#glow)"/>
+    <path d="M301 159 Q325 159 321 202 Q319 234 294 230" fill="none" stroke="url(#neon)" stroke-width="10" stroke-linecap="round" filter="url(#glow)"/>
+    <rect x="94" y="180" width="25" height="48" rx="12" fill="#122c54" stroke="#7deaff" stroke-width="3"/>
+    <rect x="301" y="180" width="25" height="48" rx="12" fill="#122c54" stroke="#7deaff" stroke-width="3"/>
+    <path d="M176 92 Q210 72 247 93" fill="none" stroke="#a6f5ff" stroke-width="3" filter="url(#glow)"/>
+    <circle cx="210" cy="66" r="18" fill="#122b50" stroke="#75eaff" stroke-width="3"/><path d="M199 68 Q210 55 221 68 Q210 82 199 68Z" fill="#e9fbff"/>
+    <path d="M150 355 L129 389 149 445 178 462 168 377Z M270 355 L291 389 271 445 242 462 252 377Z" fill="#9ec8e4" opacity=".55" stroke="#8eeeff" stroke-width="2"/>
+    <path d="M183 463 L210 481 237 463" fill="none" stroke="#7deaff" stroke-width="4"/>
+    <text x="210" y="452" text-anchor="middle" fill="#bdf8ff" font-size="12" font-weight="700" letter-spacing="3">PANDA</text>
+    <path d="M140 135 Q115 235 140 331 M280 135 Q305 235 280 331" fill="none" stroke="#81eaff" stroke-width="2" opacity=".65"/>
+   </svg>
+  </div>
   <div class="core-label"><strong>PANDA</strong><small>NEURAL CORE · DIGITAL COMPANION</small></div>
   <div class="status-line"><i></i><span id="stateText">Тайван горим · Таныг хүлээж байна</span></div>
   <div class="voicebar" id="voicebar"><button class="mic" id="mic" aria-label="Дуугаар ярих">🎙</button><div class="wave" id="wave"></div><button class="mic" id="sound" aria-label="Дуу">♫</button></div>
@@ -93,7 +135,7 @@ button{font:inherit;color:inherit;cursor:pointer}.shell{max-width:1600px;min-hei
   <section class="panel"><h3>◈ Системийн мэдэгдэл</h3><div class="muted" id="notice" style="font-size:11px">HUD preview амжилттай ачааллаа. AI backend холболт хийгдээгүй байна.</div></section>
  </aside>
 </main>
-<div class="footer">PANDA · LIVING HUD CONCEPT · EXISTING DATA WORKFLOWS ARE NOT MODIFIED</div>
+<div class="footer">PANDA · DIGITAL HUMANOID ASSISTANT · DATA BACKEND CONNECTION PENDING</div>
 </div>
 <div class="toast" id="toast"></div>
 <script>
