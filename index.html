@@ -6459,6 +6459,7 @@ window.renderOperatorRegistry=render;
  const reportByCard=new WeakMap();
  const feedbackByCard=new WeakMap();
  let assistantContext=null;
+ let conversationHistory=[];
  function safe(value){return esc(value==null?'':String(value));}
  function addUser(text){
   const node=document.createElement('div');
@@ -6544,11 +6545,17 @@ window.renderOperatorRegistry=render;
   try{
    if(typeof authContext!=='function'||typeof refreshDataSession!=='function')throw new Error('DATA нэвтрэлтийн мэдээлэл олдсонгүй. Дахин нэвтэрнэ үү.');
    const context=authContext(),session=await refreshDataSession(context);
-   const response=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},body:JSON.stringify({question:q,context:assistantContext})});
+   const response=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},body:JSON.stringify({question:q,context:assistantContext,conversation_history:conversationHistory})});
    const result=await response.json().catch(function(){return {};});
    if(!response.ok)throw new Error(result.error||'Туслахтай холбогдож чадсангүй.');
    if(Object.prototype.hasOwnProperty.call(result,'assistant_context'))assistantContext=result.assistant_context;
    const answer=String(result.answer||'Хариу ирсэнгүй.');
+   if(result.kind==='context_reset'){
+    assistantContext=null;conversationHistory=[];
+   }else if(['conversation','knowledge','clarification','unsupported'].includes(result.kind)){
+    conversationHistory.push({role:'user',content:q},{role:'assistant',content:answer});
+    conversationHistory=conversationHistory.slice(-8);
+   }
    addAssistant(answer,result.report||null,false,result.assistant_context||null,result.sources||null,q,result.parsed_filter||null);
   }catch(error){addAssistant(error&&error.message?error.message:'Асуултыг боловсруулах үед алдаа гарлаа.',null,true);}
   finally{const typing=root.querySelector('#aiTyping');if(typing)typing.remove();sendButton.disabled=false;sendButton.textContent='Асуух ↗';input.focus();}
