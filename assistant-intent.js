@@ -135,6 +135,7 @@ function normalizeConversationHistory(history) {
 }
 
 function buildUniversalIntentMessages(question, today, context, learningExamples, conversationHistory) {
+  const userPayload = {
     question: String(question == null ? '' : question).trim().slice(0, 1200),
     today: String(today == null ? '' : today),
     previous_report_context: context && typeof context === 'object' && !Array.isArray(context)
