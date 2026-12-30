@@ -6,7 +6,7 @@ const { findMentionedEquipment } = require('../equipment-lookup');
 const { buildFollowUpPlan, isContextResetQuestion, normalizeAssistantContext } = require('../assistant-conversation');
 const { answerMiningKnowledgeQuestion } = require('../mining-knowledge');
 const { buildMasterProductionPlan, matchMasterName, summarizeMasterProduction } = require('../master-production');
-const { buildUniversalIntentSchema, buildUniversalIntentMessages, normalizeUniversalIntent, toLegacyParsedIntent } = require('../assistant-intent');
+const { buildUniversalIntentSchema, buildUniversalIntentMessages, normalizeConversationHistory, normalizeUniversalIntent, toLegacyParsedIntent } = require('../assistant-intent');
 const { findMentionedOperator, normalizeName, isEmployeeLookupQuestion, isOperatorProductionQuestion, isOperatorGroupingQuestion } = require('../operator-lookup');
 const { createReportToolFlow } = require('../assistant-tool-flow');
 const SUPABASE_URL = 'https://vchffwfkqcscyjwjrwge.supabase.co';
@@ -909,10 +909,10 @@ async function loadVerifiedLearningExamples(token) {
   }
 }
 
-async function parseUniversalIntent(question, providerConfig, today, context, learningExamples) {
+async function parseUniversalIntent(question, providerConfig, today, context, learningExamples, conversationHistory) {
   const content = await requestStructuredCompletion({
     config: providerConfig,
-    messages: buildUniversalIntentMessages(question, today, context, learningExamples),
+    messages: buildUniversalIntentMessages(question, today, context, learningExamples, conversationHistory),
     schema: buildUniversalIntentSchema()
   });
   let parsed;
@@ -1026,7 +1026,8 @@ module.exports = async function handler(req, res) {
       }
       const validatedContext = normalizeAssistantContext(body.context, equipment, today);
       const learningExamples = await loadVerifiedLearningExamples(token);
-      const universalIntent = await parseUniversalIntent(redacted.text, providerConfig, today, validatedContext, learningExamples);
+      const conversationHistory = normalizeConversationHistory(body.conversation_history);
+      const universalIntent = await parseUniversalIntent(redacted.text, providerConfig, today, validatedContext, learningExamples, conversationHistory);
       if (!universalIntent) return send(res, 502, { error: 'PANDA асуултын төрлийг найдвартай ангилж чадсангүй. Асуултаа арай тодорхой бичнэ үү.' });
       if (universalIntent.mode === 'mining_knowledge') {
         // Never treat free-form model text as a sourced mining-method answer.
