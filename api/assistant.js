@@ -1032,7 +1032,12 @@ module.exports = async function handler(req, res) {
       if (universalIntent.mode === 'mining_knowledge') {
         // Never treat free-form model text as a sourced mining-method answer.
         // Reuse the curated local knowledge base and its traceable references.
-        const knowledge = answerMiningKnowledgeQuestion(question);
+        const directKnowledge = answerMiningKnowledgeQuestion(question);
+        const priorUserTurns = conversationHistory.filter(function(item) { return item.role === 'user'; });
+        const previousQuestion = priorUserTurns.length ? priorUserTurns[priorUserTurns.length - 1].content : '';
+        const knowledge = directKnowledge || (previousQuestion
+          ? answerMiningKnowledgeQuestion(previousQuestion + ' ' + question)
+          : null);
         if (!knowledge) {
           return send(res, 200, {
             ok: true,
