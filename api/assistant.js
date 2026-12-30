@@ -5,6 +5,7 @@ const { getAiProviderConfig, requestStructuredCompletion } = require('../ai-prov
 const { findMentionedEquipment } = require('../equipment-lookup');
 const { buildFollowUpPlan, isContextResetQuestion, normalizeAssistantContext } = require('../assistant-conversation');
 const { answerMiningKnowledgeQuestion } = require('../mining-knowledge');
+const { searchSystemCatalog } = require('../panda-system-catalog');
 const { buildMasterProductionPlan, matchMasterName, summarizeMasterProduction } = require('../master-production');
 const { buildUniversalIntentSchema, buildUniversalIntentMessages, normalizeConversationHistory, normalizeUniversalIntent, toLegacyParsedIntent } = require('../assistant-intent');
 const { findMentionedOperator, normalizeName, isEmployeeLookupQuestion, isOperatorProductionQuestion, isOperatorGroupingQuestion } = require('../operator-lookup');
@@ -1029,6 +1030,30 @@ module.exports = async function handler(req, res) {
       const conversationHistory = normalizeConversationHistory(body.conversation_history);
       const universalIntent = await parseUniversalIntent(redacted.text, providerConfig, today, validatedContext, learningExamples, conversationHistory);
       if (!universalIntent) return send(res, 502, { error: 'PANDA асуултын төрлийг найдвартай ангилж чадсангүй. Асуултаа арай тодорхой бичнэ үү.' });
+      if (universalIntent.mode === 'system_knowledge') {
+        const matches = searchSystemCatalog(question, 3);
+        if (!matches.length) {
+          return send(res, 200, {
+            ok: true,
+            kind: 'unsupported',
+            answer: 'Энэ системийн талаар каталогт баталгаажсан мэдээлэл олдсонгүй. Яг ямар модуль, API эсвэл хүснэгтийн талаар асууж байгаагаа тодруулна уу.',
+            report: null,
+            assistant_context: null
+          });
+        }
+        const answer = matches.map(function(item) {
+          return item.title + ' (' + item.file + '): ' + item.summary;
+        }).join('\\n\\n');
+        return send(res, 200, {
+          ok: true,
+          kind: 'knowledge',
+          answer: answer,
+          report: null,
+          assistant_context: null,
+          sources: matches.map(function(item) { return item.file; }),
+          knowledge_version: 'system-catalog-v1'
+        });
+      }
       if (universalIntent.mode === 'mining_knowledge') {
         // Never treat free-form model text as a sourced mining-method answer.
         // Reuse the curated local knowledge base and its traceable references.
