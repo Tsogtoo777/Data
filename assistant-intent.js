@@ -4,6 +4,7 @@ const { buildAgentGuidance } = require('./panda-agent-team');
 
 const MODES = Object.freeze([
   'conversation',
+  'system_knowledge',
   'mining_knowledge',
   'data_report',
   'action_request',
@@ -89,7 +90,7 @@ const SYSTEM_PROMPT = [
   'Эхлээд хэрэглэгчийн асуултын зорилгыг ойлго. Бүх асуултыг тайлан гэж бүү үз.',
   'mode сонголт:',
   '- conversation: мэндчилгээ, ерөнхий мэдлэг, энгийн яриа, DATA-тай холбоогүй асуулт.',
-  '- mining_knowledge: уурхайн арга ажиллагаа, бүртгэл хөтлөлт, нэр томьёо, тайлбар.',
+  '- system_knowledge: DATA/PANDA-ийн код, модуль, API, tool calling, Supabase schema болон системийн ажиллагааны тухай асуулт. Зөвхөн системийн каталог/эх кодоор баталгаажсан мэдээлэлд тулгуурлана.\n  '- mining_knowledge: уурхайн арга ажиллагаа, бүртгэл хөтлөлт, нэр томьёо, тайлбар.',
   '- data_report: одоо холбогдсон DATA эх сурвалжаас бодит тоо, жагсаалт, тайлан хүссэн асуулт.',
   '- action_request: өгөгдөл нэмэх, засах, устгах, батлах зэрэг системд өөрчлөлт хийхийг хүссэн асуулт.',
   '- clarification: зорилго эсвэл зайлшгүй шүүлтүүр тодорхойгүй тул нэг тодруулах асуулт шаардлагатай.',
