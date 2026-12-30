@@ -5,8 +5,9 @@ const { getAiProviderConfig, requestStructuredCompletion } = require('../ai-prov
 const { findMentionedEquipment } = require('../equipment-lookup');
 const { buildFollowUpPlan, isContextResetQuestion, normalizeAssistantContext } = require('../assistant-conversation');
 const { answerMiningKnowledgeQuestion } = require('../mining-knowledge');
+const { searchSystemCatalog } = require('../panda-system-catalog');
 const { buildMasterProductionPlan, matchMasterName, summarizeMasterProduction } = require('../master-production');
-const { buildUniversalIntentSchema, buildUniversalIntentMessages, normalizeUniversalIntent, toLegacyParsedIntent } = require('../assistant-intent');
+const { buildUniversalIntentSchema, buildUniversalIntentMessages, normalizeConversationHistory, normalizeUniversalIntent, toLegacyParsedIntent } = require('../assistant-intent');
 const { findMentionedOperator, normalizeName, isEmployeeLookupQuestion, isOperatorProductionQuestion, isOperatorGroupingQuestion } = require('../operator-lookup');
 const { createReportToolFlow } = require('../assistant-tool-flow');
 const SUPABASE_URL = 'https://vchffwfkqcscyjwjrwge.supabase.co';
@@ -909,10 +910,10 @@ async function loadVerifiedLearningExamples(token) {
   }
 }
 
-async function parseUniversalIntent(question, providerConfig, today, context, learningExamples) {
+async function parseUniversalIntent(question, providerConfig, today, context, learningExamples, conversationHistory) {
   const content = await requestStructuredCompletion({
     config: providerConfig,
-    messages: buildUniversalIntentMessages(question, today, context, learningExamples),
+    messages: buildUniversalIntentMessages(question, today, context, learningExamples, conversationHistory),
     schema: buildUniversalIntentSchema()
   });
   let parsed;
@@ -1026,12 +1027,42 @@ module.exports = async function handler(req, res) {
       }
       const validatedContext = normalizeAssistantContext(body.context, equipment, today);
       const learningExamples = await loadVerifiedLearningExamples(token);
-      const universalIntent = await parseUniversalIntent(redacted.text, providerConfig, today, validatedContext, learningExamples);
+      const conversationHistory = normalizeConversationHistory(body.conversation_history);
+      const universalIntent = await parseUniversalIntent(redacted.text, providerConfig, today, validatedContext, learningExamples, conversationHistory);
       if (!universalIntent) return send(res, 502, { error: 'PANDA асуултын төрлийг найдвартай ангилж чадсангүй. Асуултаа арай тодорхой бичнэ үү.' });
+      if (universalIntent.mode === 'system_knowledge') {
+        const matches = searchSystemCatalog(question, 3);
+        if (!matches.length) {
+          return send(res, 200, {
+            ok: true,
+            kind: 'unsupported',
+            answer: 'Энэ системийн талаар каталогт баталгаажсан мэдээлэл олдсонгүй. Яг ямар модуль, API эсвэл хүснэгтийн талаар асууж байгаагаа тодруулна уу.',
+            report: null,
+            assistant_context: null
+          });
+        }
+        const answer = matches.map(function(item) {
+          return item.title + ' (' + item.file + '): ' + item.summary;
+        }).join('\\n\\n');
+        return send(res, 200, {
+          ok: true,
+          kind: 'knowledge',
+          answer: answer,
+          report: null,
+          assistant_context: null,
+          sources: matches.map(function(item) { return item.file; }),
+          knowledge_version: 'system-catalog-v1'
+        });
+      }
       if (universalIntent.mode === 'mining_knowledge') {
         // Never treat free-form model text as a sourced mining-method answer.
         // Reuse the curated local knowledge base and its traceable references.
-        const knowledge = answerMiningKnowledgeQuestion(question);
+        const directKnowledge = answerMiningKnowledgeQuestion(question);
+        const priorUserTurns = conversationHistory.filter(function(item) { return item.role === 'user'; });
+        const previousQuestion = priorUserTurns.length ? priorUserTurns[priorUserTurns.length - 1].content : '';
+        const knowledge = directKnowledge || (previousQuestion
+          ? answerMiningKnowledgeQuestion(previousQuestion + ' ' + question)
+          : null);
         if (!knowledge) {
           return send(res, 200, {
             ok: true,
